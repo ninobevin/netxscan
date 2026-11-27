@@ -56,8 +56,12 @@ class Statement {
   }
 }
 
+const PERSIST_DELAY_MS = 500;
+
 export class AppDatabase {
   private inTransaction = false;
+  private persistTimer: NodeJS.Timeout | null = null;
+  private dirty = false;
 
   constructor(
     private readonly engine: SqlJsDatabase,
@@ -81,7 +85,7 @@ export class AppDatabase {
         const result = fn(items);
         this.engine.run('COMMIT');
         this.inTransaction = false;
-        this.persist();
+        this.flush();
         return result;
       } catch (error) {
         try {
@@ -95,10 +99,28 @@ export class AppDatabase {
     };
   }
 
+  /** Schedule a write of the whole database file; many writes within the delay become one. */
   persist(): void {
-    if (this.inTransaction) {
+    this.dirty = true;
+    if (this.inTransaction || this.persistTimer) {
       return;
     }
+    this.persistTimer = setTimeout(() => {
+      this.persistTimer = null;
+      this.flush();
+    }, PERSIST_DELAY_MS);
+  }
+
+  /** Write the database file now if anything changed. */
+  flush(): void {
+    if (this.persistTimer) {
+      clearTimeout(this.persistTimer);
+      this.persistTimer = null;
+    }
+    if (this.inTransaction || !this.dirty) {
+      return;
+    }
+    this.dirty = false;
     const data = this.engine.export();
     fs.mkdirSync(path.dirname(this.filePath), { recursive: true });
     fs.writeFileSync(this.filePath, Buffer.from(data));
@@ -106,7 +128,7 @@ export class AppDatabase {
 
   close(): void {
     this.inTransaction = false;
-    this.persist();
+    this.flush();
     this.engine.close();
   }
 }
@@ -138,6 +160,10 @@ export async function initializeDatabase(filePath: string): Promise<AppDatabase>
   db = new AppDatabase(engine, filePath);
   db.persist();
   return db;
+}
+
+export function flushDatabase(): void {
+  db?.flush();
 }
 
 export function closeDatabase(): void {

@@ -1,4 +1,5 @@
 import { listAssets } from '../assets/repository';
+import { compareIpv4 } from '../shared/ip';
 import { listAssessmentBatches } from '../adhics/repository';
 import { DUMMY_REPORT_UNITS } from '../adhics/dummy-scripts';
 import { getActiveSession } from '../auth/session';
@@ -37,7 +38,7 @@ export function buildAssetListPreview(query: ReportQuery): ReportPreview {
     ASSET_LIST_COLUMNS.map((item) => item.id)) as AssetListColumn[];
   const order = columns.length > 0 ? columns : ASSET_LIST_COLUMNS.map((item) => item.id);
   const labels = Object.fromEntries(ASSET_LIST_COLUMNS.map((item) => [item.id, item.label]));
-  let assets = listAssets();
+  let assets = listAssets().sort((a, b) => compareIpv4(a.ipv4, b.ipv4));
   if (query.locationId) {
     assets = assets.filter((asset) => asset.locationId === query.locationId);
   }
@@ -48,8 +49,10 @@ export function buildAssetListPreview(query: ReportQuery): ReportPreview {
     hostname: asset.hostname || '—',
     macAddress: asset.macAddress || '—',
     device: asset.categoryName || '—',
-    ipv4: asset.ipv4,
-    location: asset.locationName || '—',
+    ipv4: asset.ipv4 || '—',
+    location: asset.locationName
+      ? `${asset.branchName ? `${asset.branchName} · ` : ''}${asset.locationName}`
+      : asset.branchName || '—',
   }));
   const section: ReportPreviewSection = {
     heading: '',

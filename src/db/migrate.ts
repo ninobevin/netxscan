@@ -2,6 +2,8 @@ import bcrypt from 'bcryptjs';
 import type { AppDatabase } from './client';
 import { ADHICS_CATALOG_V2, ADHICS_CATALOG_VERSION } from '../adhics/catalog-v2';
 import { DUMMY_ASSESSMENT_SCRIPTS } from '../adhics/dummy-scripts';
+import { isRandomizedMac, normalizeMac } from '../identify/mac';
+import { vendorForMac } from '../identify/oui';
 
 const SEED_CATEGORIES: Array<{ name: string; icon: string }> = [
   { name: 'Workstation (PC)', icon: 'Monitor' },
@@ -10,6 +12,11 @@ const SEED_CATEGORIES: Array<{ name: string; icon: string }> = [
   { name: 'NVR', icon: 'HardDrive' },
   { name: 'Managed Switch', icon: 'Network' },
   { name: 'Firewall', icon: 'Shield' },
+  { name: 'Printer', icon: 'Printer' },
+  { name: 'Server', icon: 'Server' },
+  { name: 'Wireless Access Point', icon: 'Radio' },
+  { name: 'Dental Imaging', icon: 'ScanLine' },
+  { name: 'Mobile Device', icon: 'Smartphone' },
 ];
 
 function columnNames(db: AppDatabase, table: string): string[] {
@@ -19,56 +26,174 @@ function columnNames(db: AppDatabase, table: string): string[] {
     .map((row) => String(row.name));
 }
 
-function rebuildAssetsTable(db: AppDatabase, columns: string[]): void {
-  const ipSource = columns.includes('ipv4')
-    ? 'ipv4'
-    : columns.includes('ip')
-      ? 'ip'
-      : null;
+const ASSETS_SQL = `
+  CREATE TABLE IF NOT EXISTS assets (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    source TEXT NOT NULL DEFAULT 'network' CHECK (source IN ('ad', 'network')),
+    ad_guid TEXT UNIQUE,
+    ad_name TEXT,
+    ad_last_logon TEXT,
+    mac_address TEXT UNIQUE,
+    ipv4 TEXT,
+    hostname TEXT,
+    manufacturer TEXT,
+    model TEXT,
+    serial_number TEXT,
+    chassis TEXT,
+    vendor TEXT,
+    mac_source TEXT,
+    mac_randomized INTEGER NOT NULL DEFAULT 0,
+    category_id INTEGER REFERENCES categories(id),
+    suggested_category_id INTEGER REFERENCES categories(id),
+    suggestion_reason TEXT,
+    branch_id INTEGER REFERENCES branches(id),
+    location_id INTEGER REFERENCES locations(id),
+    status TEXT NOT NULL DEFAULT 'offline' CHECK (status IN ('online', 'offline')),
+    ttl INTEGER,
+    winrm_ok INTEGER NOT NULL DEFAULT 0,
+    os_version TEXT,
+    first_seen_at TEXT,
+    last_seen_at TEXT,
+    created_at TEXT NOT NULL,
+    updated_at TEXT NOT NULL
+  );
+`;
 
+const LOCATIONS_SQL = `
+  CREATE TABLE IF NOT EXISTS locations (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    branch_id INTEGER NOT NULL REFERENCES branches(id),
+    name TEXT NOT NULL,
+    UNIQUE (branch_id, name)
+  );
+`;
+
+const SEED_RULES: Array<{
+  priority: number;
+  vendor: string;
+  hostname: string;
+  ttl: 'windows' | 'unix' | 'network' | null;
+  category: string;
+  confidence: 'high' | 'medium' | 'low';
+}> = [
+  { priority: 90, vendor: '', hostname: '\\bnvr|dvr', ttl: null, category: 'NVR', confidence: 'high' },
+  { priority: 85, vendor: 'sirona|dentsply|planmeca|carestream|vatech|kavo|acteon|d(u|ü)rr|owandy|midmark|instrumentarium|myray|newtom', hostname: '', ttl: null, category: 'Dental Imaging', confidence: 'high' },
+  { priority: 80, vendor: 'fortinet|sophos|palo alto|sonicwall|watchguard|check point|barracuda', hostname: '', ttl: null, category: 'Firewall', confidence: 'high' },
+  { priority: 80, vendor: 'brother|canon|seiko epson|kyocera|ricoh|xerox|lexmark|konica|sharp corp|zebra|toshiba tec', hostname: '', ttl: null, category: 'Printer', confidence: 'high' },
+  { priority: 75, vendor: '', hostname: '\\b(fw|firewall)', ttl: null, category: 'Firewall', confidence: 'medium' },
+  { priority: 75, vendor: '', hostname: '\\b(prn|printer|mfp)', ttl: null, category: 'Printer', confidence: 'medium' },
+  { priority: 75, vendor: '', hostname: '\\b(srv|server|dc\\d)', ttl: null, category: 'Server', confidence: 'medium' },
+  { priority: 75, vendor: '', hostname: '\\b(lt|laptop|nb)[-_\\d]', ttl: null, category: 'Workstation (Laptop)', confidence: 'medium' },
+  { priority: 75, vendor: '', hostname: '\\b(cam|ipc|cctv)', ttl: null, category: 'CCTV Camera', confidence: 'medium' },
+  { priority: 75, vendor: '', hostname: '\\b(ap|wap)[-_\\d]', ttl: null, category: 'Wireless Access Point', confidence: 'medium' },
+  { priority: 70, vendor: 'hikvision|dahua|uniview|zhejiang uniview|axis communications|hanwha|ezviz|vivotek', hostname: '', ttl: null, category: 'CCTV Camera', confidence: 'medium' },
+  { priority: 70, vendor: 'synology|qnap|vmware', hostname: '', ttl: null, category: 'Server', confidence: 'medium' },
+  { priority: 65, vendor: 'dell|lenovo|hp inc|hewlett packard|asustek|micro-star|gigabyte|acer|intel corporate', hostname: '', ttl: 'windows', category: 'Workstation (PC)', confidence: 'medium' },
+  { priority: 60, vendor: 'ubiquiti|ruckus|aruba|cambium', hostname: '', ttl: null, category: 'Wireless Access Point', confidence: 'low' },
+  { priority: 55, vendor: 'cisco|hewlett packard enterprise|tp-link|netgear|d-link|mikrotik|routerboard|juniper|zyxel', hostname: '', ttl: null, category: 'Managed Switch', confidence: 'low' },
+  { priority: 50, vendor: 'dell|lenovo|hp inc|hewlett packard|asustek|micro-star|gigabyte|acer|intel corporate', hostname: '', ttl: null, category: 'Workstation (PC)', confidence: 'low' },
+  { priority: 40, vendor: 'apple|samsung|xiaomi|huawei|oppo|vivo|oneplus|google', hostname: '', ttl: null, category: 'Mobile Device', confidence: 'low' },
+];
+
+function seedDeviceRules(db: AppDatabase): void {
+  const seeded = db.prepare(`SELECT value FROM app_meta WHERE key = 'device_rules_seeded'`).get();
+  if (seeded) {
+    return;
+  }
+  const categoryId = db.prepare('SELECT id FROM categories WHERE name = ?');
+  const insert = db.prepare(
+    `INSERT INTO device_rules (priority, vendor_regex, hostname_regex, ttl_class, category_id, confidence)
+     VALUES (?, ?, ?, ?, ?, ?)`,
+  );
+  for (const rule of SEED_RULES) {
+    const row = categoryId.get(rule.category);
+    if (row) {
+      insert.run(rule.priority, rule.vendor, rule.hostname, rule.ttl, Number(row.id), rule.confidence);
+    }
+  }
+  db.prepare(`INSERT INTO app_meta (key, value) VALUES ('device_rules_seeded', '1')`).run();
+}
+
+function ensureMainBranch(db: AppDatabase): number {
+  const existing = db.prepare(`SELECT id FROM branches WHERE name = 'Main'`).get();
+  if (existing) {
+    return Number(existing.id);
+  }
+  return db.prepare(`INSERT INTO branches (name, notes) VALUES ('Main', '')`).run().lastInsertRowid;
+}
+
+/** Old flat locations (UNIQUE name, no branch) move under a "Main" branch. */
+function migrateLocationsToBranches(db: AppDatabase): void {
+  const columns = columnNames(db, 'locations');
+  if (columns.length === 0 || columns.includes('branch_id')) {
+    return;
+  }
+  const rows = db.prepare('SELECT id, name FROM locations').all();
+  const mainId = rows.length > 0 ? ensureMainBranch(db) : null;
   db.exec(`
-    CREATE TABLE assets_rebuild (
+    CREATE TABLE locations_v2 (
       id INTEGER PRIMARY KEY AUTOINCREMENT,
-      ipv4 TEXT NOT NULL UNIQUE,
-      hostname TEXT,
-      category_id INTEGER REFERENCES categories(id),
-      location_id INTEGER REFERENCES locations(id),
-      winrm_ok INTEGER NOT NULL DEFAULT 0,
-      os_version TEXT,
-      mac_address TEXT,
-      created_at TEXT NOT NULL,
-      updated_at TEXT NOT NULL
+      branch_id INTEGER NOT NULL REFERENCES branches(id),
+      name TEXT NOT NULL,
+      UNIQUE (branch_id, name)
     );
   `);
-
-  if (ipSource) {
-    const hostname = columns.includes('hostname') ? 'hostname' : 'NULL';
-    const categoryId = columns.includes('category_id') ? 'category_id' : 'NULL';
-    const locationId = columns.includes('location_id') ? 'location_id' : 'NULL';
-    const winrmOk = columns.includes('winrm_ok') ? 'winrm_ok' : '0';
-    const osVersion = columns.includes('os_version') ? 'os_version' : 'NULL';
-    const macAddress = columns.includes('mac_address') ? 'mac_address' : 'NULL';
-    const createdAt = columns.includes('created_at')
-      ? 'created_at'
-      : `'${new Date().toISOString()}'`;
-    const updatedAt = columns.includes('updated_at')
-      ? 'updated_at'
-      : `'${new Date().toISOString()}'`;
-
-    db.exec(`
-      INSERT OR IGNORE INTO assets_rebuild
-        (id, ipv4, hostname, category_id, location_id, winrm_ok, os_version, mac_address, created_at, updated_at)
-      SELECT id, ${ipSource}, ${hostname}, ${categoryId}, ${locationId}, ${winrmOk}, ${osVersion}, ${macAddress},
-             ${createdAt}, ${updatedAt}
-      FROM assets
-      WHERE ${ipSource} IS NOT NULL AND ${ipSource} != '';
-    `);
+  const insert = db.prepare('INSERT INTO locations_v2 (id, branch_id, name) VALUES (?, ?, ?)');
+  for (const row of rows) {
+    insert.run(Number(row.id), mainId, String(row.name));
   }
+  db.exec('DROP TABLE locations; ALTER TABLE locations_v2 RENAME TO locations;');
+}
 
-  db.exec(`
-    DROP TABLE assets;
-    ALTER TABLE assets_rebuild RENAME TO assets;
+/** Old assets (ipv4 UNIQUE identity) become MAC-keyed rows; rows without a valid MAC are "pending". */
+function migrateAssetsToMacIdentity(db: AppDatabase): void {
+  const columns = columnNames(db, 'assets');
+  if (columns.length === 0 || columns.includes('status')) {
+    return;
+  }
+  const rows = db.prepare('SELECT * FROM assets').all();
+  const locationBranch = new Map<number, number>();
+  for (const row of db.prepare('SELECT id, branch_id FROM locations').all()) {
+    locationBranch.set(Number(row.id), Number(row.branch_id));
+  }
+  db.exec(ASSETS_SQL.replace('IF NOT EXISTS assets', 'assets_v2'));
+  const insert = db.prepare(`
+    INSERT INTO assets_v2
+      (id, mac_address, ipv4, hostname, vendor, mac_source, mac_randomized, category_id,
+       branch_id, location_id, status, winrm_ok, os_version, created_at, updated_at)
+    VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'offline', ?, ?, ?, ?)
   `);
+  const usedMacs = new Set<string>();
+  const now = new Date().toISOString();
+  for (const row of rows) {
+    const ipv4 = row.ipv4 ?? row.ip ?? null;
+    let mac = normalizeMac(row.mac_address ? String(row.mac_address) : null);
+    if (mac && usedMacs.has(mac)) {
+      mac = null;
+    }
+    if (mac) {
+      usedMacs.add(mac);
+    }
+    const locationId = row.location_id === null || row.location_id === undefined ? null : Number(row.location_id);
+    const branchId = locationId !== null ? (locationBranch.get(locationId) ?? null) : null;
+    insert.run(
+      Number(row.id),
+      mac,
+      ipv4 === null ? null : String(ipv4),
+      row.hostname ?? null,
+      mac ? vendorForMac(mac) : null,
+      mac ? 'migrated' : null,
+      mac && isRandomizedMac(mac) ? 1 : 0,
+      row.category_id ?? null,
+      branchId,
+      branchId !== null ? locationId : null,
+      Number(row.winrm_ok ?? 0),
+      row.os_version ?? null,
+      row.created_at ? String(row.created_at) : now,
+      row.updated_at ? String(row.updated_at) : now,
+    );
+  }
+  db.exec('DROP TABLE assets; ALTER TABLE assets_v2 RENAME TO assets;');
 }
 
 function setCatalogVersion(db: AppDatabase): void {
@@ -213,7 +338,15 @@ function seedAdhicsCatalog(db: AppDatabase): void {
 }
 
 export function runMigrations(db: AppDatabase): void {
-  db.exec('PRAGMA foreign_keys = ON;');
+  // Table rebuilds below drop and rename parent tables; keep FK checks off until they finish.
+  db.exec('PRAGMA foreign_keys = OFF;');
+  db.exec(`
+    CREATE TABLE IF NOT EXISTS branches (
+      id INTEGER PRIMARY KEY AUTOINCREMENT,
+      name TEXT NOT NULL UNIQUE,
+      notes TEXT NOT NULL DEFAULT ''
+    );
+  `);
   db.exec(`
     CREATE TABLE IF NOT EXISTS users (
       id INTEGER PRIMARY KEY AUTOINCREMENT,
@@ -237,22 +370,26 @@ export function runMigrations(db: AppDatabase): void {
       builtin INTEGER NOT NULL DEFAULT 0
     );
 
-    CREATE TABLE IF NOT EXISTS locations (
+    ${LOCATIONS_SQL}
+
+    ${ASSETS_SQL}
+
+    CREATE TABLE IF NOT EXISTS branch_subnets (
       id INTEGER PRIMARY KEY AUTOINCREMENT,
-      name TEXT NOT NULL UNIQUE
+      branch_id INTEGER NOT NULL REFERENCES branches(id) ON DELETE CASCADE,
+      cidr TEXT NOT NULL UNIQUE,
+      label TEXT NOT NULL DEFAULT '',
+      default_location_id INTEGER REFERENCES locations(id) ON DELETE SET NULL
     );
 
-    CREATE TABLE IF NOT EXISTS assets (
+    CREATE TABLE IF NOT EXISTS device_rules (
       id INTEGER PRIMARY KEY AUTOINCREMENT,
-      ipv4 TEXT NOT NULL UNIQUE,
-      hostname TEXT,
-      category_id INTEGER REFERENCES categories(id),
-      location_id INTEGER REFERENCES locations(id),
-      winrm_ok INTEGER NOT NULL DEFAULT 0,
-      os_version TEXT,
-      mac_address TEXT,
-      created_at TEXT NOT NULL,
-      updated_at TEXT NOT NULL
+      priority INTEGER NOT NULL DEFAULT 50,
+      vendor_regex TEXT NOT NULL DEFAULT '',
+      hostname_regex TEXT NOT NULL DEFAULT '',
+      ttl_class TEXT CHECK (ttl_class IN ('windows', 'unix', 'network')),
+      category_id INTEGER NOT NULL REFERENCES categories(id) ON DELETE CASCADE,
+      confidence TEXT NOT NULL DEFAULT 'medium' CHECK (confidence IN ('high', 'medium', 'low'))
     );
 
     CREATE TABLE IF NOT EXISTS company_profile (
@@ -330,32 +467,13 @@ export function runMigrations(db: AppDatabase): void {
     );
   `);
 
-  const assetColumns = columnNames(db, 'assets');
-  const requiredAsset = [
-    'ipv4',
-    'hostname',
-    'category_id',
-    'winrm_ok',
-    'os_version',
-    'mac_address',
-    'location_id',
-    'created_at',
-    'updated_at',
-  ];
-  if (
-    assetColumns.length > 0 &&
-    requiredAsset.some((name) => !assetColumns.includes(name))
-  ) {
-    rebuildAssetsTable(db, assetColumns);
-  }
-
-  const latestAssetColumns = columnNames(db, 'assets');
-  if (latestAssetColumns.includes('id') && !latestAssetColumns.includes('mac_address')) {
-    db.exec('ALTER TABLE assets ADD COLUMN mac_address TEXT;');
-  }
-  if (latestAssetColumns.includes('id') && !latestAssetColumns.includes('location_id')) {
-    db.exec('ALTER TABLE assets ADD COLUMN location_id INTEGER REFERENCES locations(id);');
-  }
+  migrateLocationsToBranches(db);
+  migrateAssetsToMacIdentity(db);
+  db.exec(`
+    CREATE INDEX IF NOT EXISTS idx_assets_ipv4 ON assets(ipv4);
+    CREATE INDEX IF NOT EXISTS idx_locations_branch ON locations(branch_id);
+    CREATE INDEX IF NOT EXISTS idx_subnets_branch ON branch_subnets(branch_id);
+  `);
 
   const categoryColumns = columnNames(db, 'categories');
   if (categoryColumns.length > 0 && !categoryColumns.includes('icon')) {
@@ -440,6 +558,7 @@ export function runMigrations(db: AppDatabase): void {
   for (const category of SEED_CATEGORIES) {
     insertCategory.run(category.name, category.icon);
   }
+  seedDeviceRules(db);
 
   seedAdhicsCatalog(db);
   seedDummyScripts(db);
@@ -463,4 +582,5 @@ export function runMigrations(db: AppDatabase): void {
       new Date().toISOString(),
     );
   }
+  db.exec('PRAGMA foreign_keys = ON;');
 }

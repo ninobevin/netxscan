@@ -103,3 +103,6 @@ config/database.json
 *.sqlite-wal
 *.sqlite-shm
 
+
+# unit test build output
+.test-build/

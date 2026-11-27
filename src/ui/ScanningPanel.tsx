@@ -1,162 +1,334 @@
-import { useEffect, useState } from 'react';
-import { Loader2 } from 'lucide-react';
+import { memo, useState } from 'react';
+import { Loader2, Radar, Square, Users } from 'lucide-react';
+import { toast } from 'sonner';
+import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Checkbox } from '@/components/ui/checkbox';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
-import {
-  Table,
-  TableBody,
-  TableCell,
-  TableHead,
-  TableHeader,
-  TableRow,
-} from '@/components/ui/table';
-import type { ScanHost } from '../shared/asset-types';
-import { showSaveSuccess } from './show-save-success';
+import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
+import type { AdScanResult, Branch, Category } from '../shared/asset-types';
+import { catalogStore, jobStore, resetScan, scanStore } from './store/app-store';
+import { useStore } from './store/create-store';
+import { ProgressBar, SectionCard, SimpleSelect } from './common/controls';
 
+const NO_BRANCHES: Branch[] = [];
+const NO_CATEGORIES: Category[] = [];
+
+// Both roles may scan (see docs/product-context.md roles table).
 export function ScanningPanel() {
-  const [target, setTarget] = useState('');
-  const [hosts, setHosts] = useState<ScanHost[]>([]);
-  const [selected, setSelected] = useState<Set<string>>(new Set());
-  const [busy, setBusy] = useState(false);
-  const [busyMode, setBusyMode] = useState<'ping' | 'nmap' | null>(null);
-  const [message, setMessage] = useState<string | null>(null);
+  return (
+    <div className="space-y-4">
+      <div>
+        <h1 className="text-xl font-semibold">Scanning</h1>
+        <p className="text-sm text-muted-foreground">
+          1. Scan Active Directory for domain PCs. 2. Scan the network for everything else (cameras, NVRs, printers,
+          switches, firewalls).
+        </p>
+      </div>
+      <AdScanCard />
+      <NetworkScanCard />
+    </div>
+  );
+}
 
-  useEffect(() => {
-    return window.netxscan.onScanHostFound((host) => {
-      setHosts((current) => {
-        if (current.some((item) => item.ipv4 === host.ipv4)) {
-          return current;
-        }
-        return [...current, host].sort((a, b) => a.ipv4.localeCompare(b.ipv4));
-      });
-    });
-  }, []);
+// ---------- Active Directory ----------
 
-  const toggle = (ipv4: string, on: boolean) => {
-    setSelected((current) => {
-      const next = new Set(current);
-      if (on) {
-        next.add(ipv4);
-      } else {
-        next.delete(ipv4);
-      }
-      return next;
-    });
-  };
+function AdScanCard() {
+  const progress = useStore(jobStore, (state) => state.ad);
+  const [result, setResult] = useState<Extract<AdScanResult, { ok: true }> | null>(null);
+  const running = progress?.running ?? false;
 
-  const allSelected = hosts.length > 0 && selected.size === hosts.length;
-
-  const runScan = async (mode: 'ping' | 'nmap') => {
-    setBusy(true);
-    setBusyMode(mode);
-    setMessage(null);
-    setHosts([]);
-    setSelected(new Set());
-    const result = await window.netxscan.runScan(target, mode);
-    setBusy(false);
-    setBusyMode(null);
-    if (!result.ok) {
-      setMessage(result.error);
+  const run = async () => {
+    setResult(null);
+    const outcome = await window.netxscan.scanActiveDirectory();
+    if (!outcome.ok) {
+      toast.error(outcome.error);
       return;
     }
-    const kind = mode === 'nmap' ? 'Deep (nmap)' : 'Quick (ping)';
-    setMessage(`${kind}: scanned ${result.scanned} target(s); ${result.live} live.`);
-  };
-
-  const addSelected = async () => {
-    const chosen = hosts.filter((host) => selected.has(host.ipv4));
-    if (chosen.length === 0) {
-      setMessage('Select at least one live host.');
-      return;
-    }
-    setBusy(true);
-    const result = await window.netxscan.addScanToAssets(chosen);
-    setBusy(false);
-    if (!result.ok) {
-      setMessage(result.error);
-      return;
-    }
-    setMessage(`Added ${result.added}; skipped ${result.skipped} already saved.`);
-    showSaveSuccess();
+    setResult(outcome);
+    toast.success(`Active Directory: ${outcome.found} computer(s), ${outcome.online} online.`);
   };
 
   return (
-    <div className="space-y-4">
-      <div className="flex flex-wrap items-end gap-3">
-        <div className="min-w-[16rem] flex-1 space-y-2">
-          <Label htmlFor="scan-target">Target</Label>
-          <Input
-            id="scan-target"
-            placeholder="192.168.1.0/24 or 192.168.1.10 - 192.168.1.50"
-            value={target}
-            onChange={(event) => setTarget(event.target.value)}
-          />
+    <SectionCard
+      title="1. Active Directory computers"
+      description="Enabled computer accounts that logged on in the last 30 days. Details (MAC, OS, manufacturer, model, serial) are read over WinRM with your Windows sign-in."
+      actions={
+        running ? (
+          <Button variant="secondary" onClick={() => void window.netxscan.cancelJob('ad')}>
+            <Square /> Cancel
+          </Button>
+        ) : (
+          <Button onClick={() => void run()}>
+            <Users /> Scan Active Directory
+          </Button>
+        )
+      }
+    >
+      {running && progress ? (
+        <ProgressBar
+          done={progress.done}
+          total={progress.total}
+          label={`${progress.phase ?? 'Working…'}${progress.total ? ` ${progress.done} / ${progress.total}` : ''}`}
+        />
+      ) : result ? (
+        <dl className="grid grid-cols-2 gap-3 text-sm sm:grid-cols-5">
+          {[
+            ['Found', result.found],
+            ['Online', result.online],
+            ['Offline', result.offline],
+            ['New in inventory', result.added],
+            ['No branch subnet', result.unassigned],
+          ].map(([label, value]) => (
+            <div key={label} className="rounded-lg bg-muted/60 px-3 py-2">
+              <dt className="text-xs text-muted-foreground">{label}</dt>
+              <dd className="text-lg font-semibold">{value}</dd>
+            </div>
+          ))}
+        </dl>
+      ) : (
+        <p className="text-sm text-muted-foreground">
+          Results go straight to Inventory. Computers that don&apos;t answer stay there as Offline.
+        </p>
+      )}
+    </SectionCard>
+  );
+}
+
+// ---------- Network ----------
+
+function NetworkScanCard() {
+  const branches = useStore(catalogStore, (catalog) => catalog?.branches ?? NO_BRANCHES);
+  const running = useStore(scanStore, (state) => state.running);
+  const done = useStore(scanStore, (state) => state.done);
+  const total = useStore(scanStore, (state) => state.total);
+  const list = useStore(scanStore, (state) => state.list);
+  const selected = useStore(scanStore, (state) => state.selected);
+  const [scope, setScope] = useState<string>('custom');
+  const [target, setTarget] = useState('');
+  const [mode, setMode] = useState<'ping' | 'nmap'>('ping');
+
+  const selectable = list.filter((host) => host.inventoryId === null);
+  const allSelected = selectable.length > 0 && selectable.every((host) => selected.has(host.ipv4));
+  const branchId = scope === 'custom' ? null : Number(scope);
+
+  const runScan = async () => {
+    resetScan();
+    const result = await window.netxscan.runScan(
+      branchId !== null ? { mode, branchId } : { mode, target },
+    );
+    if (!result.ok) {
+      toast.error(result.error);
+      return;
+    }
+    toast.success(
+      `${result.cancelled ? 'Scan cancelled' : 'Scan finished'}: ${result.live} live of ${result.scanned} address(es).`,
+    );
+  };
+
+  const addSelected = async () => {
+    const ipv4s = [...selected];
+    const result = await window.netxscan.addScanToAssets(ipv4s);
+    if (!result.ok) {
+      toast.error(result.error);
+      return;
+    }
+    scanStore.set((state) => ({ ...state, selected: new Set() }));
+    toast.success(
+      `Added ${result.added}, updated ${result.updated}.${result.pendingMac ? ` ${result.pendingMac} without MAC (pending).` : ''}`,
+    );
+  };
+
+  const setAll = (on: boolean) =>
+    scanStore.set((state) => ({ ...state, selected: on ? new Set(selectable.map((host) => host.ipv4)) : new Set() }));
+
+  return (
+    <SectionCard
+      title="2. Network devices"
+      description="Finds devices that are not in Active Directory. MAC addresses are only visible for devices on this PC's own VLAN; others are saved as MAC pending."
+    >
+      <form
+        className="flex flex-wrap items-end gap-3"
+        onSubmit={(event) => {
+          event.preventDefault();
+          if (!running) {
+            void runScan();
+          }
+        }}
+      >
+        <SimpleSelect
+          id="scan-scope"
+          label="Scan"
+          value={scope}
+          onChange={setScope}
+          className="w-[220px]"
+          options={[
+            { value: 'custom', label: 'Custom target' },
+            ...branches.map((branch) => ({
+              value: String(branch.id),
+              label: `${branch.name} (${branch.subnets.length} subnet${branch.subnets.length === 1 ? '' : 's'})`,
+            })),
+          ]}
+        />
+        {scope === 'custom' ? (
+          <div className="min-w-[16rem] flex-1 space-y-1">
+            <Label htmlFor="scan-target" className="text-xs text-muted-foreground">
+              IP, hostname, CIDR or range
+            </Label>
+            <Input
+              id="scan-target"
+              placeholder="192.168.1.0/24 or 192.168.1.10 - 192.168.1.50"
+              value={target}
+              onChange={(event) => setTarget(event.target.value)}
+            />
+          </div>
+        ) : (
+          <p className="flex-1 pb-2 text-sm text-muted-foreground">
+            {branches
+              .find((branch) => branch.id === branchId)
+              ?.subnets.map((subnet) => subnet.cidr)
+              .join(', ') || 'This branch has no subnets yet.'}
+          </p>
+        )}
+        <SimpleSelect
+          id="scan-mode"
+          label="Mode"
+          value={mode}
+          onChange={(value) => setMode(value === 'nmap' ? 'nmap' : 'ping')}
+          className="w-[200px]"
+          options={[
+            { value: 'ping', label: 'Quick (ping)' },
+            { value: 'nmap', label: 'Deep (nmap, finds ICMP-silent hosts)' },
+          ]}
+        />
+        {running ? (
+          <Button type="button" variant="secondary" onClick={() => void window.netxscan.cancelJob('scan')}>
+            <Square /> Cancel
+          </Button>
+        ) : (
+          <Button type="submit" disabled={scope === 'custom' && !target.trim()}>
+            <Radar /> Scan
+          </Button>
+        )}
+      </form>
+
+      {running ? (
+        <div className="mt-4">
+          <ProgressBar done={done} total={mode === 'nmap' ? 0 : total} label={`${list.length} live so far${mode === 'ping' && total ? ` · ${done} / ${total} checked` : ''}`} />
         </div>
-        <Button disabled={busy} onClick={() => void runScan('ping')}>
-          {busyMode === 'ping' ? <Loader2 className="h-4 w-4 animate-spin" /> : null}
-          Quick scan
-        </Button>
-        <Button disabled={busy} variant="secondary" onClick={() => void runScan('nmap')}>
-          {busyMode === 'nmap' ? <Loader2 className="h-4 w-4 animate-spin" /> : null}
-          Deep scan
-        </Button>
-        <Button
-          variant="secondary"
-          disabled={busy || selected.size === 0}
-          onClick={() => void addSelected()}
-        >
-          Add to Inventory
+      ) : null}
+
+      <div className="mt-4 flex items-center justify-between gap-3">
+        <p className="text-sm text-muted-foreground">
+          {list.length} live host(s){selected.size ? ` · ${selected.size} selected` : ''}
+        </p>
+        <Button disabled={selected.size === 0} onClick={() => void addSelected()}>
+          Add selected to Inventory
         </Button>
       </div>
-      {message ? <p className="text-sm text-muted-foreground">{message}</p> : null}
-      <div className="rounded-xl border bg-card">
+
+      <div className="mt-2 overflow-x-auto rounded-lg border">
         <Table>
           <TableHeader>
             <TableRow>
               <TableHead className="w-10">
                 <Checkbox
                   checked={allSelected}
-                  onCheckedChange={(value) => {
-                    if (value) {
-                      setSelected(new Set(hosts.map((host) => host.ipv4)));
-                    } else {
-                      setSelected(new Set());
-                    }
-                  }}
-                  aria-label="Select all live hosts"
+                  disabled={selectable.length === 0}
+                  onCheckedChange={(value) => setAll(Boolean(value))}
+                  aria-label="Select all new hosts"
                 />
               </TableHead>
               <TableHead>IP</TableHead>
               <TableHead>Hostname</TableHead>
+              <TableHead>MAC</TableHead>
+              <TableHead>Vendor</TableHead>
+              <TableHead>Suggested type</TableHead>
+              <TableHead>Branch</TableHead>
+              <TableHead>Inventory</TableHead>
             </TableRow>
           </TableHeader>
           <TableBody>
-            {hosts.length === 0 ? (
+            {list.length === 0 ? (
               <TableRow>
-                <TableCell className="py-8 text-center text-muted-foreground" colSpan={3}>
-                  {busy ? 'Scanning…' : 'No live hosts yet. Run a scan to populate this list.'}
+                <TableCell colSpan={8} className="py-8 text-center text-muted-foreground">
+                  {running ? (
+                    <span className="inline-flex items-center gap-2">
+                      <Loader2 className="h-4 w-4 animate-spin" /> Scanning…
+                    </span>
+                  ) : (
+                    'No live hosts yet. Run a scan to populate this list.'
+                  )}
                 </TableCell>
               </TableRow>
             ) : (
-              hosts.map((host) => (
-                <TableRow key={host.ipv4}>
-                  <TableCell>
-                    <Checkbox
-                      checked={selected.has(host.ipv4)}
-                      onCheckedChange={(value) => toggle(host.ipv4, Boolean(value))}
-                      aria-label={`Select ${host.ipv4}`}
-                    />
-                  </TableCell>
-                  <TableCell className="font-mono">{host.ipv4}</TableCell>
-                  <TableCell>{host.hostname ?? host.ipv4}</TableCell>
-                </TableRow>
-              ))
+              list.map((host) => <ScanRow key={host.ipv4} ipv4={host.ipv4} />)
             )}
           </TableBody>
         </Table>
       </div>
-    </div>
+    </SectionCard>
   );
 }
+
+const ScanRow = memo(function ScanRow({ ipv4 }: { ipv4: string }) {
+  const host = useStore(scanStore, (state) => state.hosts.get(ipv4));
+  const checked = useStore(scanStore, (state) => state.selected.has(ipv4));
+  const categories = useStore(catalogStore, (catalog) => catalog?.categories ?? NO_CATEGORIES);
+  const branches = useStore(catalogStore, (catalog) => catalog?.branches ?? NO_BRANCHES);
+  if (!host) {
+    return null;
+  }
+  const known = host.inventoryId !== null;
+  const suggestion = categories.find((category) => category.id === host.suggestedCategoryId)?.name;
+  const branch = branches.find((item) => item.id === host.branchId)?.name;
+  return (
+    <TableRow>
+      <TableCell>
+        <Checkbox
+          checked={checked}
+          disabled={known}
+          onCheckedChange={(value) =>
+            scanStore.set((state) => {
+              const next = new Set(state.selected);
+              if (value) {
+                next.add(ipv4);
+              } else {
+                next.delete(ipv4);
+              }
+              return { ...state, selected: next };
+            })
+          }
+          aria-label={`Select ${ipv4}`}
+        />
+      </TableCell>
+      <TableCell className="font-mono text-xs">{host.ipv4}</TableCell>
+      <TableCell>{host.hostname ?? '—'}</TableCell>
+      <TableCell className="font-mono text-xs">
+        {host.mac ? (
+          <>
+            {host.mac}
+            {host.macRandomized ? <span className="ml-1 text-amber-700" title="Randomised MAC">*</span> : null}
+          </>
+        ) : (
+          <Badge variant="outline">pending</Badge>
+        )}
+      </TableCell>
+      <TableCell className="max-w-[180px] truncate" title={host.vendor ?? undefined}>
+        {host.vendor ?? '—'}
+      </TableCell>
+      <TableCell title={host.suggestionReason ?? undefined}>{suggestion ?? '—'}</TableCell>
+      <TableCell>{branch ?? <span className="text-muted-foreground">Unassigned</span>}</TableCell>
+      <TableCell>
+        {host.inventorySource === 'ad' ? (
+          <Badge>AD</Badge>
+        ) : known ? (
+          <Badge variant="secondary">In inventory</Badge>
+        ) : (
+          <Badge variant="outline">New</Badge>
+        )}
+      </TableCell>
+    </TableRow>
+  );
+});

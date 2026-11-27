@@ -1,366 +1,434 @@
 import { ipcMain } from 'electron';
 import { ipcChannels } from '../shared/ipc-channels';
 import { requireRole, requireAppSession } from '../auth/session';
+import { errorMessage } from '../ipc/error-message';
+import { broadcast } from '../ipc/broadcast';
 import {
-  addCategory,
-  addLocation,
-  deleteAsset,
-  deleteAssets,
+  deleteBranch,
   deleteCategory,
   deleteLocation,
-  getAssetById,
-  listAssets,
+  deleteRule,
+  getCatalog,
   listCategories,
   listLocations,
-  updateAsset,
-  updateCategory,
-  updateLocation,
-  updateWinrm,
+  saveBranch,
+  saveCategory,
+  saveLocation,
+  saveRule,
+  setBranchSubnets,
+  subnetMatcher,
+} from './catalog';
+import {
+  attachMac,
+  bulkUpdate,
+  deleteAssets,
+  applyAdComputers,
+  applyWindowsDetails,
+  getAssetsByIds,
+  markMissingAdOffline,
+  invalidateRuleCache,
+  listAssets,
+  reidentifyAll,
+  setStatuses,
 } from './repository';
-import { errorMessage } from '../ipc/error-message';
-import { invokeWinrmDetails, isIpv4Literal, testWinrm, windowsIdentity } from '../scan/winrm';
-import { lookupAdComputerNames } from '../scan/ad-computer';
+import { collectWindowsDetails, isSafeComputerName, testWinrm, windowsIdentity } from '../scan/winrm';
+import { listActiveAdComputers } from '../scan/ad-directory';
+import type { AdComputer } from '../scan/windows-details';
 import { lookupMacWithNmap } from '../scan/nmap-mac';
+import { pingHost } from '../scan/ping-host';
+import { mapPool } from '../scan/pool';
+import { discoverHostsWithNmap } from '../scan/nmap-discover';
+import { endJob, startJob } from '../scan/jobs';
+import type { AssetBulkUpdate, JobProgress } from '../shared/asset-types';
 
-let checking = false;
+type Body = Record<string, unknown>;
+type Access = 'session' | 'admin';
+
+const PROGRESS_INTERVAL_MS = 150;
+
+function asBody(payload: unknown): Body {
+  return payload && typeof payload === 'object' ? (payload as Body) : {};
+}
+
+function positiveId(value: unknown): number | null {
+  const id = Number(value);
+  return Number.isInteger(id) && id > 0 ? id : null;
+}
+
+function idList(value: unknown): number[] {
+  return Array.isArray(value)
+    ? [...new Set(value.map(Number).filter((id) => Number.isInteger(id) && id > 0))]
+    : [];
+}
+
+/** Optional id field: undefined = not sent, null/'' = clear, otherwise a positive integer. */
+function optionalId(body: Body, key: string): number | null | undefined | 'invalid' {
+  if (!(key in body) || body[key] === undefined) {
+    return undefined;
+  }
+  if (body[key] === null || body[key] === '') {
+    return null;
+  }
+  return positiveId(body[key]) ?? 'invalid';
+}
+
+/** Register a handler with auth + error wrapping. `fn` returns the success payload or `{ error }`. */
+function handle(channel: string, access: Access, fn: (body: Body) => unknown): void {
+  ipcMain.handle(channel, async (_event, payload: unknown) => {
+    try {
+      if (access === 'admin') {
+        requireRole('administrator');
+      } else {
+        requireAppSession();
+      }
+      const result = await fn(asBody(payload));
+      if (result && typeof result === 'object' && 'error' in result) {
+        return { ok: false, error: String((result as { error: unknown }).error) };
+      }
+      return { ok: true, ...(result as object) };
+    } catch (error) {
+      return { ok: false, error: errorMessage(error) };
+    }
+  });
+}
+
+function pushAssets(ids: number[], removedIds: number[] = []): void {
+  if (ids.length > 0 || removedIds.length > 0) {
+    broadcast(ipcChannels.assetsChanged, { upserted: getAssetsByIds(ids), removedIds });
+  }
+}
+
+/** For rare catalog edits that can touch many rows; unchanged rows keep identity in the renderer. */
+function pushAllAssets(): void {
+  broadcast(ipcChannels.assetsChanged, { upserted: listAssets(), removedIds: [] });
+}
+
+/** Run a catalog mutation and reply with the fresh catalog. */
+function catalogReply(error: { error: string } | null, after?: () => void): unknown {
+  if (error) {
+    return error;
+  }
+  after?.();
+  return { catalog: getCatalog() };
+}
+
+function progressTicker(
+  job: JobProgress['job'],
+  state: { done: number; total: number; active: Set<number>; phase?: string },
+) {
+  let last = '';
+  const send = (running: boolean) => {
+    const progress: JobProgress = {
+      job,
+      running,
+      done: state.done,
+      total: state.total,
+      activeIds: [...state.active],
+      phase: state.phase,
+    };
+    const key = JSON.stringify(progress);
+    if (key !== last) {
+      last = key;
+      broadcast(ipcChannels.jobProgress, progress);
+    }
+  };
+  send(true);
+  const timer = setInterval(() => send(true), PROGRESS_INTERVAL_MS);
+  return () => {
+    clearInterval(timer);
+    send(false);
+  };
+}
 
 export function registerAssetIpc(): void {
-  ipcMain.handle(ipcChannels.assetList, () => {
-    try {
-      requireAppSession();
-      return { ok: true, assets: listAssets() };
-    } catch (error) {
-      return { ok: false, error: errorMessage(error) };
+  handle(ipcChannels.assetList, 'session', () => ({ assets: listAssets() }));
+  handle(ipcChannels.catalogGet, 'session', () => ({ catalog: getCatalog() }));
+  // Kept for the Report panel filters.
+  handle(ipcChannels.categoryList, 'session', () => ({ categories: listCategories() }));
+  handle(ipcChannels.locationList, 'session', () => ({ locations: listLocations() }));
+
+  // ---------- catalog (admin) ----------
+  handle(ipcChannels.branchSave, 'admin', (body) =>
+    catalogReply(saveBranch({ id: positiveId(body.id) ?? undefined, name: body.name, notes: body.notes }), pushAllAssets),
+  );
+  handle(ipcChannels.branchDelete, 'admin', (body) => {
+    const id = positiveId(body.id);
+    return id ? catalogReply(deleteBranch(id)) : { error: 'Invalid branch.' };
+  });
+  handle(ipcChannels.branchSetSubnets, 'admin', (body) => {
+    const id = positiveId(body.branchId);
+    if (!id || !Array.isArray(body.subnets)) {
+      return { error: 'Invalid subnets.' };
     }
+    return catalogReply(setBranchSubnets(id, body.subnets.map(asBody) as never));
+  });
+  handle(ipcChannels.locationSave, 'admin', (body) =>
+    catalogReply(
+      saveLocation({ id: positiveId(body.id) ?? undefined, branchId: body.branchId, name: body.name }),
+      pushAllAssets,
+    ),
+  );
+  handle(ipcChannels.locationDelete, 'admin', (body) => {
+    const id = positiveId(body.id);
+    return id ? catalogReply(deleteLocation(id), pushAllAssets) : { error: 'Invalid location.' };
+  });
+  handle(ipcChannels.categorySave, 'admin', (body) =>
+    catalogReply(saveCategory({ id: positiveId(body.id) ?? undefined, name: body.name, icon: body.icon }), pushAllAssets),
+  );
+  handle(ipcChannels.categoryDelete, 'admin', (body) => {
+    const id = positiveId(body.id);
+    return id
+      ? catalogReply(deleteCategory(id), () => {
+          invalidateRuleCache();
+          pushAllAssets();
+        })
+      : { error: 'Invalid device type.' };
+  });
+  handle(ipcChannels.ruleSave, 'admin', (body) =>
+    catalogReply(saveRule(body), () => pushAssets(reidentifyAll())),
+  );
+  handle(ipcChannels.ruleDelete, 'admin', (body) => {
+    const id = positiveId(body.id);
+    return id ? catalogReply(deleteRule(id), () => pushAssets(reidentifyAll())) : { error: 'Invalid rule.' };
   });
 
-  ipcMain.handle(ipcChannels.assetUpdate, (_event, payload: unknown) => {
-    try {
-      requireRole('administrator');
-    if (!payload || typeof payload !== 'object') {
-      return { ok: false, error: 'Invalid asset update.' };
-    }
-    const id = Number((payload as { id?: unknown }).id);
-    if (!Number.isInteger(id) || id < 1) {
-      return { ok: false, error: 'Invalid asset.' };
-    }
-    const categoryIdRaw = (payload as { categoryId?: unknown }).categoryId;
-    const categoryId =
-      categoryIdRaw === undefined
-        ? undefined
-        : categoryIdRaw === null || categoryIdRaw === ''
-          ? null
-          : Number(categoryIdRaw);
-    if (
-      categoryId !== undefined &&
-      categoryId !== null &&
-      (!Number.isInteger(categoryId) || categoryId < 1)
-    ) {
-      return { ok: false, error: 'Invalid device.' };
-    }
-    const locationIdRaw = (payload as { locationId?: unknown }).locationId;
-    const locationId =
-      locationIdRaw === undefined
-        ? undefined
-        : locationIdRaw === null || locationIdRaw === ''
-          ? null
-          : Number(locationIdRaw);
-    if (
-      locationId !== undefined &&
-      locationId !== null &&
-      (!Number.isInteger(locationId) || locationId < 1)
-    ) {
-      return { ok: false, error: 'Invalid location.' };
-    }
-    const asset = updateAsset(id, {
-      ...(categoryId !== undefined ? { categoryId } : {}),
-      ...(locationId !== undefined ? { locationId } : {}),
-    });
-    if (!asset) {
-      return { ok: false, error: 'Asset not found.' };
-    }
-    return { ok: true, assets: listAssets() };
-    } catch (error) {
-      return { ok: false, error: errorMessage(error) };
-    }
-  });
-
-  ipcMain.handle(ipcChannels.assetDelete, (_event, payload: unknown) => {
-    try {
-      requireRole('administrator');
-      if (!payload || typeof payload !== 'object') {
-        return { ok: false, error: 'Invalid request.' };
-      }
-      const idsRaw = (payload as { ids?: unknown }).ids;
-      const idSingle = (payload as { id?: unknown }).id;
-      const ids = Array.isArray(idsRaw)
-        ? idsRaw.map(Number).filter((id) => Number.isInteger(id) && id > 0)
-        : [Number(idSingle)].filter((id) => Number.isInteger(id) && id > 0);
-      if (ids.length === 0) {
-        return { ok: false, error: 'Select assets to delete.' };
-      }
-      if (ids.length === 1) {
-        deleteAsset(ids[0]);
-      } else {
-        deleteAssets(ids);
-      }
-      return { ok: true, assets: listAssets() };
-    } catch (error) {
-      return { ok: false, error: errorMessage(error) };
-    }
-  });
-
-  ipcMain.handle(ipcChannels.categoryList, () => {
-    try {
-      requireAppSession();
-      return { ok: true, categories: listCategories() };
-    } catch (error) {
-      return { ok: false, error: errorMessage(error) };
-    }
-  });
-
-  ipcMain.handle(ipcChannels.categoryAdd, (_event, payload: unknown) => {
-    try {
-      requireRole('administrator');
-      if (!payload || typeof payload !== 'object') {
-        return { ok: false, error: 'Invalid category.' };
-      }
-      const name = String((payload as { name?: unknown }).name ?? '');
-      const icon = String((payload as { icon?: unknown }).icon ?? 'Tag');
-      const created = addCategory(name, icon);
-      if ('error' in created) {
-        return { ok: false, error: created.error };
-      }
-      return { ok: true, categories: listCategories() };
-    } catch (error) {
-      return { ok: false, error: errorMessage(error) };
-    }
-  });
-
-  ipcMain.handle(ipcChannels.categoryUpdate, (_event, payload: unknown) => {
-    try {
-      requireRole('administrator');
-      if (!payload || typeof payload !== 'object') {
-        return { ok: false, error: 'Invalid category.' };
-      }
-      const body = payload as { id?: unknown; name?: unknown; icon?: unknown };
-      const id = Number(body.id);
-      if (!Number.isInteger(id) || id <= 0) {
-        return { ok: false, error: 'Invalid category.' };
-      }
-      const updated = updateCategory(id, String(body.name ?? ''), String(body.icon ?? 'Tag'));
-      if ('error' in updated) {
-        return { ok: false, error: updated.error };
-      }
-      return { ok: true, categories: listCategories() };
-    } catch (error) {
-      return { ok: false, error: errorMessage(error) };
-    }
-  });
-
-  ipcMain.handle(ipcChannels.categoryDelete, (_event, payload: unknown) => {
-    try {
-      requireRole('administrator');
-      if (!payload || typeof payload !== 'object') {
-        return { ok: false, error: 'Invalid category.' };
-      }
-      const id = Number((payload as { id?: unknown }).id);
-      if (!Number.isInteger(id) || id <= 0) {
-        return { ok: false, error: 'Invalid category.' };
-      }
-      const result = deleteCategory(id);
-      if ('error' in result) {
-        return { ok: false, error: result.error };
-      }
-      return { ok: true, categories: listCategories() };
-    } catch (error) {
-      return { ok: false, error: errorMessage(error) };
-    }
-  });
-
-  ipcMain.handle(ipcChannels.locationList, () => {
-    try {
-      requireAppSession();
-      return { ok: true, locations: listLocations() };
-    } catch (error) {
-      return { ok: false, error: errorMessage(error) };
-    }
-  });
-
-  ipcMain.handle(ipcChannels.locationAdd, (_event, payload: unknown) => {
-    try {
-      requireRole('administrator');
-      if (!payload || typeof payload !== 'object') {
-        return { ok: false, error: 'Invalid location.' };
-      }
-      const name = String((payload as { name?: unknown }).name ?? '');
-      const created = addLocation(name);
-      if ('error' in created) {
-        return { ok: false, error: created.error };
-      }
-      return { ok: true, locations: listLocations() };
-    } catch (error) {
-      return { ok: false, error: errorMessage(error) };
-    }
-  });
-
-  ipcMain.handle(ipcChannels.locationUpdate, (_event, payload: unknown) => {
-    try {
-      requireRole('administrator');
-      if (!payload || typeof payload !== 'object') {
-        return { ok: false, error: 'Invalid location.' };
-      }
-      const body = payload as { id?: unknown; name?: unknown };
-      const id = Number(body.id);
-      if (!Number.isInteger(id) || id <= 0) {
-        return { ok: false, error: 'Invalid location.' };
-      }
-      const updated = updateLocation(id, String(body.name ?? ''));
-      if ('error' in updated) {
-        return { ok: false, error: updated.error };
-      }
-      return { ok: true, locations: listLocations() };
-    } catch (error) {
-      return { ok: false, error: errorMessage(error) };
-    }
-  });
-
-  ipcMain.handle(ipcChannels.locationDelete, (_event, payload: unknown) => {
-    try {
-      requireRole('administrator');
-      if (!payload || typeof payload !== 'object') {
-        return { ok: false, error: 'Invalid location.' };
-      }
-      const id = Number((payload as { id?: unknown }).id);
-      if (!Number.isInteger(id) || id <= 0) {
-        return { ok: false, error: 'Invalid location.' };
-      }
-      const result = deleteLocation(id);
-      if ('error' in result) {
-        return { ok: false, error: result.error };
-      }
-      return { ok: true, locations: listLocations() };
-    } catch (error) {
-      return { ok: false, error: errorMessage(error) };
-    }
-  });
-
-  ipcMain.handle(ipcChannels.assetsWindowsIdentity, () => {
-    try {
-      requireAppSession();
-      return { ok: true, username: windowsIdentity() };
-    } catch (error) {
-      return { ok: false, error: errorMessage(error) };
-    }
-  });
-
-  ipcMain.handle(ipcChannels.assetsCheckAccessibility, async (event, payload: unknown) => {
-    try {
-      requireRole('administrator');
-    } catch (error) {
-      return { ok: false, error: errorMessage(error) };
-    }
-    if (checking) {
-      return { ok: false, error: 'Accessibility check is already running.' };
-    }
-    if (!payload || typeof payload !== 'object' || !Array.isArray((payload as { ids?: unknown }).ids)) {
-      return { ok: false, error: 'Select at least one asset.' };
-    }
-    const ids = (payload as { ids: unknown[] })
-      .ids.map(Number)
-      .filter((id) => Number.isInteger(id) && id > 0);
+  // ---------- asset edits (admin) ----------
+  handle(ipcChannels.assetBulkUpdate, 'admin', (body) => {
+    const ids = idList(body.ids);
     if (ids.length === 0) {
-      return { ok: false, error: 'Select at least one asset.' };
+      return { error: 'Select at least one asset.' };
     }
-    let username = String((payload as { username?: unknown }).username ?? '').trim();
-    let password = String((payload as { password?: unknown }).password ?? '');
-    if (!username || !password) {
-      return { ok: false, error: 'Windows username and password are required.' };
+    const input: AssetBulkUpdate = { ids, acceptSuggestion: body.acceptSuggestion === true };
+    for (const key of ['categoryId', 'locationId', 'branchId'] as const) {
+      const value = optionalId(body, key);
+      if (value === 'invalid') {
+        return { error: 'Invalid value.' };
+      }
+      if (value !== undefined) {
+        input[key] = value;
+      }
     }
+    const result = bulkUpdate(input);
+    if ('error' in result) {
+      return result;
+    }
+    pushAssets(result.ids);
+    return {};
+  });
 
-    checking = true;
-    let credential: { username: string; password: string } | null = null;
+  handle(ipcChannels.assetSetMac, 'admin', (body) => {
+    const id = positiveId(body.id);
+    if (!id) {
+      return { error: 'Invalid asset.' };
+    }
+    const result = attachMac(id, String(body.mac ?? ''), 'manual');
+    if ('error' in result) {
+      return result;
+    }
+    pushAssets([result.id], result.removedId ? [result.removedId] : []);
+    return {};
+  });
+
+  handle(ipcChannels.assetDelete, 'admin', (body) => {
+    const ids = idList(body.ids);
+    if (ids.length === 0) {
+      return { error: 'Select assets to delete.' };
+    }
+    deleteAssets(ids);
+    pushAssets([], ids);
+    return {};
+  });
+
+  handle(ipcChannels.assetsWindowsIdentity, 'session', () => ({ username: windowsIdentity() }));
+
+  // ---------- refresh online/offline status ----------
+  handle(ipcChannels.assetRefreshStatus, 'session', async (body) => {
+    const assets = getAssetsByIds(idList(body.ids)).filter((asset) => asset.ipv4);
+    if (assets.length === 0) {
+      return { error: 'Select at least one asset with an IP address.' };
+    }
+    const job = startJob('status');
+    if (!job) {
+      return { error: 'A status refresh is already running.' };
+    }
+    const state = { done: 0, total: assets.length, active: new Set<number>() };
+    const stop = progressTicker('status', state);
     try {
-      const pending: Array<{
-        id: number;
-        ipv4: string;
-        storedHostname: string;
-        needHostname: boolean;
-        winrmOk: boolean;
-      }> = [];
+      const online = new Set<number>();
+      await mapPool(
+        assets,
+        48,
+        async (asset) => {
+          const ping = await pingHost(asset.ipv4!, false);
+          if (ping.live) {
+            online.add(asset.id);
+          }
+          state.done += 1;
+        },
+        job.signal,
+      );
+      // Hosts that drop ICMP: one nmap pass with TCP probes (skipped if nmap is missing).
+      const silent = assets.filter((asset) => !online.has(asset.id));
+      if (silent.length > 0 && !job.signal.aborted) {
+        const byIp = new Map(silent.map((asset) => [asset.ipv4!, asset.id]));
+        try {
+          await discoverHostsWithNmap(
+            [...byIp.keys()],
+            (host) => {
+              const id = byIp.get(host.ipv4);
+              if (id) {
+                online.add(id);
+              }
+            },
+            { signal: job.signal, resolveNames: false },
+          );
+        } catch {
+          /* nmap not installed: ping result stands */
+        }
+      }
+      const checked = job.signal.aborted ? assets.slice(0, state.done) : assets;
+      const changed = setStatuses(checked.map((asset) => ({ id: asset.id, online: online.has(asset.id) })));
+      pushAssets(changed);
+      return { online: online.size, offline: checked.length - online.size, cancelled: job.signal.aborted };
+    } finally {
+      stop();
+      endJob('status', job);
+    }
+  });
 
-      for (const id of ids) {
-        const asset = getAssetById(id);
-        if (!asset) {
+  // ---------- Active Directory scan ----------
+  handle(ipcChannels.adScan, 'session', async () => {
+    const job = startJob('ad');
+    if (!job) {
+      return { error: 'An Active Directory scan is already running.' };
+    }
+    const state = { done: 0, total: 0, active: new Set<number>(), phase: 'Reading Active Directory…' };
+    const stop = progressTicker('ad', state);
+    try {
+      const computers = await listActiveAdComputers(job.signal);
+      if ('error' in computers) {
+        return computers;
+      }
+      state.total = computers.length;
+      state.phase = 'Collecting details over WinRM…';
+      const targetOf = (computer: AdComputer) => computer.dnsHostName ?? computer.name;
+      const details = await collectWindowsDetails(computers.map(targetOf), {
+        signal: job.signal,
+        onChunk: (processed) => {
+          state.done = processed;
+        },
+      });
+
+      state.phase = 'Pinging computers without WinRM…';
+      const silent = computers.filter((computer) => computer.ipv4 && !details.has(targetOf(computer).toLowerCase()));
+      const pingLive = new Set<string>();
+      await mapPool(
+        silent,
+        48,
+        async (computer) => {
+          if ((await pingHost(computer.ipv4!, false)).live) {
+            pingLive.add(computer.guid);
+          }
+        },
+        job.signal,
+      );
+
+      state.phase = 'Saving…';
+      const result = applyAdComputers(
+        computers.map((computer) => ({
+          computer,
+          details: details.get(targetOf(computer).toLowerCase()) ?? null,
+          pingLive: pingLive.has(computer.guid),
+        })),
+        subnetMatcher(),
+      );
+      const wentOffline = job.signal.aborted
+        ? []
+        : markMissingAdOffline(new Set(computers.map((computer) => computer.guid)));
+      pushAssets([...result.touchedIds, ...wentOffline], result.removedIds);
+      return {
+        found: computers.length,
+        online: result.online,
+        offline: result.offline,
+        unassigned: result.unassigned,
+        added: result.added,
+        cancelled: job.signal.aborted,
+      };
+    } finally {
+      stop();
+      endJob('ad', job);
+    }
+  });
+
+  // ---------- WinRM accessibility re-check (admin) ----------
+  // Uses the signed-in Windows account (Kerberos). Never Invoke-Command by IPv4.
+  handle(ipcChannels.assetsCheckAccessibility, 'admin', async (body) => {
+    const assets = getAssetsByIds(idList(body.ids)).filter((asset) => asset.ipv4);
+    if (assets.length === 0) {
+      return { error: 'Select at least one asset with an IP address.' };
+    }
+    const job = startJob('winrm');
+    if (!job) {
+      return { error: 'Accessibility check is already running.' };
+    }
+    const state = { done: 0, total: assets.length, active: new Set(assets.map((asset) => asset.id)) };
+    const stop = progressTicker('winrm', state);
+    try {
+      const nameOf = (asset: (typeof assets)[number]) =>
+        [asset.hostname, asset.adName].find((name): name is string => Boolean(name && isSafeComputerName(name))) ??
+        null;
+      const named = assets.filter((asset) => nameOf(asset));
+      let details = await collectWindowsDetails(named.map((asset) => nameOf(asset)!), { signal: job.signal });
+
+      // Not answering: try to start WinRM once, then collect again for those that came up.
+      const retry: typeof assets = [];
+      for (const asset of named) {
+        if (job.signal.aborted || details.has(nameOf(asset)!.toLowerCase())) {
           continue;
         }
-        event.sender.send(ipcChannels.assetsWinrmProgress, {
-          assetId: asset.id,
-          ipv4: asset.ipv4,
-          status: 'checking',
-        });
-        const storedHostname = asset.hostname?.trim() || '';
-        const needHostname =
-          !storedHostname || storedHostname.toLowerCase() === asset.ipv4.toLowerCase();
-        const winrmOk = await testWinrm(asset.ipv4, true);
-        pending.push({
-          id: asset.id,
-          ipv4: asset.ipv4,
-          storedHostname,
-          needHostname,
-          winrmOk,
-        });
+        if (await testWinrm(nameOf(asset)!, true)) {
+          retry.push(asset);
+        }
+      }
+      if (retry.length > 0 && !job.signal.aborted) {
+        const second = await collectWindowsDetails(retry.map((asset) => nameOf(asset)!), { signal: job.signal });
+        details = new Map([...details, ...second]);
       }
 
-      const needAd = pending
-        .filter((row) => row.winrmOk && row.needHostname)
-        .map((row) => row.ipv4);
-      const adNames = needAd.length > 0 ? await lookupAdComputerNames(needAd) : new Map<string, string>();
-      credential = { username, password };
-
-      for (const row of pending) {
-        let osVersion: string | null = null;
-        let macAddress: string | null = null;
-        let hostname: string | null = null;
-
-        if (!row.winrmOk) {
-          macAddress = await lookupMacWithNmap(row.ipv4);
-        } else {
-          const storedName =
-            !row.needHostname && !isIpv4Literal(row.storedHostname) ? row.storedHostname : null;
-          const computerName = storedName ?? adNames.get(row.ipv4) ?? null;
-          if (computerName && credential) {
-            const details = await invokeWinrmDetails(computerName, row.ipv4, credential);
-            osVersion = details.osVersion;
-            macAddress = details.macAddress;
-            if (row.needHostname) {
-              hostname = details.hostname || computerName;
+      const changed: number[] = [];
+      const removed: number[] = [];
+      for (const asset of assets) {
+        if (job.signal.aborted) {
+          break;
+        }
+        const name = nameOf(asset);
+        const found = name ? (details.get(name.toLowerCase()) ?? null) : null;
+        const result = applyWindowsDetails(asset.id, found);
+        if (!found) {
+          // No WinRM: MAC only from nmap, which works on this PC's own VLAN.
+          const mac = await lookupMacWithNmap(asset.ipv4!);
+          if (mac) {
+            const attached = attachMac(result.id, mac, 'nmap');
+            if (!('error' in attached) && attached.removedId) {
+              removed.push(attached.removedId);
             }
           }
         }
-
-        updateWinrm(row.id, row.winrmOk, osVersion, macAddress, hostname);
-        event.sender.send(ipcChannels.assetsWinrmProgress, {
-          assetId: row.id,
-          ipv4: row.ipv4,
-          status: row.winrmOk ? 'ok' : 'failed',
-          osVersion,
-          macAddress,
-          hostname,
-        });
+        if (result.removedId) {
+          removed.push(result.removedId);
+        }
+        changed.push(result.id);
+        state.active.delete(asset.id);
+        state.done += 1;
+        if (changed.length % 10 === 0) {
+          pushAssets(changed.splice(0), removed.splice(0));
+        }
       }
-      return { ok: true, assets: listAssets() };
-    } catch (error) {
-      return { ok: false, error: errorMessage(error) };
+      pushAssets(changed, removed);
+      return { cancelled: job.signal.aborted };
     } finally {
-      if (credential) {
-        credential.username = '';
-        credential.password = '';
-        credential = null;
-      }
-      username = '';
-      password = '';
-      checking = false;
+      stop();
+      endJob('winrm', job);
     }
   });
 }

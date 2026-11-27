@@ -2,7 +2,7 @@ import { app, BrowserWindow, nativeImage, nativeTheme } from 'electron';
 import fs from 'node:fs';
 import path from 'node:path';
 import started from 'electron-squirrel-startup';
-import { closeDatabase } from './db/client';
+import { closeDatabase, flushDatabase } from './db/client';
 import { registerIpcHandlers } from './ipc/register-handlers';
 
 if (started) {
@@ -98,6 +98,10 @@ app.on('ready', () => {
   void registerIpcHandlers().finally(() => {
     createWindow(splash);
   });
+});
+
+app.on('before-quit', () => {
+  flushDatabase();
 });
 
 app.on('window-all-closed', () => {

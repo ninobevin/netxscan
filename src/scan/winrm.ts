@@ -1,19 +1,18 @@
 import { spawn } from 'node:child_process';
 import os from 'node:os';
+import { parseWindowsDetails, type WindowsDetails } from './windows-details';
 
-function runPowerShell(
-  command: string,
-  timeoutMs: number,
-  options: { nonInteractive?: boolean; stdin?: string } = {},
-): Promise<string> {
-  const nonInteractive = options.nonInteractive !== false;
+/**
+ * Run a PowerShell command and resolve with stdout (empty on failure/timeout/abort).
+ * Remoting uses the signed-in Windows (domain admin) account; no credentials are passed.
+ */
+export function runPowerShell(command: string, timeoutMs: number, signal?: AbortSignal): Promise<string> {
   return new Promise((resolve) => {
-    const args = ['-NoProfile'];
-    if (nonInteractive) {
-      args.push('-NonInteractive');
-    }
-    args.push('-Command', command);
-    const child = spawn('powershell.exe', args, { windowsHide: true });
+    const child = spawn(
+      'powershell.exe',
+      ['-NoProfile', '-NonInteractive', '-ExecutionPolicy', 'Bypass', '-Command', command],
+      { windowsHide: true, signal },
+    );
     let stdout = '';
     const timer = setTimeout(() => {
       child.kill();
@@ -22,13 +21,6 @@ function runPowerShell(
     child.stdout.on('data', (chunk: string) => {
       stdout += chunk;
     });
-    if (options.stdin !== undefined && child.stdin) {
-      child.stdin.on('error', () => {
-        /* ignore broken pipe */
-      });
-      child.stdin.write(options.stdin);
-      child.stdin.end();
-    }
     child.on('error', () => {
       clearTimeout(timer);
       resolve('');
@@ -40,18 +32,18 @@ function runPowerShell(
   });
 }
 
-function computerArg(host: string): string {
-  return host.replace(/'/g, "''");
+function quote(value: string): string {
+  return `'${value.replace(/'/g, "''")}'`;
+}
+
+/** DNS/NetBIOS computer names only; anything else is never put into a command. */
+export function isSafeComputerName(value: string): boolean {
+  return /^[A-Za-z0-9][A-Za-z0-9.-]{0,252}$/.test(value) && !isIpv4Literal(value);
 }
 
 export function isIpv4Literal(value: string): boolean {
   return /^\d{1,3}(?:\.\d{1,3}){3}$/.test(value.trim());
 }
-
-export type WinrmCredential = {
-  username: string;
-  password: string;
-};
 
 export function windowsIdentity(): string {
   const user = os.userInfo().username.trim();
@@ -59,88 +51,68 @@ export function windowsIdentity(): string {
   return domain ? `${domain}\\${user}` : user;
 }
 
-export type WinrmProbeResult = {
-  ok: boolean;
-  osVersion: string | null;
-  macAddress: string | null;
-  hostname: string | null;
-};
+const UTF8 = '[Console]::OutputEncoding = [System.Text.Encoding]::UTF8';
 
-function parseRemoteHostname(raw: string, ipv4: string): string | null {
-  const line = raw
-    .split(/\r?\n/)
-    .map((part) => part.trim())
-    .find(Boolean);
-  if (!line) {
-    return null;
-  }
-  if (line.toLowerCase() === ipv4.trim().toLowerCase()) {
-    return null;
-  }
-  return line;
-}
+const DETAILS_SCRIPT = [
+  '$cs = Get-CimInstance Win32_ComputerSystem',
+  '$o = Get-CimInstance Win32_OperatingSystem',
+  '$bios = Get-CimInstance Win32_BIOS',
+  '$enc = Get-CimInstance Win32_SystemEnclosure',
+  "$nics = @(Get-CimInstance Win32_NetworkAdapterConfiguration -Filter 'IPEnabled=True' | Where-Object { $_.MACAddress } | ForEach-Object {",
+  "  [pscustomobject]@{ mac = $_.MACAddress; ips = @($_.IPAddress | Where-Object { $_ -match '^\\d+\\.\\d+\\.\\d+\\.\\d+$' }); gw = [bool]$_.DefaultIPGateway; metric = [int]$_.IPConnectionMetric }",
+  '})',
+  "[pscustomobject]@{ name = $env:COMPUTERNAME; os = ($o.Caption + ' ' + $o.Version).Trim(); manufacturer = $cs.Manufacturer; model = $cs.Model; serial = $bios.SerialNumber; chassis = @($enc.ChassisTypes); nics = $nics }",
+].join('\n');
 
-function parseRemoteInfo(
-  raw: string,
-  ipv4: string,
-): { osVersion: string | null; macAddress: string | null; hostname: string | null } {
-  const start = raw.indexOf('{');
-  const end = raw.lastIndexOf('}');
-  if (start >= 0 && end > start) {
-    try {
-      const info = JSON.parse(raw.slice(start, end + 1)) as {
-        os?: unknown;
-        mac?: unknown;
-        hostname?: unknown;
-      };
-      const os = typeof info.os === 'string' ? info.os.trim() : '';
-      const mac = typeof info.mac === 'string' ? info.mac.trim() : '';
-      const hostname = typeof info.hostname === 'string' ? info.hostname.trim() : '';
-      return {
-        osVersion: os || null,
-        macAddress: mac ? mac.toUpperCase() : null,
-        hostname: parseRemoteHostname(hostname, ipv4),
-      };
-    } catch {
-      /* fall through */
+const CHUNK_SIZE = 50;
+
+/**
+ * Collect OS, hardware and adapter details from many Windows computers in parallel
+ * (Invoke-Command fan-out, 32 at a time). Unreachable names are simply missing from the result.
+ * `onChunk` reports how many names have been processed so far.
+ */
+export async function collectWindowsDetails(
+  names: string[],
+  options: { signal?: AbortSignal; onChunk?: (processed: number) => void } = {},
+): Promise<Map<string, WindowsDetails>> {
+  const safe = [...new Set(names.filter(isSafeComputerName))];
+  const result = new Map<string, WindowsDetails>();
+  for (let start = 0; start < safe.length; start += CHUNK_SIZE) {
+    if (options.signal?.aborted) {
+      break;
     }
+    const chunk = safe.slice(start, start + CHUNK_SIZE);
+    const command = [
+      UTF8,
+      `$names = @(${chunk.map(quote).join(',')})`,
+      '$opt = New-PSSessionOption -OpenTimeout 5000 -OperationTimeout 30000',
+      `$r = @(Invoke-Command -ComputerName $names -ThrottleLimit 32 -SessionOption $opt -ErrorAction SilentlyContinue -ScriptBlock {\n${DETAILS_SCRIPT}\n})`,
+      '$out = @($r | ForEach-Object { [pscustomobject]@{ target = $_.PSComputerName; name = $_.name; os = $_.os; manufacturer = $_.manufacturer; model = $_.model; serial = $_.serial; chassis = $_.chassis; nics = $_.nics } })',
+      'ConvertTo-Json -InputObject $out -Depth 6 -Compress',
+    ].join('\n');
+    const raw = await runPowerShell(command, 15 * 60 * 1000, options.signal);
+    for (const details of parseWindowsDetails(raw)) {
+      result.set(details.target, details);
+    }
+    options.onChunk?.(Math.min(safe.length, start + chunk.length));
   }
-  return {
-    osVersion: null,
-    macAddress: null,
-    hostname: parseRemoteHostname(raw, ipv4),
-  };
+  return result;
 }
 
-function invokeCommandWithCredential(
-  computerName: string,
-  username: string,
-  scriptBlock: string,
-  extra = '',
-): string {
-  const name = computerArg(computerName);
-  const user = computerArg(username);
-  return [
-    "$pass = (($input | Out-String).TrimEnd())",
-    '$sec = ConvertTo-SecureString $pass -AsPlainText -Force',
-    `$cred = New-Object System.Management.Automation.PSCredential('${user}', $sec)`,
-    `try { Invoke-Command -ComputerName '${name}' -Credential $cred ${extra}-ScriptBlock { ${scriptBlock} } -ErrorAction Stop } catch { '' }`,
-  ].join('; ');
-}
-
-async function probeTestWsman(ipv4: string): Promise<boolean> {
-  const ip = computerArg(ipv4);
+async function probeTestWsman(target: string): Promise<boolean> {
   const test = await runPowerShell(
-    `try { Test-WSMan -ComputerName '${ip}' -ErrorAction Stop | Out-Null; 'OK' } catch { 'FAIL' }`,
+    `try { Test-WSMan -ComputerName ${quote(target)} -ErrorAction Stop | Out-Null; 'OK' } catch { 'FAIL' }`,
     8000,
   );
   return test === 'OK';
 }
 
 export async function tryStartWinrm(host: string): Promise<void> {
-  const name = host.replace(/\\/g, '');
+  if (!isSafeComputerName(host) && !isIpv4Literal(host)) {
+    return;
+  }
   await new Promise<void>((resolve) => {
-    const child = spawn('sc.exe', [`\\\\${name}`, 'start', 'WinRM'], {
+    const child = spawn('sc.exe', [`\\\\${host}`, 'start', 'WinRM'], {
       windowsHide: true,
     });
     const timer = setTimeout(() => {
@@ -158,58 +130,12 @@ export async function tryStartWinrm(host: string): Promise<void> {
   });
 }
 
-export async function testWinrm(ipv4: string, startIfNeeded: boolean): Promise<boolean> {
-  const ok = await probeTestWsman(ipv4);
+/** Test WinRM on a host (name or IPv4) and, if asked, try to start the service once. */
+export async function testWinrm(target: string, startIfNeeded: boolean): Promise<boolean> {
+  const ok = await probeTestWsman(target);
   if (ok || !startIfNeeded) {
     return ok;
   }
-  await tryStartWinrm(ipv4);
-  return probeTestWsman(ipv4);
-}
-
-export async function invokeWinrmDetails(
-  computerName: string,
-  ipv4: string,
-  credential: WinrmCredential,
-): Promise<{ osVersion: string | null; macAddress: string | null; hostname: string | null }> {
-  const name = computerName.trim();
-  if (!name || isIpv4Literal(name)) {
-    return { osVersion: null, macAddress: null, hostname: null };
-  }
-  const ip = computerArg(ipv4);
-  const remote = await runPowerShell(
-    invokeCommandWithCredential(
-      name,
-      credential.username,
-      [
-        'param($want)',
-        "$o = Get-CimInstance Win32_OperatingSystem",
-        "$os = ($o.Caption + ' ' + $o.Version).Trim()",
-        '$cfgs = @(Get-CimInstance Win32_NetworkAdapterConfiguration | Where-Object { $_.MACAddress })',
-        '$m = $cfgs | Where-Object { $_.IPAddress -contains $want } | Select-Object -First 1',
-        "$mac = if ($m) { $m.MACAddress } elseif ($cfgs.Count -gt 0) { $cfgs[0].MACAddress } else { '' }",
-        '$hn = (hostname | Out-String).Trim()',
-        'if (-not $hn) { $hn = [string]$env:COMPUTERNAME }',
-        '[ordered]@{ os = $os; mac = $mac; hostname = $hn } | ConvertTo-Json -Compress',
-      ].join('; '),
-      `-ArgumentList '${ip}' `,
-    ),
-    20000,
-    { stdin: credential.password },
-  );
-  const info = parseRemoteInfo(remote, ipv4);
-  let hostname = info.hostname;
-  if (!hostname) {
-    const hostnameRaw = await runPowerShell(
-      invokeCommandWithCredential(name, credential.username, 'hostname'),
-      12000,
-      { stdin: credential.password },
-    );
-    hostname = parseRemoteHostname(hostnameRaw, ipv4);
-  }
-  return {
-    osVersion: info.osVersion,
-    macAddress: info.macAddress,
-    hostname: hostname || name,
-  };
+  await tryStartWinrm(target);
+  return probeTestWsman(target);
 }

@@ -1,0 +1,10 @@
+{
+  "extends": "./tsconfig.json",
+  "compilerOptions": {
+    "outDir": ".test-build",
+    "rootDir": ".",
+    "noEmit": false,
+    "sourceMap": false
+  },
+  "include": ["tests/**/*.ts", "src/shared/preload-api.ts"]
+}

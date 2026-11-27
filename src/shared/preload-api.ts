@@ -7,14 +7,21 @@ import type {
   UserRole,
 } from './auth-types';
 import type {
+  AdScanResult,
   AddToAssetsResult,
+  AssetBulkUpdate,
   AssetListResult,
+  AssetsChanged,
+  CatalogResult,
   CategoryListResult,
+  DeviceRule,
+  JobKind,
+  JobProgress,
   LocationListResult,
   OkError,
-  ScanHost,
+  ScanProgress,
+  ScanRequest,
   ScanRunResult,
-  WinrmProgress,
 } from './asset-types';
 import type {
   CompanyBrandingResult,
@@ -57,23 +64,35 @@ export type NetXScanApi = {
     input: { username: string; role: UserRole; password?: string },
   ) => Promise<UserListResult>;
   deleteUser: (id: number) => Promise<UserListResult>;
-  runScan: (target: string, mode: 'ping' | 'nmap') => Promise<ScanRunResult>;
-  onScanHostFound: (listener: (host: ScanHost) => void) => () => void;
-  addScanToAssets: (hosts: ScanHost[]) => Promise<AddToAssetsResult>;
+  onSessionChanged: (listener: (session: PublicSession | null) => void) => () => void;
+  runScan: (request: ScanRequest) => Promise<ScanRunResult>;
+  onScanProgress: (listener: (progress: ScanProgress) => void) => () => void;
+  addScanToAssets: (ipv4s: string[]) => Promise<AddToAssetsResult>;
+  cancelJob: (job: JobKind) => Promise<OkError>;
+  onJobProgress: (listener: (progress: JobProgress) => void) => () => void;
   listAssets: () => Promise<AssetListResult>;
-  updateAsset: (
-    id: number,
-    input: { categoryId?: number | null; locationId?: number | null },
-  ) => Promise<AssetListResult>;
-  deleteAssets: (ids: number[]) => Promise<AssetListResult>;
+  onAssetsChanged: (listener: (change: AssetsChanged) => void) => () => void;
+  bulkUpdateAssets: (input: AssetBulkUpdate) => Promise<OkError>;
+  setAssetMac: (id: number, mac: string) => Promise<OkError>;
+  deleteAssets: (ids: number[]) => Promise<OkError>;
+  refreshAssetStatus: (
+    ids: number[],
+  ) => Promise<{ ok: true; online: number; offline: number; cancelled: boolean } | { ok: false; error: string }>;
+  getCatalog: () => Promise<CatalogResult>;
+  saveBranch: (input: { id?: number; name: string; notes: string }) => Promise<CatalogResult>;
+  deleteBranch: (id: number) => Promise<CatalogResult>;
+  setBranchSubnets: (
+    branchId: number,
+    subnets: Array<{ cidr: string; label: string; defaultLocationId: number | null }>,
+  ) => Promise<CatalogResult>;
+  saveLocation: (input: { id?: number; branchId: number; name: string }) => Promise<CatalogResult>;
+  deleteLocation: (id: number) => Promise<CatalogResult>;
+  saveCategory: (input: { id?: number; name: string; icon: string }) => Promise<CatalogResult>;
+  deleteCategory: (id: number) => Promise<CatalogResult>;
+  saveRule: (input: Omit<DeviceRule, 'id'> & { id?: number }) => Promise<CatalogResult>;
+  deleteRule: (id: number) => Promise<CatalogResult>;
   listCategories: () => Promise<CategoryListResult>;
-  addCategory: (name: string, icon: string) => Promise<CategoryListResult>;
-  updateCategory: (id: number, name: string, icon: string) => Promise<CategoryListResult>;
-  deleteCategory: (id: number) => Promise<CategoryListResult>;
   listLocations: () => Promise<LocationListResult>;
-  addLocation: (name: string) => Promise<LocationListResult>;
-  updateLocation: (id: number, name: string) => Promise<LocationListResult>;
-  deleteLocation: (id: number) => Promise<LocationListResult>;
   getCompany: () => Promise<CompanyResult>;
   getCompanyBranding: () => Promise<CompanyBrandingResult>;
   updateCompany: (profile: CompanyProfile) => Promise<CompanyResult>;
@@ -117,13 +136,9 @@ export type NetXScanApi = {
   listReportBatches: () => Promise<BatchListResult>;
   getReportPreview: (query: ReportQuery) => Promise<ReportPreviewResult>;
   saveComplianceReport: (query: ReportQuery) => Promise<ReportSaveResult>;
-  checkAccessibility: (
-    ids: number[],
-    username: string,
-    password: string,
-  ) => Promise<AssetListResult | OkError>;
+  scanActiveDirectory: () => Promise<AdScanResult>;
+  checkAccessibility: (ids: number[]) => Promise<{ ok: true; cancelled: boolean } | { ok: false; error: string }>;
   getWindowsIdentity: () => Promise<{ ok: true; username: string } | { ok: false; error: string }>;
-  onWinrmProgress: (listener: (event: WinrmProgress) => void) => () => void;
 };
 
 declare global {

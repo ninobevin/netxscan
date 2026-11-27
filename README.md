@@ -19,4 +19,8 @@ After main-process IPC changes, type `rs` in the `npm start` terminal.
 
 Product scope: [docs/product-context.md](docs/product-context.md).
 
-If you ran the previous NetXScan build, delete `%APPDATA%\NetXScan\netxscan.sqlite` once so the new tables (including `os_version` and category icons) can be created.
+Existing databases are migrated automatically on start (old locations move under a "Main" branch; assets without a MAC become "MAC pending").
+
+Commands: `npm test` (unit tests), `npm run typecheck`, `npm run update-oui` (refresh the bundled MAC vendor list from IEEE; needs internet).
+
+Active Directory scanning needs RSAT "Active Directory Domain Services" PowerShell module on this PC and runs as the signed-in Windows (domain admin) account.

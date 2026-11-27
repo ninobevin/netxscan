@@ -1,8 +1,17 @@
 import { contextBridge, ipcRenderer } from 'electron';
 import { ipcChannels } from './shared/ipc-channels';
 import type { NetXScanApi } from './shared/preload-api';
-import type { ScanHost } from './shared/asset-types';
-import type { WinrmProgress } from './shared/asset-types';
+
+/** Subscribe to a push channel; returns the unsubscribe function. */
+function subscribe<T>(channel: string, listener: (payload: T) => void): () => void {
+  const wrapped = (_event: unknown, payload: T) => {
+    listener(payload);
+  };
+  ipcRenderer.on(channel, wrapped);
+  return () => {
+    ipcRenderer.removeListener(channel, wrapped);
+  };
+}
 
 const api: NetXScanApi = Object.freeze({
   ping: () => ipcRenderer.invoke(ipcChannels.ping),
@@ -28,34 +37,31 @@ const api: NetXScanApi = Object.freeze({
     ipcRenderer.invoke(ipcChannels.userAdd, { username, password, role }),
   updateUser: (id, input) => ipcRenderer.invoke(ipcChannels.userUpdate, { id, ...input }),
   deleteUser: (id) => ipcRenderer.invoke(ipcChannels.userDelete, { id }),
-  runScan: (target, mode) =>
-    ipcRenderer.invoke(ipcChannels.scanRun, { target, mode }),
-  onScanHostFound: (listener) => {
-    const wrapped = (_event: unknown, host: ScanHost) => {
-      listener(host);
-    };
-    ipcRenderer.on(ipcChannels.scanHostFound, wrapped);
-    return () => {
-      ipcRenderer.removeListener(ipcChannels.scanHostFound, wrapped);
-    };
-  },
-  addScanToAssets: (hosts) =>
-    ipcRenderer.invoke(ipcChannels.scanAddToAssets, { hosts }),
+  onSessionChanged: (listener) => subscribe(ipcChannels.sessionChanged, listener),
+  runScan: (request) => ipcRenderer.invoke(ipcChannels.scanRun, request),
+  onScanProgress: (listener) => subscribe(ipcChannels.scanProgress, listener),
+  addScanToAssets: (ipv4s) => ipcRenderer.invoke(ipcChannels.scanAddToAssets, { ipv4s }),
+  cancelJob: (job) => ipcRenderer.invoke(ipcChannels.jobCancel, { job }),
+  onJobProgress: (listener) => subscribe(ipcChannels.jobProgress, listener),
   listAssets: () => ipcRenderer.invoke(ipcChannels.assetList),
-  updateAsset: (id, input) =>
-    ipcRenderer.invoke(ipcChannels.assetUpdate, { id, ...input }),
+  onAssetsChanged: (listener) => subscribe(ipcChannels.assetsChanged, listener),
+  bulkUpdateAssets: (input) => ipcRenderer.invoke(ipcChannels.assetBulkUpdate, input),
+  setAssetMac: (id, mac) => ipcRenderer.invoke(ipcChannels.assetSetMac, { id, mac }),
   deleteAssets: (ids) => ipcRenderer.invoke(ipcChannels.assetDelete, { ids }),
-  listCategories: () => ipcRenderer.invoke(ipcChannels.categoryList),
-  addCategory: (name, icon) =>
-    ipcRenderer.invoke(ipcChannels.categoryAdd, { name, icon }),
-  updateCategory: (id, name, icon) =>
-    ipcRenderer.invoke(ipcChannels.categoryUpdate, { id, name, icon }),
-  deleteCategory: (id) => ipcRenderer.invoke(ipcChannels.categoryDelete, { id }),
-  listLocations: () => ipcRenderer.invoke(ipcChannels.locationList),
-  addLocation: (name) => ipcRenderer.invoke(ipcChannels.locationAdd, { name }),
-  updateLocation: (id, name) =>
-    ipcRenderer.invoke(ipcChannels.locationUpdate, { id, name }),
+  refreshAssetStatus: (ids) => ipcRenderer.invoke(ipcChannels.assetRefreshStatus, { ids }),
+  getCatalog: () => ipcRenderer.invoke(ipcChannels.catalogGet),
+  saveBranch: (input) => ipcRenderer.invoke(ipcChannels.branchSave, input),
+  deleteBranch: (id) => ipcRenderer.invoke(ipcChannels.branchDelete, { id }),
+  setBranchSubnets: (branchId, subnets) =>
+    ipcRenderer.invoke(ipcChannels.branchSetSubnets, { branchId, subnets }),
+  saveLocation: (input) => ipcRenderer.invoke(ipcChannels.locationSave, input),
   deleteLocation: (id) => ipcRenderer.invoke(ipcChannels.locationDelete, { id }),
+  saveCategory: (input) => ipcRenderer.invoke(ipcChannels.categorySave, input),
+  deleteCategory: (id) => ipcRenderer.invoke(ipcChannels.categoryDelete, { id }),
+  saveRule: (input) => ipcRenderer.invoke(ipcChannels.ruleSave, input),
+  deleteRule: (id) => ipcRenderer.invoke(ipcChannels.ruleDelete, { id }),
+  listCategories: () => ipcRenderer.invoke(ipcChannels.categoryList),
+  listLocations: () => ipcRenderer.invoke(ipcChannels.locationList),
   getCompany: () => ipcRenderer.invoke(ipcChannels.companyGet),
   getCompanyBranding: () => ipcRenderer.invoke(ipcChannels.companyBranding),
   updateCompany: (profile) => ipcRenderer.invoke(ipcChannels.companyUpdate, profile),
@@ -80,18 +86,9 @@ const api: NetXScanApi = Object.freeze({
   listReportBatches: () => ipcRenderer.invoke(ipcChannels.reportBatches),
   getReportPreview: (query) => ipcRenderer.invoke(ipcChannels.reportPreview, query),
   saveComplianceReport: (query) => ipcRenderer.invoke(ipcChannels.reportSavePdf, query),
-  checkAccessibility: (ids, username, password) =>
-    ipcRenderer.invoke(ipcChannels.assetsCheckAccessibility, { ids, username, password }),
+  scanActiveDirectory: () => ipcRenderer.invoke(ipcChannels.adScan),
+  checkAccessibility: (ids) => ipcRenderer.invoke(ipcChannels.assetsCheckAccessibility, { ids }),
   getWindowsIdentity: () => ipcRenderer.invoke(ipcChannels.assetsWindowsIdentity),
-  onWinrmProgress: (listener) => {
-    const wrapped = (_event: unknown, progress: WinrmProgress) => {
-      listener(progress);
-    };
-    ipcRenderer.on(ipcChannels.assetsWinrmProgress, wrapped);
-    return () => {
-      ipcRenderer.removeListener(ipcChannels.assetsWinrmProgress, wrapped);
-    };
-  },
 });
 
 contextBridge.exposeInMainWorld('netxscan', api);

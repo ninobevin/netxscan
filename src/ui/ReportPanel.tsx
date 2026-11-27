@@ -93,15 +93,26 @@ export function ReportPanel() {
   }, []);
 
   useEffect(() => {
-    void (async () => {
-      const result = await window.netxscan.getReportPreview(query);
-      if (!result.ok) {
-        setMessage(result.error);
-        return;
-      }
-      setMessage(null);
-      setPreview(result.preview);
-    })();
+    // Debounce filter changes and ignore replies that arrive after a newer query.
+    let stale = false;
+    const timer = window.setTimeout(() => {
+      void (async () => {
+        const result = await window.netxscan.getReportPreview(query);
+        if (stale) {
+          return;
+        }
+        if (!result.ok) {
+          setMessage(result.error);
+          return;
+        }
+        setMessage(null);
+        setPreview(result.preview);
+      })();
+    }, 200);
+    return () => {
+      stale = true;
+      window.clearTimeout(timer);
+    };
   }, [query]);
 
   const headerSubtitle = useMemo(() => {

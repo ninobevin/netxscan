@@ -9,6 +9,7 @@ import {
   Printer,
   Radio,
   Router,
+  ScanLine,
   Server,
   Shield,
   Smartphone,
@@ -28,6 +29,7 @@ const ICONS: Record<string, LucideIcon> = {
   Router,
   Smartphone,
   Radio,
+  ScanLine,
   Tag,
   CircleDashed,
 };
