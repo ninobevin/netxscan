@@ -46,10 +46,9 @@ beforeEach(async () => {
     ['10.0.0.1', '10.0.0.2', '10.0.0.3'].map((ipv4) => ({
       ipv4,
       hostname: null,
-      winrmOk: false,
-      osVersion: null,
+      macAddress: null,
     })),
-    new Map(),
+    '2026-12-29T08:00:00.000Z',
   );
 });
 

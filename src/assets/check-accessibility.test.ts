@@ -39,14 +39,14 @@ async function runCheck() {
 
 beforeEach(async () => {
   ({ cleanUp } = await openTestDatabase());
-  const host = { winrmOk: false, osVersion: null };
+  const host = { macAddress: null };
   addScanHosts(
     [
       { ...host, ipv4: PC_1, hostname: 'PC-1' },
       { ...host, ipv4: PC_2, hostname: null },
       { ...host, ipv4: CAMERA, hostname: null },
     ],
-    new Map(),
+    '2026-12-29T08:00:00.000Z',
   );
   vi.mocked(testWinrm).mockImplementation(async (ipv4) => ipv4 !== CAMERA);
   vi.mocked(lookupAdComputerNames).mockResolvedValue(new Map([[PC_2, 'PC-2']]));

@@ -39,15 +39,10 @@ export type Asset = {
   winrmOk: boolean;
   osVersion: string | null;
   macAddress: string | null;
+  /** When it last answered a scan. Null if it has not since scans are saved. */
+  lastSeenAt: string | null;
   createdAt: string;
   updatedAt: string;
-};
-
-export type ScanHost = {
-  ipv4: string;
-  hostname: string | null;
-  winrmOk: boolean;
-  osVersion: string | null;
 };
 
 export type OkError = { ok: true } | { ok: false; error: string };
@@ -66,14 +61,6 @@ export type CategoryListResult =
 /** `subnet` is null when the current network can't be told. */
 export type HostSubnetResult =
   | { ok: true; subnet: string | null }
-  | { ok: false; error: string };
-
-export type ScanRunResult =
-  | { ok: true; scanned: number; live: number; cancelled: boolean }
-  | { ok: false; error: string };
-
-export type AddToAssetsResult =
-  | { ok: true; added: number; skipped: number }
   | { ok: false; error: string };
 
 export type WinrmProgress = {

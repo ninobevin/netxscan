@@ -215,7 +215,11 @@ export function App() {
             <Skeleton className="h-64 w-full" />
           </div>
         ) : view === 'scanning' ? (
-          <ScanningPanel scan={scan} task={task} />
+          <ScanningPanel
+            scan={scan}
+            task={task}
+            onOpenAsset={(id) => openAsset(id, 'scanning')}
+          />
         ) : view === 'assets' ? (
           <AssetManagerPanel session={session} task={task} />
         ) : view === 'dashboard' ? (

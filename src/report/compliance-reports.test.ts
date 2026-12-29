@@ -8,6 +8,7 @@ import {
   recordManualResult,
   startAssessment,
 } from '../assessment/repository';
+import { getDeviceCompliance } from '../compliance/device';
 import { getCurrentSummary } from '../compliance/state';
 import { getDb } from '../db/client';
 import { openTestDatabase } from '../db/test-database';
@@ -116,6 +117,30 @@ describe('the current state', () => {
     assess(ALL_PASS, { type: 'device', assetId: pc2, scope: 'failed' });
     expect(outcomeOf('CO 4.1')?.status).toBe('compliant');
     expect(getCurrentSummary().scores.technical).toEqual({ achieved: 4, total: 4 });
+  });
+
+  it('gives one device its own newest results and history', () => {
+    assess({ ...ALL_PASS, 'PC-2/Antivirus': 'fail' });
+    assess(ALL_PASS, { type: 'device', assetId: pc2, scope: 'failed' });
+    startAssessment({ type: 'full' }, 'admin');
+
+    const passed = { pass: 2, fail: 0, error: 0, notAssessed: 0 };
+    expect(getDeviceCompliance(pc2)).toMatchObject({
+      current: passed,
+      assessments: [
+        { type: 'device', counts: { ...passed, pass: 1 } },
+        { type: 'full', counts: { ...passed, pass: 1, fail: 1 } },
+      ],
+    });
+    expect(getDeviceCompliance(pc1).assessments).toHaveLength(1);
+
+    const { assessments } = getDeviceCompliance(pc2);
+    const report = buildReportPreview({
+      kind: 'device',
+      assessmentId: assessments[1].id,
+      deviceId: assessments[1].deviceId,
+    });
+    expect(report.title).toContain('PC-2');
   });
 
   it('scores only non-technical controls that have a result', () => {
