@@ -4,29 +4,15 @@ import path from 'node:path';
 import { requireAppSession } from '../auth/session';
 import { getCompanyProfile } from '../company/repository';
 import { getCompanyLogoBytes } from '../company/logo';
-import { listAssessmentBatches } from '../adhics/repository';
 import { errorMessage } from '../ipc/error-message';
+import { asBody, asNumber, asString } from '../ipc/payload';
 import { ipcChannels } from '../shared/ipc-channels';
 import type { AssetListColumn, ReportKind, ReportQuery } from '../shared/report-types';
 import { buildReportPdf } from './build-pdf';
 import { buildReportPreview } from './queries';
 
-function asString(value: unknown): string {
-  return typeof value === 'string' ? value : '';
-}
-
-function asNumber(value: unknown): number | undefined {
-  if (typeof value === 'number' && Number.isFinite(value)) {
-    return value;
-  }
-  if (typeof value === 'string' && value.trim() !== '' && Number.isFinite(Number(value))) {
-    return Number(value);
-  }
-  return undefined;
-}
-
 function parseQuery(payload: unknown): ReportQuery {
-  const body = payload && typeof payload === 'object' ? (payload as Record<string, unknown>) : {};
+  const body = asBody(payload);
   const kindRaw = asString(body.kind);
   const kind: ReportKind =
     kindRaw === 'assets' || kindRaw === 'findings' || kindRaw === 'compliance'
@@ -46,7 +32,7 @@ function parseQuery(payload: unknown): ReportQuery {
     locationId: asNumber(body.locationId) ?? null,
     categoryId: asNumber(body.categoryId) ?? null,
     columns,
-    batchId: asNumber(body.batchId) ?? null,
+    assessmentId: asNumber(body.assessmentId) ?? null,
     outcome,
     status,
   };
@@ -78,15 +64,6 @@ async function savePdf(query: ReportQuery) {
 }
 
 export function registerReportIpc(): void {
-  ipcMain.handle(ipcChannels.reportBatches, () => {
-    try {
-      requireAppSession();
-      return { ok: true, batches: listAssessmentBatches() };
-    } catch (error) {
-      return { ok: false, error: errorMessage(error) };
-    }
-  });
-
   ipcMain.handle(ipcChannels.reportPreview, (_event, payload: unknown) => {
     try {
       requireAppSession();

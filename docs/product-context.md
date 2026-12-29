@@ -137,11 +137,21 @@ Administrator manages local accounts: username, password, and level (`administra
 
 IPC: `company:get`, `company:update` (admin), `company:branding` (name + logo, no session — login screen), `company:set-logo` (admin file picker), `company:clear-logo` (admin), `user:list`, `user:add`, `user:update`, `user:delete` (admin).
 
+## Module 5 — Assessments
+
+- An administrator starts a **full assessment** (every enabled check on every device) or **rechecks one device** (all checks, or only the failed ones), marks Pass or Fail per device, and can continue later. Users can only view.
+- Finishing locks the assessment and updates findings: Fail opens or reopens one for that check and device, Pass closes it.
+- The **current result** is not stored. It is the most recently recorded Pass or Fail for a check and device in a finished assessment. Error never replaces it.
+- An unfinished assessment can be discarded. Its devices and scripts cannot be deleted until it is finished or discarded.
+- On the first start after upgrading, results from older versions are removed because they may belong to the wrong device. The database is first copied to `netxscan-backup-YYYYMMDD-HHMMSS.sqlite` beside it. If the copy fails, nothing is removed and the app does not start.
+
+Code: `src/assessment/` (main) and `src/ui/assessments/` (renderer).
+
 ## UI
 
 - **shadcn/ui** + **lucide-react** + loading **skeletons** / short view-switch transition.
 - Keep the clinic teal palette via CSS variables (light theme).
-- After login: nav **Scanning** | **Inventory** (live device/location assignment) | Dashboard (dummy layout) | **Findings** | **ADHICS** | **Scripts** | **Report** | **Settings**. User menu (avatar): **Profile** and log out.
+- After login: nav **Scanning** | **Inventory** (live device/location assignment) | Dashboard (dummy layout) | **Assessments** | **Findings** | **ADHICS** | **Scripts** | **Report** | **Settings**. User menu (avatar): **Profile** and log out.
 - Login view if there is no session.
 
 ## Architecture rules
@@ -162,12 +172,13 @@ React  →  window.netxscan  →  preload invoke/on  →  ipcMain  →  SQLite /
 - `assets` — ipv4 unique, hostname nullable, mac_address nullable, category_id nullable FK, location_id nullable FK, winrm_ok, os_version nullable, created_at, updated_at
 - `company_profile` — single row (`id = 1`): name, address, contact, notes, logo_file, updated_at. Logo bytes live next to the SQLite file as `company-logo.png` or `.jpg`.
 - `adhics_domains` / `adhics_families` / `adhics_controls` — ADHICS V2 catalog (domains 1–11) is seeded on first launch (`app_meta.adhics_catalog_version`). Admin can edit or delete afterward. Delete blocked if children exist.
-- `assessment_scripts` — FK to dotted control only. name, runner, body, last_result (`pass`|`fail`).
-- `findings` — one row per failed script (`script_id` unique). optional asset_id. status open/acknowledged/closed.
-- `assessment_batches` — unique batch code (`YYYYMMDDhhmmss-XXXX`). Pass/Fail reuses the latest batch for 30 minutes, then starts a new one.
-- `assessment_results` — one row per script result in a batch (pass or fail), with optional asset.
+- `assessment_scripts` — FK to dotted control only. name, runner, body.
+- `assessments` — series number (`ASM-YYYY-NNNN`, restarts each year), type (`full`|`device`), scope (`all`|`failed`), started_by, started_at, finished_at. Finished assessments are locked.
+- `assessment_devices` — the devices in an assessment, with a copy of name, IP, type and location. Optional reason a device could not be checked (`offline`|`no_remote_access`).
+- `assessment_results` — one row per check and device, created empty when the assessment starts, with a copy of the control and check name. result is `pass`|`fail`|`error`, or null for not assessed.
+- `findings` — one row per check and device. status open/acknowledged/closed.
 
-IPC: `adhics:tree`, `adhics:save-domain`, `adhics:delete-domain`, `adhics:save-family`, `adhics:delete-family`, `adhics:save-control`, `adhics:delete-control`, `adhics:leaf-list`, `adhics:report-data`, `script:list`, `script:save`, `script:delete`, `script:set-result`, `finding:list`, `finding:update-status`, `report:batches`, `report:preview`, `report:save-pdf`.
+IPC: `adhics:tree`, `adhics:save-domain`, `adhics:delete-domain`, `adhics:save-family`, `adhics:delete-family`, `adhics:save-control`, `adhics:delete-control`, `adhics:leaf-list`, `adhics:report-data`, `script:list`, `script:save`, `script:delete`, `assessment:list`, `assessment:get`, `assessment:start`, `assessment:record-result`, `assessment:set-not-checked-reason`, `assessment:finish`, `assessment:discard`, `assessment:current-results`, `assessment:result-history`, `finding:list`, `finding:update-status`, `report:preview`, `report:save-pdf`.
 
 ## Later (do not build now)
 
@@ -180,9 +191,9 @@ Renderer-only screens for layout. No new IPC, no SQLite, no NVD, no PowerShell s
 - **Inventory** (live): former Asset Manager — assign device and location, Check accessibility. Scanning **Add to Inventory**.
 - **Dashboard** — KPI cards, recent ADHICS findings, assets needing attention (dummy clinic assets until wired).
 - **Asset detail** (dummy drill-in from Dashboard): identity, dummy ports, dummy findings/script links.
-- **Findings** — live ADHICS gaps from SQLite (control ID, script title, asset, status). Fail = 1 finding per script. No CVE/CVSS.
-- **ADHICS** — live tree seeded with ADHICS V2 (Domain 1–11). Admin add/edit/delete at each level. Delete refused if children still use that id. Scripts only on the leaf; Pass/Fail on each script.
-- **Scripts** — live metadata on dotted controls. First launch seeds sample WinRM scripts (including TLS 1.0 check on CO 12.1) with no result, so a new install has no findings. Add/edit/delete. Fail writes one finding; pass removes it. Bodies are not executed.
-- **Report** — type picker: **Asset List** (hostname, MAC, device, IP, location; column order; filter location/type), **Findings** (batch code from Pass/Fail, Failed or Passed, grouped by control, hostname/IP/location), **Compliance monitoring** (open / acknowledged / closed). Pass/Fail writes an `assessment_batches` code (`YYYYMMDDhhmmss-XXXX`, reused for 30 minutes). Every PDF and preview shows **Prepared by** as the signed-in user’s full name (IT incharge) plus position and a signature/date line. Save PDF matches the preview. Missing hostname, IP, or location shows as —.
+- **Findings** — live ADHICS gaps from SQLite (control ID, script title, asset, status). One finding per check and device. Only administrators acknowledge or close. No CVE/CVSS.
+- **ADHICS** — live tree seeded with ADHICS V2 (Domain 1–11). Admin add/edit/delete at each level. Delete refused if children still use that id. Scripts only on the leaf.
+- **Scripts** — live metadata on dotted controls. First launch seeds sample WinRM scripts (including TLS 1.0 check on CO 12.1) with no result. Add/edit/delete. Bodies are not executed.
+- **Report** — type picker: **Asset List** (hostname, MAC, device, IP, location; column order; filter location/type), **Findings** (a finished assessment, Failed or Passed, grouped by control, hostname/IP/location), **Compliance monitoring** (open / acknowledged / closed). Every PDF and preview shows **Prepared by** as the signed-in user’s full name (IT incharge) plus position and a signature/date line. Save PDF matches the preview. Missing hostname, IP, or location shows as —.
 
 Live later: scripts stored in main (`%APPDATA%\NetXScan\scripts\` + SQLite metadata); WinRM runs them. Do not add that until asked.

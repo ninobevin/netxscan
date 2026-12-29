@@ -1,8 +1,9 @@
 import { ipcMain } from 'electron';
 import { requireAppSession, requireRole } from '../auth/session';
 import { errorMessage } from '../ipc/error-message';
+import { asBody, asNumber, asString } from '../ipc/payload';
 import { ipcChannels } from '../shared/ipc-channels';
-import type { ControlStatus, FindingStatus, ScriptResult, ScriptRunner } from '../shared/adhics-types';
+import type { ControlStatus, FindingStatus, ScriptRunner } from '../shared/adhics-types';
 import {
   buildReportSections,
   deleteControl,
@@ -17,30 +18,8 @@ import {
   saveDomain,
   saveFamily,
   saveScript,
-  setScriptResult,
   updateFindingStatus,
 } from './repository';
-
-function asString(value: unknown): string {
-  return typeof value === 'string' ? value : '';
-}
-
-function asNumber(value: unknown): number | undefined {
-  if (typeof value === 'number' && Number.isFinite(value)) {
-    return value;
-  }
-  if (typeof value === 'string' && value.trim() !== '' && Number.isFinite(Number(value))) {
-    return Number(value);
-  }
-  return undefined;
-}
-
-function body(payload: unknown): Record<string, unknown> {
-  if (!payload || typeof payload !== 'object') {
-    return {};
-  }
-  return payload as Record<string, unknown>;
-}
 
 function wrapTree(fn: () => ReturnType<typeof listAdhicsTree>) {
   try {
@@ -71,7 +50,7 @@ export function registerAdhicsIpc(): void {
   });
 
   ipcMain.handle(ipcChannels.adhicsSaveDomain, (_event, payload: unknown) => {
-    const input = body(payload);
+    const input = asBody(payload);
     return wrapTree(() =>
       saveDomain({
         id: asNumber(input.id),
@@ -82,7 +61,7 @@ export function registerAdhicsIpc(): void {
   });
 
   ipcMain.handle(ipcChannels.adhicsDeleteDomain, (_event, payload: unknown) => {
-    const id = asNumber(body(payload).id);
+    const id = asNumber(asBody(payload).id);
     if (!id) {
       return { ok: false, error: 'Domain id is required.' };
     }
@@ -90,7 +69,7 @@ export function registerAdhicsIpc(): void {
   });
 
   ipcMain.handle(ipcChannels.adhicsSaveFamily, (_event, payload: unknown) => {
-    const input = body(payload);
+    const input = asBody(payload);
     const domainId = asNumber(input.domainId);
     if (!domainId) {
       return { ok: false, error: 'Domain is required.' };
@@ -106,7 +85,7 @@ export function registerAdhicsIpc(): void {
   });
 
   ipcMain.handle(ipcChannels.adhicsDeleteFamily, (_event, payload: unknown) => {
-    const id = asNumber(body(payload).id);
+    const id = asNumber(asBody(payload).id);
     if (!id) {
       return { ok: false, error: 'Family id is required.' };
     }
@@ -114,7 +93,7 @@ export function registerAdhicsIpc(): void {
   });
 
   ipcMain.handle(ipcChannels.adhicsSaveControl, (_event, payload: unknown) => {
-    const input = body(payload);
+    const input = asBody(payload);
     const familyId = asNumber(input.familyId);
     if (!familyId) {
       return { ok: false, error: 'Family is required.' };
@@ -133,7 +112,7 @@ export function registerAdhicsIpc(): void {
   });
 
   ipcMain.handle(ipcChannels.adhicsDeleteControl, (_event, payload: unknown) => {
-    const id = asNumber(body(payload).id);
+    const id = asNumber(asBody(payload).id);
     if (!id) {
       return { ok: false, error: 'Control id is required.' };
     }
@@ -152,7 +131,7 @@ export function registerAdhicsIpc(): void {
   ipcMain.handle(ipcChannels.scriptSave, (_event, payload: unknown) => {
     try {
       requireRole('administrator');
-      const input = body(payload);
+      const input = asBody(payload);
       const controlId = asNumber(input.controlId);
       if (!controlId) {
         return { ok: false, error: 'Control is required.' };
@@ -177,26 +156,11 @@ export function registerAdhicsIpc(): void {
   ipcMain.handle(ipcChannels.scriptDelete, (_event, payload: unknown) => {
     try {
       requireRole('administrator');
-      const id = asNumber(body(payload).id);
+      const id = asNumber(asBody(payload).id);
       if (!id) {
         return { ok: false, error: 'Script id is required.' };
       }
       return { ok: true, scripts: deleteScript(id) };
-    } catch (error) {
-      return { ok: false, error: errorMessage(error) };
-    }
-  });
-
-  ipcMain.handle(ipcChannels.scriptSetResult, (_event, payload: unknown) => {
-    try {
-      requireAppSession();
-      const input = body(payload);
-      const id = asNumber(input.id);
-      const result = asString(input.result) as ScriptResult;
-      if (!id) {
-        return { ok: false, error: 'Script id is required.' };
-      }
-      return { ok: true, scripts: setScriptResult(id, result) };
     } catch (error) {
       return { ok: false, error: errorMessage(error) };
     }
@@ -213,8 +177,8 @@ export function registerAdhicsIpc(): void {
 
   ipcMain.handle(ipcChannels.findingUpdateStatus, (_event, payload: unknown) => {
     try {
-      requireAppSession();
-      const input = body(payload);
+      requireRole('administrator');
+      const input = asBody(payload);
       const id = asNumber(input.id);
       if (!id) {
         return { ok: false, error: 'Finding id is required.' };

@@ -22,7 +22,7 @@ import type {
   CompanyProfile,
   CompanyResult,
 } from './company-types';
-import type { ReportPreviewResult, ReportQuery, ReportSaveResult, BatchListResult } from './report-types';
+import type { ReportPreviewResult, ReportQuery, ReportSaveResult } from './report-types';
 import type {
   AdhicsFindingListResult,
   AdhicsScriptListResult,
@@ -30,9 +30,17 @@ import type {
   ControlStatus,
   FindingStatus,
   LeafControlOption,
-  ScriptResult,
   ScriptRunner,
 } from './adhics-types';
+import type {
+  AssessmentDetailResult,
+  AssessmentListResult,
+  CurrentResultListResult,
+  ManualResult,
+  NotCheckedReason,
+  ResultHistoryResult,
+  StartAssessmentInput,
+} from './assessment-types';
 
 export type NetXScanApi = {
   ping: () => Promise<string>;
@@ -111,10 +119,23 @@ export type NetXScanApi = {
     body: string;
   }) => Promise<AdhicsScriptListResult>;
   deleteAssessmentScript: (id: number) => Promise<AdhicsScriptListResult>;
-  setScriptResult: (id: number, result: ScriptResult) => Promise<AdhicsScriptListResult>;
+  listAssessments: () => Promise<AssessmentListResult>;
+  getAssessment: (id: number) => Promise<AssessmentDetailResult>;
+  startAssessment: (input: StartAssessmentInput) => Promise<AssessmentDetailResult>;
+  recordResult: (
+    resultId: number,
+    result: ManualResult | null,
+  ) => Promise<AssessmentDetailResult>;
+  setNotCheckedReason: (
+    deviceId: number,
+    reason: NotCheckedReason | null,
+  ) => Promise<AssessmentDetailResult>;
+  finishAssessment: (id: number) => Promise<AssessmentDetailResult>;
+  discardAssessment: (id: number) => Promise<AssessmentListResult>;
+  listCurrentResults: () => Promise<CurrentResultListResult>;
+  listResultHistory: (assetId: number, scriptId: number) => Promise<ResultHistoryResult>;
   listFindings: () => Promise<AdhicsFindingListResult>;
   updateFindingStatus: (id: number, status: FindingStatus) => Promise<AdhicsFindingListResult>;
-  listReportBatches: () => Promise<BatchListResult>;
   getReportPreview: (query: ReportQuery) => Promise<ReportPreviewResult>;
   saveComplianceReport: (query: ReportQuery) => Promise<ReportSaveResult>;
   checkAccessibility: (

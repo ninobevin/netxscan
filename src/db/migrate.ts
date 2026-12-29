@@ -1,5 +1,6 @@
 import bcrypt from 'bcryptjs';
 import type { AppDatabase } from './client';
+import { clearOldResults } from './clear-old-results';
 import { ADHICS_CATALOG_V2, ADHICS_CATALOG_VERSION } from '../adhics/catalog-v2';
 import { DUMMY_ASSESSMENT_SCRIPTS } from '../adhics/dummy-scripts';
 
@@ -102,8 +103,6 @@ function isOldDomain5Sample(db: AppDatabase): boolean {
 
 function clearAdhicsCatalog(db: AppDatabase): void {
   db.exec(`
-    DELETE FROM assessment_results;
-    DELETE FROM assessment_batches;
     DELETE FROM findings;
     DELETE FROM assessment_scripts;
     DELETE FROM adhics_controls;
@@ -148,8 +147,8 @@ function seedDummyScripts(db: AppDatabase): void {
   }
   const insertScript = db.prepare(
     `INSERT INTO assessment_scripts
-      (control_id, name, runner, enabled, timeout_sec, body, last_result)
-     VALUES (?, ?, 'winrm', 1, 30, ?, NULL)`,
+      (control_id, name, runner, enabled, timeout_sec, body)
+     VALUES (?, ?, 'winrm', 1, 30, ?)`,
   );
   for (const script of DUMMY_ASSESSMENT_SCRIPTS) {
     const control = db.prepare('SELECT id FROM adhics_controls WHERE code = ?').get(script.controlCode);
@@ -157,41 +156,6 @@ function seedDummyScripts(db: AppDatabase): void {
       insertScript.run(Number(control.id), script.name, script.body);
     }
   }
-}
-
-/**
- * Earlier versions saved sample results in a batch ending in -DEMO, and they appeared in reports.
- * Remove them, but keep any script that a user has marked Pass or Fail since.
- */
-function removeSampleResults(db: AppDatabase): void {
-  const batch = db.prepare(`SELECT id FROM assessment_batches WHERE code LIKE '%-DEMO'`).get();
-  if (!batch) {
-    return;
-  }
-  const batchId = Number(batch.id);
-  const findUntouched = db.prepare(
-    `SELECT s.id
-       FROM assessment_scripts s
-       JOIN adhics_controls c ON c.id = s.control_id
-       JOIN assessment_results r ON r.script_id = s.id
-      WHERE c.code = ? AND s.name = ? AND s.last_result = ?
-      GROUP BY s.id
-     HAVING COUNT(*) = 1 AND MAX(r.batch_id) = ? AND MAX(r.asset_id) IS NULL`,
-  );
-  for (const script of DUMMY_ASSESSMENT_SCRIPTS) {
-    const row = findUntouched.get(script.controlCode, script.name, script.result, batchId);
-    if (!row) {
-      continue;
-    }
-    const scriptId = Number(row.id);
-    db.prepare('DELETE FROM findings WHERE script_id = ?').run(scriptId);
-    db.prepare('DELETE FROM assessment_results WHERE script_id = ?').run(scriptId);
-    db.prepare('UPDATE assessment_scripts SET last_result = NULL WHERE id = ?').run(scriptId);
-  }
-  db.prepare(
-    `DELETE FROM assessment_batches
-      WHERE id = ? AND NOT EXISTS (SELECT 1 FROM assessment_results WHERE batch_id = ?)`,
-  ).run(batchId, batchId);
 }
 
 function seedAdhicsCatalog(db: AppDatabase): void {
@@ -214,7 +178,7 @@ function seedAdhicsCatalog(db: AppDatabase): void {
 }
 
 export function runMigrations(db: AppDatabase): void {
-  db.exec('PRAGMA foreign_keys = ON;');
+  clearOldResults(db);
   db.exec(`
     CREATE TABLE IF NOT EXISTS users (
       id INTEGER PRIMARY KEY AUTOINCREMENT,
@@ -302,32 +266,54 @@ export function runMigrations(db: AppDatabase): void {
       runner TEXT NOT NULL CHECK (runner IN ('winrm', 'nmap')),
       enabled INTEGER NOT NULL DEFAULT 1,
       timeout_sec INTEGER NOT NULL DEFAULT 30,
-      body TEXT NOT NULL DEFAULT '',
-      last_result TEXT CHECK (last_result IN ('pass', 'fail'))
+      body TEXT NOT NULL DEFAULT ''
     );
 
     CREATE TABLE IF NOT EXISTS findings (
       id INTEGER PRIMARY KEY AUTOINCREMENT,
-      script_id INTEGER NOT NULL UNIQUE REFERENCES assessment_scripts(id),
-      asset_id INTEGER REFERENCES assets(id),
+      script_id INTEGER NOT NULL REFERENCES assessment_scripts(id) ON DELETE CASCADE,
+      asset_id INTEGER NOT NULL REFERENCES assets(id) ON DELETE CASCADE,
       title TEXT NOT NULL,
       severity TEXT NOT NULL CHECK (severity IN ('critical', 'high', 'medium', 'low')),
-      status TEXT NOT NULL CHECK (status IN ('open', 'acknowledged', 'closed'))
+      status TEXT NOT NULL CHECK (status IN ('open', 'acknowledged', 'closed')),
+      opened_at TEXT NOT NULL,
+      UNIQUE (script_id, asset_id)
     );
 
-    CREATE TABLE IF NOT EXISTS assessment_batches (
+    CREATE TABLE IF NOT EXISTS assessments (
       id INTEGER PRIMARY KEY AUTOINCREMENT,
-      code TEXT NOT NULL UNIQUE,
-      started_at TEXT NOT NULL
+      series_number TEXT NOT NULL UNIQUE,
+      type TEXT NOT NULL CHECK (type IN ('full', 'device')),
+      scope TEXT NOT NULL DEFAULT 'all' CHECK (scope IN ('all', 'failed')),
+      started_by TEXT NOT NULL,
+      started_at TEXT NOT NULL,
+      finished_at TEXT
+    );
+
+    CREATE TABLE IF NOT EXISTS assessment_devices (
+      id INTEGER PRIMARY KEY AUTOINCREMENT,
+      assessment_id INTEGER NOT NULL REFERENCES assessments(id) ON DELETE CASCADE,
+      asset_id INTEGER REFERENCES assets(id) ON DELETE SET NULL,
+      hostname TEXT,
+      ipv4 TEXT NOT NULL,
+      category_name TEXT,
+      location_name TEXT,
+      not_checked_reason TEXT CHECK (not_checked_reason IN ('offline', 'no_remote_access')),
+      UNIQUE (assessment_id, asset_id)
     );
 
     CREATE TABLE IF NOT EXISTS assessment_results (
       id INTEGER PRIMARY KEY AUTOINCREMENT,
-      batch_id INTEGER NOT NULL REFERENCES assessment_batches(id),
-      script_id INTEGER NOT NULL REFERENCES assessment_scripts(id),
-      asset_id INTEGER REFERENCES assets(id),
-      result TEXT NOT NULL CHECK (result IN ('pass', 'fail')),
-      created_at TEXT NOT NULL
+      assessment_device_id INTEGER NOT NULL REFERENCES assessment_devices(id) ON DELETE CASCADE,
+      script_id INTEGER REFERENCES assessment_scripts(id) ON DELETE SET NULL,
+      control_code TEXT NOT NULL,
+      control_title TEXT NOT NULL,
+      check_name TEXT NOT NULL,
+      result TEXT CHECK (result IN ('pass', 'fail', 'error')),
+      summary TEXT NOT NULL DEFAULT '',
+      source TEXT NOT NULL DEFAULT 'manual' CHECK (source IN ('manual', 'script')),
+      recorded_at TEXT,
+      UNIQUE (assessment_device_id, script_id)
     );
   `);
 
@@ -444,7 +430,6 @@ export function runMigrations(db: AppDatabase): void {
 
   seedAdhicsCatalog(db);
   seedDummyScripts(db);
-  removeSampleResults(db);
   db.prepare(
     `UPDATE adhics_families
         SET title = ?

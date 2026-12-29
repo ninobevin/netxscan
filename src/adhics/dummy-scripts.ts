@@ -40,50 +40,41 @@ export function tls10WinrmBody(controlCode: string): string {
 export const DUMMY_ASSESSMENT_SCRIPTS: Array<{
   controlCode: string;
   name: string;
-  /** Sample result that earlier versions saved. Only used to find and remove it. */
-  result: 'pass' | 'fail';
   body: string;
 }> = [
   {
     controlCode: 'CO 12.1',
     name: 'TLS 1.0 disabled (Schannel)',
-    result: 'fail',
     body: tls10WinrmBody('CO 12.1'),
   },
   {
     controlCode: 'CO 12.3',
     name: 'Wireless encryption present',
-    result: 'pass',
     body: winrmJsonStub('CO 12.3', 'pass', 'Wireless profile uses WPA2 or stronger.'),
   },
   {
     controlCode: 'CO 2.1',
     name: 'OS build vs clinic baseline',
-    result: 'fail',
     body: winrmJsonStub('CO 2.1', 'fail', 'OS build is older than clinic baseline.'),
   },
   {
     controlCode: 'CO 4.1',
     name: 'Antivirus real-time protection',
-    result: 'fail',
     body: winrmJsonStub('CO 4.1', 'fail', 'Real-time anti-malware is not enabled.'),
   },
   {
     controlCode: 'AC 6.1',
     name: 'Secure log-on banner',
-    result: 'pass',
     body: winrmJsonStub('AC 6.1', 'pass', 'Interactive logon banner is configured.'),
   },
   {
     controlCode: 'AM 2.1',
     name: 'Hostname recorded in inventory',
-    result: 'fail',
     body: winrmJsonStub('AM 2.1', 'fail', 'Hostname is empty or does not match inventory.'),
   },
   {
     controlCode: 'HR 3.3',
     name: 'Security awareness training current',
-    result: 'pass',
     body: winrmJsonStub('HR 3.3', 'pass', 'Awareness training completion is recorded.'),
   },
 ];
