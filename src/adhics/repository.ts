@@ -13,7 +13,6 @@ import type {
   ScriptRunner,
 } from '../shared/adhics-types';
 import type { ReportControlSection, ReportDomainSection } from '../shared/report-types';
-import { DUMMY_REPORT_UNITS } from './dummy-scripts';
 
 const LEAF_CODE = /^[A-Za-z]{1,8}\s+\d+\.\d+$/;
 const FAMILY_CODE = /^[A-Za-z]{1,8}\s+\d+$/;
@@ -539,9 +538,8 @@ export function buildReportSections(): ReportDomainSection[] {
     if (!section) {
       continue;
     }
-    const dummy = DUMMY_REPORT_UNITS[num(row.finding_id) % DUMMY_REPORT_UNITS.length];
-    const hostname = str(row.hostname) || dummy.hostname;
-    const ipv4 = str(row.ipv4) || dummy.ipv4;
+    const hostname = str(row.hostname) || '—';
+    const ipv4 = str(row.ipv4) || '—';
     const key = `${hostname}|${ipv4}`;
     const existing = section.units.find((unit) => `${unit.hostname}|${unit.ipv4}` === key);
     const findingTitle = str(row.finding_title);
@@ -553,8 +551,8 @@ export function buildReportSections(): ReportDomainSection[] {
       section.units.push({
         hostname,
         ipv4,
-        device: str(row.device) || dummy.device,
-        location: str(row.location) || dummy.location,
+        device: str(row.device) || '—',
+        location: str(row.location) || '—',
         findings: findingTitle,
       });
     }

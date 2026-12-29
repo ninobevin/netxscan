@@ -1,6 +1,5 @@
 import { listAssets } from '../assets/repository';
 import { listAssessmentBatches } from '../adhics/repository';
-import { DUMMY_REPORT_UNITS } from '../adhics/dummy-scripts';
 import { getActiveSession } from '../auth/session';
 import { getDb } from '../db/client';
 import type {
@@ -13,14 +12,6 @@ import { ASSET_LIST_COLUMNS } from '../shared/report-types';
 
 function str(value: unknown): string {
   return typeof value === 'string' ? value : String(value ?? '');
-}
-
-function num(value: unknown): number {
-  return Number(value);
-}
-
-function dummyUnit(id: number): (typeof DUMMY_REPORT_UNITS)[number] {
-  return DUMMY_REPORT_UNITS[Math.abs(id) % DUMMY_REPORT_UNITS.length];
 }
 
 function preparedBy() {
@@ -115,11 +106,10 @@ export function buildBatchFindingsPreview(query: ReportQuery): ReportPreview {
         rows: [],
       });
     }
-    const dummy = dummyUnit(num(row.id));
     grouped.get(key)?.rows.push({
-      hostname: str(row.hostname) || dummy.hostname,
-      ipv4: str(row.ipv4) || dummy.ipv4,
-      location: str(row.location) || dummy.location,
+      hostname: str(row.hostname) || '—',
+      ipv4: str(row.ipv4) || '—',
+      location: str(row.location) || '—',
     });
   }
 
@@ -176,11 +166,10 @@ export function buildCompliancePreview(query: ReportQuery): ReportPreview {
         rows: [],
       });
     }
-    const dummy = dummyUnit(num(row.id));
     grouped.get(key)?.rows.push({
-      hostname: str(row.hostname) || dummy.hostname,
-      ipv4: str(row.ipv4) || dummy.ipv4,
-      location: str(row.location) || dummy.location,
+      hostname: str(row.hostname) || '—',
+      ipv4: str(row.ipv4) || '—',
+      location: str(row.location) || '—',
       status: str(row.status),
       finding: str(row.finding_title),
     });
