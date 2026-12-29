@@ -183,6 +183,17 @@ Code: `src/assessment/` (main) and `src/ui/assessments/` (renderer).
 
 Code: `src/adhics/` (main), `src/ui/adhics/` and `src/ui/checks/` (renderer). The standard's data is in `src/adhics/control-details.json`.
 
+## Basic checks
+
+- The app adds starting checks for the Basic and Transitional technical controls: WinRM scripts for Windows PCs, nmap checks for anything on the network, and manual checks where a script cannot tell. AM 4.4 has none until there is a device type for medical devices.
+- They are added **once** (`app_meta.basic_checks_added`). Deleted or edited checks are never restored. A check is skipped if its control already has one with the same name, or is non-technical.
+- Scripts only **read** settings. Each returns JSON with `controlId`, `result` (`pass`, `fail` or `error`), `summary` and `evidence`. Error means the check could not finish.
+- A few limits are the facility's choice and are set at the top of the script: approved administrators, days since the last update, and minutes before the screen locks.
+- `Windows version is supported` holds a table of Microsoft's end dates, which needs new versions added.
+- Scripts are stored, not run. Until the script runner exists, a person marks the result, using the "By hand" steps in the description.
+
+Code: `src/adhics/basic-checks/` (the checks) and `src/db/add-basic-checks.ts` (adds them).
+
 ## UI
 
 - **shadcn/ui** + **lucide-react** + loading **skeletons** / short view-switch transition.
@@ -232,7 +243,7 @@ Every screen shows data from SQLite. When there is none, it says so. Do not add 
 - **Asset detail** (opened from Dashboard or Findings) — the device's inventory details and its findings, with a link to each script. No ports until port scanning exists.
 - **Findings** — live ADHICS gaps from SQLite (control ID, script title, asset, status). One finding per check and device. Only administrators acknowledge or close. No CVE/CVSS.
 - **ADHICS** — live tree seeded with ADHICS V2 (Domain 1–11). Search, filter and open a control for its requirement, settings and checks. **Edit the list** shows add/edit/delete at each level. Delete refused if children still use that id.
-- **Checks** — what to verify for each technical control, on which device types. A new database gets one working example, the TLS 1.0 check on CO 12.1. Sample scripts from earlier versions are removed on start unless edited; the database is backed up first if they have results. Add/edit/delete. Bodies are not executed.
+- **Checks** — what to verify for each technical control, on which device types. The app adds a set of basic checks once (see Basic checks). Sample scripts from earlier versions are removed on start unless edited; the database is backed up first if they have results. Add/edit/delete. Bodies are not executed.
 - **Report** — type picker: **Asset List** (hostname, MAC, device, IP, location; column order; filter branch/location/type), **Findings** (a finished assessment, Failed or Passed, grouped by control, hostname/IP/location), **Compliance monitoring** (open / acknowledged / closed). Every PDF and preview shows **Prepared by** as the signed-in user’s full name (IT incharge) plus position and a signature/date line. Save PDF matches the preview. Missing hostname, IP, or location shows as —.
 
 Live later: scripts stored in main (`%APPDATA%\NetXScan\scripts\` + SQLite metadata); WinRM runs them. Do not add that until asked.

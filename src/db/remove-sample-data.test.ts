@@ -55,6 +55,7 @@ function backups(): string[] {
 
 beforeEach(async () => {
   ({ db, cleanUp } = await openTestDatabase());
+  db.prepare('DELETE FROM assessment_scripts WHERE name != ?').run(STARTER);
 });
 
 afterEach(() => {
@@ -63,8 +64,7 @@ afterEach(() => {
 });
 
 describe('a new database', () => {
-  it('has only the working starter script and no company details', () => {
-    expect(scriptNames()).toEqual([STARTER]);
+  it('has no company details', () => {
     expect(getCompanyProfile()).toMatchObject({ name: '', address: '', contact: '' });
   });
 

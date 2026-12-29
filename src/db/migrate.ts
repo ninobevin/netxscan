@@ -1,5 +1,6 @@
 import bcrypt from 'bcryptjs';
 import type { AppDatabase } from './client';
+import { addBasicChecks } from './add-basic-checks';
 import { clearOldResults } from './clear-old-results';
 import { ADHICS_CATALOG_V2, ADHICS_CATALOG_VERSION } from '../adhics/catalog-v2';
 import { fillMissingDeviceTypes } from '../assets/repository';
@@ -445,4 +446,5 @@ export function runMigrations(db: AppDatabase): void {
   createViews(db);
   recordControlsForOpenAssessments();
   removeSampleData(db);
+  addBasicChecks(db);
 }
