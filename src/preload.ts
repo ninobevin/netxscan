@@ -28,6 +28,7 @@ const api: NetXScanApi = Object.freeze({
     ipcRenderer.invoke(ipcChannels.userAdd, { username, password, role }),
   updateUser: (id, input) => ipcRenderer.invoke(ipcChannels.userUpdate, { id, ...input }),
   deleteUser: (id) => ipcRenderer.invoke(ipcChannels.userDelete, { id }),
+  getHostSubnet: () => ipcRenderer.invoke(ipcChannels.scanHostSubnet),
   runScan: (target, mode) =>
     ipcRenderer.invoke(ipcChannels.scanRun, { target, mode }),
   onScanHostFound: (listener) => {

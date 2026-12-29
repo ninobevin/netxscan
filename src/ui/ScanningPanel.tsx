@@ -34,6 +34,16 @@ export function ScanningPanel() {
     });
   }, []);
 
+  useEffect(() => {
+    void window.netxscan.getHostSubnet().then((result) => {
+      if (result.ok && result.subnet) {
+        const { subnet } = result;
+        // Keep what the user typed while the subnet was loading.
+        setTarget((current) => current || subnet);
+      }
+    });
+  }, []);
+
   const toggle = (ipv4: string, on: boolean) => {
     setSelected((current) => {
       const next = new Set(current);

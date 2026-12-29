@@ -1,4 +1,4 @@
-function ipv4ToInt(ip: string): number | null {
+export function ipv4ToInt(ip: string): number | null {
   const parts = ip.split('.');
   if (parts.length !== 4) {
     return null;
@@ -19,7 +19,7 @@ function ipv4ToInt(ip: string): number | null {
   return value >>> 0;
 }
 
-function intToIpv4(value: number): string {
+export function intToIpv4(value: number): string {
   return [
     (value >>> 24) & 255,
     (value >>> 16) & 255,
@@ -29,6 +29,9 @@ function intToIpv4(value: number): string {
 }
 
 const MAX_TARGETS = 1024;
+
+/** The shortest CIDR prefix, and so the largest subnet, that one scan accepts. */
+export const MIN_SCAN_PREFIX = 32 - Math.log2(MAX_TARGETS);
 
 export type ScanTarget =
   | { kind: 'ipv4'; ips: string[] }

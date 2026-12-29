@@ -3,6 +3,7 @@ import { ipcChannels } from '../shared/ipc-channels';
 import { requireAppSession } from '../auth/session';
 import { errorMessage } from '../ipc/error-message';
 import { expandScanTarget } from './expand-targets';
+import { getHostSubnet } from './host-subnet';
 import { pingHost } from './ping-host';
 import { readArpTable } from './arp-table';
 import { mapPool } from './pool';
@@ -13,6 +14,15 @@ import type { ScanHost } from '../shared/asset-types';
 let scanning = false;
 
 export function registerScanIpc(): void {
+  ipcMain.handle(ipcChannels.scanHostSubnet, async () => {
+    try {
+      requireAppSession();
+      return { ok: true, subnet: await getHostSubnet() };
+    } catch (error) {
+      return { ok: false, error: errorMessage(error) };
+    }
+  });
+
   ipcMain.handle(ipcChannels.scanRun, async (event, payload: unknown) => {
     try {
       requireAppSession();
