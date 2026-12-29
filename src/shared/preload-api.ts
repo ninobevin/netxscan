@@ -10,6 +10,7 @@ import type {
   AddToAssetsResult,
   AssetListResult,
   CategoryListResult,
+  HostSubnetResult,
   OkError,
   ScanHost,
   ScanRunResult,
@@ -68,6 +69,7 @@ export type NetXScanApi = {
     input: { username: string; role: UserRole; password?: string },
   ) => Promise<UserListResult>;
   deleteUser: (id: number) => Promise<UserListResult>;
+  getHostSubnet: () => Promise<HostSubnetResult>;
   runScan: (target: string, mode: 'ping' | 'nmap') => Promise<ScanRunResult>;
   onScanHostFound: (listener: (host: ScanHost) => void) => () => void;
   addScanToAssets: (hosts: ScanHost[]) => Promise<AddToAssetsResult>;

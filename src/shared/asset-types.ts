@@ -58,6 +58,11 @@ export type CategoryListResult =
   | { ok: true; categories: Category[] }
   | { ok: false; error: string };
 
+/** `subnet` is null when the current network can't be told. */
+export type HostSubnetResult =
+  | { ok: true; subnet: string | null }
+  | { ok: false; error: string };
+
 export type ScanRunResult =
   | { ok: true; scanned: number; live: number }
   | { ok: false; error: string };

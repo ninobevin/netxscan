@@ -96,6 +96,7 @@ Other feature IPC requires an active session with setup complete. Mutating asset
 ## Module 2 — Scanning
 
 - User enters a **single IP**, **hostname**, **CIDR**, or **IP range**. **No authorized-network allowlist.**
+- The target is **prefilled with the current subnet** of the NetXScan computer, from the network adapter that carries its traffic. A subnet larger than 1024 addresses is narrowed to the `/22` around the computer. The field stays empty when the network is unclear, and the user can always type another target.
 - **Quick scan:** Main expands IPv4 targets and pings with Windows **`ping -a`** (concurrency cap).
 - **Deep scan:** One **nmap** host-discovery process (`-sn`, ICMP echo plus TCP probes on 80/443/445/3389). Finds hosts that do not answer ICMP when those ports answer. No port scan, OS, or MAC. Uses `nmap.exe` from PATH or `C:\Program Files (x86)\Nmap`.
 - Live hosts are pushed to the UI (`scan:host-found`) with IP and hostname only.
@@ -103,7 +104,7 @@ Other feature IPC requires an active session with setup complete. Mutating asset
 - Scan results are **session memory only**. Closing the view or running a new scan replaces the list. **Nothing is written to SQLite until the user adds to Asset Manager.**
 - Multi-select + **Add to Asset Manager**. Existing IPv4 rows are skipped. New rows copy ip and hostname; `winrm_ok` is false, `os_version` is null, `category_id` stays null.
 
-IPC: `scan:run` (`target` + `mode`: `ping` | `nmap`), `scan:host-found` (push), `scan:add-to-assets`.
+IPC: `scan:host-subnet`, `scan:run` (`target` + `mode`: `ping` | `nmap`), `scan:host-found` (push), `scan:add-to-assets`.
 
 ## Module 3 — Inventory (saved assets)
 
