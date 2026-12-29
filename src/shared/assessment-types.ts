@@ -1,5 +1,6 @@
 import type { ControlCategory, NotApplicable, ScriptRunner } from './adhics-types';
 import { METHOD_LABELS } from './adhics-types';
+import type { ControlReview } from './evidence-types';
 
 export type AssessmentType = 'full' | 'device';
 export type RecheckScope = 'all' | 'failed';
@@ -20,7 +21,7 @@ export function limitedMethodsLabel(methods: ScriptRunner[]): string | null {
   if (methods.length === ALL_METHODS.length) {
     return null;
   }
-  return `Only these check types: ${methods.map((method) => METHOD_LABELS[method]).join(', ')}`;
+  return `Device checks limited to: ${methods.map((method) => METHOD_LABELS[method]).join(', ')}`;
 }
 
 export type ResultCounts = {
@@ -29,6 +30,18 @@ export type ResultCounts = {
   error: number;
   notAssessed: number;
 };
+
+export type ReviewCounts = {
+  compliant: number;
+  partial: number;
+  notCompliant: number;
+  notReviewed: number;
+};
+
+/** How many controls have a result, whatever it is. */
+export function reviewedCount(counts: ReviewCounts): number {
+  return counts.compliant + counts.partial + counts.notCompliant;
+}
 
 export type AssessmentSummary = {
   id: number;
@@ -46,6 +59,8 @@ export type AssessmentSummary = {
   /** Name or IP of the only device in a recheck. Null for a full assessment. */
   deviceLabel: string | null;
   counts: ResultCounts;
+  /** Controls proven with documents. All zero for a one-device recheck. */
+  reviewCounts: ReviewCounts;
 };
 
 export type AssessmentCheck = {
@@ -80,8 +95,22 @@ export type NotApplicableControl = NotApplicable & {
   title: string;
 };
 
+/** A control that is proven with documents, with its result on the ADHICS page. */
+export type AssessedControl = {
+  controlId: number;
+  code: string;
+  title: string;
+  requirement: string;
+  /** A technical control has checks too. Its review covers only the documents. */
+  technical: boolean;
+  /** Null when it was not reviewed. */
+  review: ControlReview | null;
+};
+
 export type AssessmentDetail = AssessmentSummary & {
   devices: AssessmentDevice[];
+  /** Empty for a one-device recheck. */
+  controls: AssessedControl[];
   notApplicable: NotApplicableControl[];
 };
 

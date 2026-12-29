@@ -1,5 +1,7 @@
 import { requireScriptNotInProgress } from '../assessment/repository';
+import { requireNoEvidence } from '../evidence/documents';
 import { getDb } from '../db/client';
+import type { ReviewResult } from '../shared/evidence-types';
 import type {
   AdhicsControl,
   AdhicsDomain,
@@ -82,12 +84,16 @@ export function listAdhicsTree(): AdhicsDomain[] {
     .prepare(
       `SELECT c.*,
               (SELECT COUNT(*) FROM assessment_scripts s WHERE s.control_id = c.id) AS script_count,
+              (SELECT COUNT(*) FROM current_documents d WHERE d.control_id = c.id)
+                AS document_count,
+              r.result AS review_result, r.documents_changed,
               (SELECT COUNT(*) FROM findings f
                  JOIN applicable_checks ac
                    ON ac.script_id = f.script_id AND ac.asset_id = f.asset_id
                  JOIN assessment_scripts s ON s.id = f.script_id
                 WHERE s.control_id = c.id AND f.status != 'closed') AS finding_count
          FROM scoped_controls c
+         LEFT JOIN current_reviews r ON r.control_id = c.id
          ORDER BY c.family_id, c.code`,
     )
     .all();
@@ -118,6 +124,13 @@ export function listAdhicsTree(): AdhicsDomain[] {
       notApplicable: mapNotApplicable(row),
       scriptCount: num(row.script_count),
       findingCount: num(row.finding_count),
+      documentCount: num(row.document_count),
+      review: row.review_result
+        ? {
+            result: row.review_result as ReviewResult,
+            documentsChanged: num(row.documents_changed) === 1,
+          }
+        : null,
       scripts: scriptsByControl.get(id) ?? [],
     };
     const list = controlsByFamily.get(familyId) ?? [];
@@ -318,6 +331,7 @@ export function deleteControl(id: number): AdhicsDomain[] {
   if (child) {
     throw new Error('Cannot delete this control while scripts still use it.');
   }
+  requireNoEvidence(id);
   getDb().prepare('DELETE FROM adhics_controls WHERE id = ?').run(id);
   return listAdhicsTree();
 }

@@ -137,7 +137,7 @@ describe('choosing the types of checks', () => {
     finishAssessment(id);
 
     const report = buildReportPreview({ kind: 'findings', outcome: 'fail', assessmentId: id });
-    expect(report.subtitle).toContain('Only these check types: Manual check');
+    expect(report.subtitle).toContain('Device checks limited to: Manual check');
   });
 
   it('leaves the current results of other types unchanged', () => {

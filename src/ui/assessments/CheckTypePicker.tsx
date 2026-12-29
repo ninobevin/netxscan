@@ -15,7 +15,7 @@ export function CheckTypePicker({ selected, onChange }: CheckTypePickerProps) {
 
   return (
     <fieldset className="space-y-2">
-      <legend className="text-sm font-medium">Types of checks to include</legend>
+      <legend className="text-sm font-medium">Types of device checks to include</legend>
       {ALL_METHODS.map((method) => (
         <div key={method} className="flex items-center gap-2">
           <Checkbox

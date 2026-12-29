@@ -103,6 +103,18 @@ const api: NetXScanApi = Object.freeze({
     ipcRenderer.invoke(ipcChannels.assessmentSetNotCheckedReason, { deviceId, reason }),
   finishAssessment: (id) => ipcRenderer.invoke(ipcChannels.assessmentFinish, { id }),
   discardAssessment: (id) => ipcRenderer.invoke(ipcChannels.assessmentDiscard, { id }),
+  listDocuments: (controlId) => ipcRenderer.invoke(ipcChannels.documentList, { controlId }),
+  listAllDocuments: () => ipcRenderer.invoke(ipcChannels.documentListAll),
+  addDocument: (input) => ipcRenderer.invoke(ipcChannels.documentAdd, input),
+  replaceDocument: (id) => ipcRenderer.invoke(ipcChannels.documentReplace, { id }),
+  setDocumentControls: (id, controlIds) =>
+    ipcRenderer.invoke(ipcChannels.documentSetControls, { id, controlIds }),
+  removeDocument: (id, controlId) =>
+    ipcRenderer.invoke(ipcChannels.documentRemove, { id, controlId }),
+  openDocument: (versionId) => ipcRenderer.invoke(ipcChannels.documentOpen, { versionId }),
+  getControlReview: (controlId) => ipcRenderer.invoke(ipcChannels.reviewGet, { controlId }),
+  saveControlReview: (controlId, input) =>
+    ipcRenderer.invoke(ipcChannels.reviewSave, { controlId, ...input }),
   listCurrentResults: () => ipcRenderer.invoke(ipcChannels.assessmentCurrentResults),
   listResultHistory: (assetId, scriptId) =>
     ipcRenderer.invoke(ipcChannels.assessmentResultHistory, { assetId, scriptId }),

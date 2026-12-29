@@ -1,4 +1,5 @@
 import { CONTROL_DETAILS } from '../adhics/control-details';
+import { addMissingColumns } from './add-missing-columns';
 import type { AppDatabase } from './client';
 
 /** Control numbers that earlier versions copied from a mistake in the ADHICS guideline. */
@@ -8,18 +9,6 @@ const CORRECTED_CODES = [
 ];
 
 const WINDOWS_DEVICE_TYPES = ['Workstation (PC)', 'Workstation (Laptop)'];
-
-function addMissingColumns(db: AppDatabase, table: string, columns: Record<string, string>): void {
-  const existing = db
-    .prepare(`PRAGMA table_info(${table})`)
-    .all()
-    .map((row) => String(row.name));
-  for (const [name, definition] of Object.entries(columns)) {
-    if (!existing.includes(name)) {
-      db.exec(`ALTER TABLE ${table} ADD COLUMN ${name} ${definition};`);
-    }
-  }
-}
 
 export function scriptsTableSql(name: string): string {
   return `

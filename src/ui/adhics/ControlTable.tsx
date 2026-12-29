@@ -10,6 +10,7 @@ import {
 } from '@/components/ui/table';
 import type { AdhicsControl } from '../../shared/adhics-types';
 import { CATEGORY_LABELS } from '../../shared/adhics-types';
+import { ReviewBadge } from '../evidence/ReviewBadge';
 import { ConfirmButton } from '../assessments/ConfirmButton';
 
 type ControlTableProps = {
@@ -20,15 +21,21 @@ type ControlTableProps = {
   onDelete: (control: AdhicsControl) => void;
 };
 
-function setup(control: AdhicsControl): string {
+function countLabel(count: number, item: string): string {
+  return `${count || 'No'} ${item}${count === 1 ? '' : 's'}`;
+}
+
+/** What the control has so far of the checks and documents that prove it. */
+function proof(control: AdhicsControl): string {
   if (control.notApplicable) {
     return 'Not applicable';
   }
+  const documents = countLabel(control.documentCount, 'document');
   if (!control.technical) {
-    return 'Documents';
+    return documents;
   }
-  const count = control.scripts.filter((check) => check.enabled).length;
-  return count === 0 ? 'No checks yet' : `${count} ${count === 1 ? 'check' : 'checks'}`;
+  const checks = countLabel(control.scripts.filter((check) => check.enabled).length, 'check');
+  return control.needsEvidence ? `${checks}, ${documents.toLowerCase()}` : checks;
 }
 
 export function ControlTable({ controls, editing, onOpen, onEdit, onDelete }: ControlTableProps) {
@@ -39,7 +46,7 @@ export function ControlTable({ controls, editing, onOpen, onEdit, onDelete }: Co
           <TableHead>Control</TableHead>
           <TableHead className="w-28">Category</TableHead>
           <TableHead className="w-32">Type</TableHead>
-          <TableHead className="w-32">Proven by</TableHead>
+          <TableHead className="w-44">Proven by</TableHead>
           <TableHead className="w-28">Findings</TableHead>
           <TableHead className={editing ? 'w-56' : 'w-20'}>
             <span className="sr-only">Actions</span>
@@ -58,7 +65,17 @@ export function ControlTable({ controls, editing, onOpen, onEdit, onDelete }: Co
                 {control.technical ? 'Technical' : 'Non-technical'}
               </Badge>
             </TableCell>
-            <TableCell>{setup(control)}</TableCell>
+            <TableCell>
+              {proof(control)}
+              {control.review && !control.notApplicable ? (
+                <div className="mt-1 space-y-1">
+                  <ReviewBadge result={control.review.result} />
+                  {control.review.documentsChanged ? (
+                    <p className="text-xs text-amber-900">Documents changed since</p>
+                  ) : null}
+                </div>
+              ) : null}
+            </TableCell>
             <TableCell>{control.findingCount || 'None'}</TableCell>
             <TableCell>
               <div className="flex justify-end gap-2">

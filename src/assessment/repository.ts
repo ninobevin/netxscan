@@ -19,6 +19,7 @@ import type {
   StartOverview,
 } from '../shared/assessment-types';
 import { ALL_METHODS, NOT_CHECKED_REASON_LABELS } from '../shared/assessment-types';
+import { countReviews, listAssessedControls, recordReviews } from '../evidence/control-reviews';
 import { addChecks, recordControls } from './coverage';
 import { applyResultToFinding } from './findings';
 
@@ -69,6 +70,7 @@ function mapSummary(row: Row): AssessmentSummary {
       error: num(row.error_count),
       notAssessed: num(row.open_count),
     },
+    reviewCounts: countReviews(num(row.id)),
   };
 }
 
@@ -170,7 +172,12 @@ export function getAssessment(id: number): AssessmentDetail {
       checks: checksByDevice.get(num(row.id)) ?? [],
     }));
 
-  return { ...mapSummary(summary), devices, notApplicable: listNotApplicable(id) };
+  return {
+    ...mapSummary(summary),
+    devices,
+    controls: listAssessedControls(id),
+    notApplicable: listNotApplicable(id),
+  };
 }
 
 /** Next number for the year, such as ASM-2026-0001. */
@@ -380,6 +387,7 @@ export function finishAssessment(id: number): AssessmentDetail {
   const db = getDb();
   const finish = db.transaction(() => {
     const now = new Date().toISOString();
+    recordReviews(id);
     db.prepare('UPDATE assessments SET finished_at = ? WHERE id = ?').run(now, id);
     const changed = db
       .prepare(
