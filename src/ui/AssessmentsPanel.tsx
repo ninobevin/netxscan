@@ -97,12 +97,14 @@ export function AssessmentsPanel({ session }: { session: PublicSession }) {
       <RecheckDialog
         open={recheckOpen}
         onOpenChange={setRecheckOpen}
-        onStart={(assetId, scope) => void start({ type: 'device', assetId, scope })}
+        onStart={(assetId, scope, methods) =>
+          void start({ type: 'device', assetId, scope, methods })
+        }
       />
       {startOpen ? (
         <StartFullDialog
           onClose={() => setStartOpen(false)}
-          onStart={() => void start({ type: 'full' })}
+          onStart={(methods) => void start({ type: 'full', methods })}
         />
       ) : null}
     </Tabs>

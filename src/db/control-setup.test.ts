@@ -35,6 +35,7 @@ function restorePreviousVersion(): void {
         ALTER TABLE adhics_controls DROP COLUMN not_applicable_by;
         ALTER TABLE adhics_controls DROP COLUMN not_applicable_at;
         ALTER TABLE assessments DROP COLUMN level;
+        ALTER TABLE assessments DROP COLUMN methods;
         ALTER TABLE assessment_results DROP COLUMN method;
         ALTER TABLE assessment_results DROP COLUMN instructions;
         UPDATE adhics_controls SET code = 'CO 2.6' WHERE code = 'CO 2.4';
@@ -93,9 +94,10 @@ it('keeps scripts and findings, and gives scripts a starting setup', () => {
   expect(db.prepare('PRAGMA foreign_key_check').all()).toEqual([]);
 });
 
-it('records the categories of an assessment in progress and keeps its results', () => {
+it('records the categories and check types of an assessment in progress and keeps its results', () => {
   const assessment = getAssessment(1);
   expect(assessment.level).toBe('transitional');
+  expect(assessment.methods).toEqual(['winrm', 'nmap', 'manual']);
   expect(assessment.counts.fail).toBe(1);
 });
 

@@ -1,9 +1,11 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { deleteScript, listFindings, saveScript, updateFindingStatus } from '../adhics/repository';
+import { setNotApplicable } from '../adhics/control-settings';
 import { deleteAssets } from '../assets/repository';
 import { getDb } from '../db/client';
 import { openTestDatabase } from '../db/test-database';
 import { buildReportPreview } from '../report/queries';
+import type { ScriptRunner } from '../shared/adhics-types';
 import type { AssessmentDetail, ManualResult } from '../shared/assessment-types';
 import {
   discardAssessment,
@@ -36,13 +38,13 @@ function addAsset(ipv4: string, hostname: string): number {
     .run(ipv4, hostname, deviceTypeId('Workstation (PC)')).lastInsertRowid;
 }
 
-function addScript(name: string): number {
+function addScript(name: string, runner: ScriptRunner = 'winrm'): number {
   const control = getDb().prepare(`SELECT id FROM adhics_controls WHERE code = 'CO 4.1'`).get();
   const scripts = saveScript({
     controlId: Number(control?.id),
     name,
     description: '',
-    runner: 'winrm',
+    runner,
     severity: 'high',
     deviceTypeIds: [deviceTypeId('Workstation (PC)')],
     enabled: true,
@@ -120,6 +122,50 @@ describe('starting an assessment', () => {
     expect(() =>
       startAssessment({ type: 'device', assetId: pc1, scope: 'failed' }, 'admin'),
     ).toThrow(/no failed checks/);
+  });
+});
+
+describe('choosing the types of checks', () => {
+  beforeEach(() => addScript('Screen lock', 'manual'));
+
+  it('includes only the chosen types and says so in the report', () => {
+    const { id } = startAssessment({ type: 'full', methods: ['manual'] }, 'admin');
+    const full = getAssessment(id);
+    expect(full.methods).toEqual(['manual']);
+    expect(full.counts.notAssessed).toBe(2);
+    record(full, 'PC-1', 'Screen lock', 'fail');
+    finishAssessment(id);
+
+    const report = buildReportPreview({ kind: 'findings', outcome: 'fail', assessmentId: id });
+    expect(report.subtitle).toContain('Only these check types: Manual check');
+  });
+
+  it('leaves the current results of other types unchanged', () => {
+    const first = startAssessment({ type: 'full' }, 'admin');
+    record(first, 'PC-1', 'Antivirus', 'fail');
+    finishAssessment(first.id);
+    const manual = startAssessment({ type: 'full', methods: ['manual'] }, 'admin');
+    record(manual, 'PC-1', 'Screen lock', 'pass');
+    finishAssessment(manual.id);
+    expect(currentResult(pc1, antivirus)).toBe('fail');
+    expect(findingStatus(pc1)).toBe('open');
+  });
+
+  it('keeps the choice when a control applies again', () => {
+    const { id } = startAssessment({ type: 'full', methods: ['manual'] }, 'admin');
+    const control = getDb().prepare(`SELECT id FROM adhics_controls WHERE code = 'CO 4.1'`).get();
+    setNotApplicable(Number(control?.id), 'Not used', 'admin');
+    expect(getAssessment(id).counts.notAssessed).toBe(0);
+    setNotApplicable(Number(control?.id), null, 'admin');
+    expect(getAssessment(id).counts.notAssessed).toBe(2);
+  });
+
+  it('refuses no types, or types without any checks', () => {
+    expect(() => startAssessment({ type: 'full', methods: [] }, 'admin')).toThrow(/at least one/);
+    expect(() => startAssessment({ type: 'full', methods: ['nmap'] }, 'admin')).toThrow(
+      /chosen types/,
+    );
+    expect(listAssessments()).toEqual([]);
   });
 });
 

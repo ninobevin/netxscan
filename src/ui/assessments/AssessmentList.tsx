@@ -10,6 +10,7 @@ import {
   TableRow,
 } from '@/components/ui/table';
 import type { AssessmentSummary } from '../../shared/assessment-types';
+import { limitedMethodsLabel } from '../../shared/assessment-types';
 import { formatDateTime } from './format';
 import { ResultCountBadges } from './ResultCountBadges';
 
@@ -57,7 +58,12 @@ export function AssessmentList({ assessments, canEdit, onOpen }: AssessmentListP
               <TableCell className="whitespace-nowrap font-medium">
                 {assessment.seriesNumber}
               </TableCell>
-              <TableCell>{coverage(assessment)}</TableCell>
+              <TableCell>
+                {coverage(assessment)}
+                <div className="text-xs text-muted-foreground">
+                  {limitedMethodsLabel(assessment.methods)}
+                </div>
+              </TableCell>
               <TableCell>
                 {formatDateTime(assessment.startedAt)}
                 <div className="text-xs text-muted-foreground">by {assessment.startedBy}</div>
