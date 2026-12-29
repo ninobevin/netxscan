@@ -45,6 +45,8 @@ const api: NetXScanApi = Object.freeze({
   listAssets: () => ipcRenderer.invoke(ipcChannels.assetList),
   updateAsset: (id, input) =>
     ipcRenderer.invoke(ipcChannels.assetUpdate, { id, ...input }),
+  setAssetsLocation: (ids, locationId) =>
+    ipcRenderer.invoke(ipcChannels.assetSetLocation, { ids, locationId }),
   deleteAssets: (ids) => ipcRenderer.invoke(ipcChannels.assetDelete, { ids }),
   listCategories: () => ipcRenderer.invoke(ipcChannels.categoryList),
   addCategory: (name, icon) =>
@@ -53,10 +55,10 @@ const api: NetXScanApi = Object.freeze({
     ipcRenderer.invoke(ipcChannels.categoryUpdate, { id, name, icon }),
   deleteCategory: (id) => ipcRenderer.invoke(ipcChannels.categoryDelete, { id }),
   listLocations: () => ipcRenderer.invoke(ipcChannels.locationList),
-  addLocation: (name) => ipcRenderer.invoke(ipcChannels.locationAdd, { name }),
-  updateLocation: (id, name) =>
-    ipcRenderer.invoke(ipcChannels.locationUpdate, { id, name }),
+  saveLocation: (input) => ipcRenderer.invoke(ipcChannels.locationSave, input),
   deleteLocation: (id) => ipcRenderer.invoke(ipcChannels.locationDelete, { id }),
+  saveBranch: (input) => ipcRenderer.invoke(ipcChannels.branchSave, input),
+  deleteBranch: (id) => ipcRenderer.invoke(ipcChannels.branchDelete, { id }),
   getCompany: () => ipcRenderer.invoke(ipcChannels.companyGet),
   getCompanyBranding: () => ipcRenderer.invoke(ipcChannels.companyBranding),
   updateCompany: (profile) => ipcRenderer.invoke(ipcChannels.companyUpdate, profile),

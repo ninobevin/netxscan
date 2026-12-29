@@ -6,6 +6,7 @@ import {
   Loader2,
   XCircle,
 } from 'lucide-react';
+import { toast } from 'sonner';
 import { Button } from '@/components/ui/button';
 import { Checkbox } from '@/components/ui/checkbox';
 import {
@@ -34,10 +35,16 @@ import {
   TableRow,
 } from '@/components/ui/table';
 import { CategoryIcon } from './CategoryIcon';
-import { ManageDevicesDialog, ManageLocationsDialog } from './CatalogManageDialogs';
+import { ManageDevicesDialog } from './CatalogManageDialogs';
+import { ALL_LOCATIONS, matchesLocation, type LocationFilterValue } from './locations/location-filter';
+import { LocationFilter } from './locations/LocationFilter';
+import { LocationSelect } from './locations/LocationSelect';
+import { ManageLocationsDialog } from './locations/ManageLocationsDialog';
+import { SetLocationDialog } from './locations/SetLocationDialog';
 import { showSaveSuccess } from './show-save-success';
-import type { Asset, Category, Location } from '../shared/asset-types';
+import type { Asset, Category } from '../shared/asset-types';
 import type { PublicSession } from '../shared/auth-types';
+import type { Branch, Location } from '../shared/location-types';
 
 const PAGE_SIZES = [10, 25, 50, 100] as const;
 
@@ -54,10 +61,11 @@ export function AssetManagerPanel({ session }: AssetManagerPanelProps) {
   const isAdmin = session.role === 'administrator';
   const [assets, setAssets] = useState<Asset[]>([]);
   const [categories, setCategories] = useState<Category[]>([]);
+  const [branches, setBranches] = useState<Branch[]>([]);
   const [locations, setLocations] = useState<Location[]>([]);
   const [selected, setSelected] = useState<Set<number>>(new Set());
   const [deviceFilter, setDeviceFilter] = useState<string>('all');
-  const [locationFilter, setLocationFilter] = useState<string>('all');
+  const [locationFilter, setLocationFilter] = useState<LocationFilterValue>(ALL_LOCATIONS);
   const [page, setPage] = useState(1);
   const [pageSize, setPageSize] = useState<(typeof PAGE_SIZES)[number]>(25);
   const [collapsed, setCollapsed] = useState<Set<string>>(new Set());
@@ -65,6 +73,7 @@ export function AssetManagerPanel({ session }: AssetManagerPanelProps) {
   const [message, setMessage] = useState<string | null>(null);
   const [manageDevicesOpen, setManageDevicesOpen] = useState(false);
   const [manageLocationsOpen, setManageLocationsOpen] = useState(false);
+  const [locationDialogOpen, setLocationDialogOpen] = useState(false);
   const [credOpen, setCredOpen] = useState(false);
   const [winUsername, setWinUsername] = useState('');
   const [winPassword, setWinPassword] = useState('');
@@ -83,6 +92,7 @@ export function AssetManagerPanel({ session }: AssetManagerPanelProps) {
       setCategories(categoryResult.categories);
     }
     if (locationResult.ok) {
+      setBranches(locationResult.branches);
       setLocations(locationResult.locations);
     }
   };
@@ -129,17 +139,7 @@ export function AssetManagerPanel({ session }: AssetManagerPanelProps) {
       ) {
         return false;
       }
-      if (locationFilter === 'none' && asset.locationId !== null) {
-        return false;
-      }
-      if (
-        locationFilter !== 'all' &&
-        locationFilter !== 'none' &&
-        String(asset.locationId) !== locationFilter
-      ) {
-        return false;
-      }
-      return true;
+      return matchesLocation(asset, locationFilter);
     });
   }, [assets, deviceFilter, locationFilter]);
 
@@ -184,13 +184,19 @@ export function AssetManagerPanel({ session }: AssetManagerPanelProps) {
     }
   };
 
-  const onLocationChange = async (id: number, locationId: string) => {
-    const next = locationId === '' ? null : Number(locationId);
-    const result = await window.netxscan.updateAsset(id, { locationId: next });
-    if (result.ok) {
-      setAssets(result.assets);
-      showSaveSuccess();
+  const onLocationChange = async (id: number, locationId: number | null) => {
+    const result = await window.netxscan.setAssetsLocation([id], locationId);
+    if (!result.ok) {
+      toast.error(result.error);
+      return;
     }
+    setAssets(result.assets);
+    showSaveSuccess();
+  };
+
+  const updateLocations = (nextBranches: Branch[], nextLocations: Location[]) => {
+    setBranches(nextBranches);
+    setLocations(nextLocations);
   };
 
   const openCheck = async () => {
@@ -267,29 +273,16 @@ export function AssetManagerPanel({ session }: AssetManagerPanelProps) {
             </SelectContent>
           </Select>
         </div>
-        <div className="space-y-2">
-          <Label>Location</Label>
-          <Select
-            value={locationFilter}
-            onValueChange={(value) => {
-              setLocationFilter(value);
-              setPage(1);
-            }}
-          >
-            <SelectTrigger className="w-[200px]">
-              <SelectValue placeholder="Location" />
-            </SelectTrigger>
-            <SelectContent>
-              <SelectItem value="all">All</SelectItem>
-              <SelectItem value="none">No location</SelectItem>
-              {locations.map((location) => (
-                <SelectItem key={location.id} value={String(location.id)}>
-                  {location.name}
-                </SelectItem>
-              ))}
-            </SelectContent>
-          </Select>
-        </div>
+        <LocationFilter
+          branches={branches}
+          locations={locations}
+          value={locationFilter}
+          onChange={(value) => {
+            setLocationFilter(value);
+            setPage(1);
+          }}
+          allowNone
+        />
         <div className="space-y-2">
           <Label>Rows per page</Label>
           <Select
@@ -323,11 +316,18 @@ export function AssetManagerPanel({ session }: AssetManagerPanelProps) {
               {busy ? <Loader2 className="h-4 w-4 animate-spin" /> : null}
               Check accessibility
             </Button>
+            <Button
+              variant="secondary"
+              disabled={busy || selected.size === 0}
+              onClick={() => setLocationDialogOpen(true)}
+            >
+              Set location
+            </Button>
             <Button variant="secondary" onClick={() => setManageDevicesOpen(true)}>
               Device types
             </Button>
             <Button variant="secondary" onClick={() => setManageLocationsOpen(true)}>
-              Locations
+              Branches and locations
             </Button>
             <Button
               variant="destructive"
@@ -477,27 +477,12 @@ export function AssetManagerPanel({ session }: AssetManagerPanelProps) {
                       </TableCell>
                       <TableCell>
                         {isAdmin ? (
-                          <Select
-                            value={asset.locationId === null ? 'none' : String(asset.locationId)}
-                            onValueChange={(value) => {
-                              void onLocationChange(
-                                asset.id,
-                                value === 'none' ? '' : value,
-                              );
-                            }}
-                          >
-                            <SelectTrigger className="h-8 w-[160px]">
-                              <SelectValue />
-                            </SelectTrigger>
-                            <SelectContent>
-                              <SelectItem value="none">No location</SelectItem>
-                              {locations.map((location) => (
-                                <SelectItem key={location.id} value={String(location.id)}>
-                                  {location.name}
-                                </SelectItem>
-                              ))}
-                            </SelectContent>
-                          </Select>
+                          <LocationSelect
+                            asset={asset}
+                            branches={branches}
+                            locations={locations}
+                            onChange={(locationId) => void onLocationChange(asset.id, locationId)}
+                          />
                         ) : (
                           asset.locationName ?? 'No location'
                         )}
@@ -608,15 +593,32 @@ export function AssetManagerPanel({ session }: AssetManagerPanelProps) {
           void refresh();
         }}
       />
-      <ManageLocationsDialog
-        open={manageLocationsOpen}
-        onOpenChange={setManageLocationsOpen}
-        locations={locations}
-        onLocationsChange={setLocations}
-        onAssetsMayChange={() => {
-          void refresh();
-        }}
-      />
+      {manageLocationsOpen ? (
+        <ManageLocationsDialog
+          branches={branches}
+          locations={locations}
+          onLocationsChange={(nextBranches, nextLocations) => {
+            updateLocations(nextBranches, nextLocations);
+            setLocationFilter(ALL_LOCATIONS);
+            void refresh();
+          }}
+          onClose={() => setManageLocationsOpen(false)}
+        />
+      ) : null}
+      {locationDialogOpen ? (
+        <SetLocationDialog
+          devices={assets.filter((asset) => selected.has(asset.id))}
+          branches={branches}
+          locations={locations}
+          onLocationsChange={updateLocations}
+          onClose={() => setLocationDialogOpen(false)}
+          onSaved={(nextAssets) => {
+            setAssets(nextAssets);
+            setSelected(new Set());
+            setLocationDialogOpen(false);
+          }}
+        />
+      ) : null}
     </div>
   );
 }

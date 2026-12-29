@@ -19,7 +19,10 @@ import {
 import { showSaveSuccess } from './show-save-success';
 import { CompanyLogo } from './CompanyLogo';
 import type { AssessmentSummary } from '../shared/assessment-types';
-import type { Category, Location } from '../shared/asset-types';
+import type { Category } from '../shared/asset-types';
+import type { Branch, Location } from '../shared/location-types';
+import { ALL_LOCATIONS, type LocationFilterValue } from './locations/location-filter';
+import { LocationFilter } from './locations/LocationFilter';
 import type { CompanyProfile } from '../shared/company-types';
 import type {
   AssetListColumn,
@@ -38,7 +41,7 @@ export function ReportPanel() {
     logoDataUrl: null,
   });
   const [kind, setKind] = useState<ReportKind>('assets');
-  const [locationId, setLocationId] = useState<string>('all');
+  const [locationFilter, setLocationFilter] = useState<LocationFilterValue>(ALL_LOCATIONS);
   const [categoryId, setCategoryId] = useState<string>('all');
   const [columns, setColumns] = useState<AssetListColumn[]>(
     ASSET_LIST_COLUMNS.map((item) => item.id),
@@ -46,6 +49,7 @@ export function ReportPanel() {
   const [assessmentId, setAssessmentId] = useState<string>('');
   const [outcome, setOutcome] = useState<'fail' | 'pass'>('fail');
   const [status, setStatus] = useState<'all' | 'open' | 'acknowledged' | 'closed'>('all');
+  const [branches, setBranches] = useState<Branch[]>([]);
   const [locations, setLocations] = useState<Location[]>([]);
   const [categories, setCategories] = useState<Category[]>([]);
   const [assessments, setAssessments] = useState<AssessmentSummary[]>([]);
@@ -56,14 +60,15 @@ export function ReportPanel() {
   const query = useMemo((): ReportQuery => {
     return {
       kind,
-      locationId: locationId === 'all' ? null : Number(locationId),
+      branchId: typeof locationFilter.branch === 'number' ? locationFilter.branch : null,
+      locationId: locationFilter.location === 'all' ? null : locationFilter.location,
       categoryId: categoryId === 'all' ? null : Number(categoryId),
       columns,
       assessmentId: assessmentId ? Number(assessmentId) : null,
       outcome,
       status,
     };
-  }, [kind, locationId, categoryId, columns, assessmentId, outcome, status]);
+  }, [kind, locationFilter, categoryId, columns, assessmentId, outcome, status]);
 
   useEffect(() => {
     void (async () => {
@@ -77,6 +82,7 @@ export function ReportPanel() {
         setCompany(profile.profile);
       }
       if (loc.ok) {
+        setBranches(loc.branches);
         setLocations(loc.locations);
       }
       if (cat.ok) {
@@ -167,22 +173,12 @@ export function ReportPanel() {
         </div>
         {kind === 'assets' ? (
           <>
-            <div className="space-y-2">
-              <Label>Location</Label>
-              <Select value={locationId} onValueChange={setLocationId}>
-                <SelectTrigger className="w-[180px]">
-                  <SelectValue />
-                </SelectTrigger>
-                <SelectContent>
-                  <SelectItem value="all">All</SelectItem>
-                  {locations.map((item) => (
-                    <SelectItem key={item.id} value={String(item.id)}>
-                      {item.name}
-                    </SelectItem>
-                  ))}
-                </SelectContent>
-              </Select>
-            </div>
+            <LocationFilter
+              branches={branches}
+              locations={locations}
+              value={locationFilter}
+              onChange={setLocationFilter}
+            />
             <div className="space-y-2">
               <Label>Device type</Label>
               <Select value={categoryId} onValueChange={setCategoryId}>

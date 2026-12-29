@@ -23,11 +23,6 @@ export type Category = {
   builtin: boolean;
 };
 
-export type Location = {
-  id: number;
-  name: string;
-};
-
 export type Asset = {
   id: number;
   ipv4: string;
@@ -38,7 +33,9 @@ export type Asset = {
   /** True when the app guessed the device type from the MAC address and nobody has set it. */
   categoryFromMac: boolean;
   locationId: number | null;
+  /** The branch and location together, such as "Main branch / Reception". */
   locationName: string | null;
+  branchId: number | null;
   winrmOk: boolean;
   osVersion: string | null;
   macAddress: string | null;
@@ -59,10 +56,6 @@ export type AssetListResult = { ok: true; assets: Asset[] } | { ok: false; error
 
 export type CategoryListResult =
   | { ok: true; categories: Category[] }
-  | { ok: false; error: string };
-
-export type LocationListResult =
-  | { ok: true; locations: Location[] }
   | { ok: false; error: string };
 
 /** `subnet` is null when the current network can't be told. */

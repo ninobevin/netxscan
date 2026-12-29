@@ -29,6 +29,7 @@ function parseQuery(payload: unknown): ReportQuery {
       : 'all';
   return {
     kind,
+    branchId: asNumber(body.branchId) ?? null,
     locationId: asNumber(body.locationId) ?? null,
     categoryId: asNumber(body.categoryId) ?? null,
     columns,

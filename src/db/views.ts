@@ -1,6 +1,12 @@
 import type { AppDatabase } from './client';
 
-const VIEWS = ['current_results', 'applicable_checks', 'applicable_controls', 'scoped_controls'];
+const VIEWS = [
+  'current_results',
+  'applicable_checks',
+  'applicable_controls',
+  'scoped_controls',
+  'location_names',
+];
 
 /** Drop the views before changing tables, because SQLite refuses to alter a table they use. */
 export function dropViews(db: AppDatabase): void {
@@ -9,6 +15,7 @@ export function dropViews(db: AppDatabase): void {
 
 /**
  * The rules for what counts, each written once:
+ * - location_names: each location with its branch, and the full name shown to people.
  * - scoped_controls: controls in the ADHICS categories the facility uses.
  * - applicable_controls: the same, without those marked Not applicable.
  * - applicable_checks: each check paired with each device whose type it applies to.
@@ -18,6 +25,11 @@ export function dropViews(db: AppDatabase): void {
  */
 export function createViews(db: AppDatabase): void {
   db.exec(`
+    CREATE VIEW location_names AS
+      SELECT l.id, l.name, l.branch_id, b.name AS branch_name, b.name || ' / ' || l.name AS full_name
+        FROM locations l
+        JOIN branches b ON b.id = l.branch_id;
+
     CREATE VIEW scoped_controls AS
       SELECT * FROM adhics_controls
        WHERE CASE (SELECT value FROM app_meta WHERE key = 'adhics_level')

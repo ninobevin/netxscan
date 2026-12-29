@@ -268,10 +268,10 @@ export function startAssessment(input: StartAssessmentInput, startedBy: string):
     const addDevice = db.prepare(
       `INSERT INTO assessment_devices
          (assessment_id, asset_id, hostname, ipv4, category_name, location_name)
-       SELECT ?, a.id, a.hostname, a.ipv4, c.name, l.name
+       SELECT ?, a.id, a.hostname, a.ipv4, c.name, l.full_name
          FROM assets a
          LEFT JOIN categories c ON c.id = a.category_id
-         LEFT JOIN locations l ON l.id = a.location_id
+         LEFT JOIN location_names l ON l.id = a.location_id
         WHERE a.id = ?`,
     );
     assetIds.forEach((assetId) => addDevice.run(assessmentId, assetId));

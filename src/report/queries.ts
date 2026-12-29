@@ -64,6 +64,9 @@ export function buildAssetListPreview(query: ReportQuery): ReportPreview {
   const order = columns.length > 0 ? columns : ASSET_LIST_COLUMNS.map((item) => item.id);
   const labels = Object.fromEntries(ASSET_LIST_COLUMNS.map((item) => [item.id, item.label]));
   let assets = listAssets();
+  if (query.branchId) {
+    assets = assets.filter((asset) => asset.branchId === query.branchId);
+  }
   if (query.locationId) {
     assets = assets.filter((asset) => asset.locationId === query.locationId);
   }
@@ -164,24 +167,24 @@ export function buildCompliancePreview(query: ReportQuery): ReportPreview {
   const sql = status
     ? `SELECT f.id, c.code AS control_code, c.title AS control_title, f.title AS finding_title,
               f.status, COALESCE(a.hostname, '') AS hostname, COALESCE(a.ipv4, '') AS ipv4,
-              COALESCE(loc.name, '') AS location
+              COALESCE(loc.full_name, '') AS location
          FROM findings f
          JOIN assessment_scripts s ON s.id = f.script_id
          JOIN adhics_controls c ON c.id = s.control_id
          JOIN applicable_checks ac ON ac.script_id = f.script_id AND ac.asset_id = f.asset_id
          JOIN assets a ON a.id = f.asset_id
-         LEFT JOIN locations loc ON loc.id = a.location_id
+         LEFT JOIN location_names loc ON loc.id = a.location_id
         WHERE f.status = ?
         ORDER BY c.code, f.id`
     : `SELECT f.id, c.code AS control_code, c.title AS control_title, f.title AS finding_title,
               f.status, COALESCE(a.hostname, '') AS hostname, COALESCE(a.ipv4, '') AS ipv4,
-              COALESCE(loc.name, '') AS location
+              COALESCE(loc.full_name, '') AS location
          FROM findings f
          JOIN assessment_scripts s ON s.id = f.script_id
          JOIN adhics_controls c ON c.id = s.control_id
          JOIN applicable_checks ac ON ac.script_id = f.script_id AND ac.asset_id = f.asset_id
          JOIN assets a ON a.id = f.asset_id
-         LEFT JOIN locations loc ON loc.id = a.location_id
+         LEFT JOIN location_names loc ON loc.id = a.location_id
         ORDER BY c.code, f.id`;
   const rows = status ? getDb().prepare(sql).all(status) : getDb().prepare(sql).all();
 

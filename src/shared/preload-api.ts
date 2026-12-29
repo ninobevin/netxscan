@@ -11,12 +11,12 @@ import type {
   AssetListResult,
   CategoryListResult,
   HostSubnetResult,
-  LocationListResult,
   OkError,
   ScanHost,
   ScanRunResult,
   WinrmProgress,
 } from './asset-types';
+import type { LocationListResult } from './location-types';
 import type {
   CompanyBrandingResult,
   CompanyLogoResult,
@@ -74,19 +74,22 @@ export type NetXScanApi = {
   onScanHostFound: (listener: (host: ScanHost) => void) => () => void;
   addScanToAssets: (hosts: ScanHost[]) => Promise<AddToAssetsResult>;
   listAssets: () => Promise<AssetListResult>;
-  updateAsset: (
-    id: number,
-    input: { categoryId?: number | null; locationId?: number | null },
-  ) => Promise<AssetListResult>;
+  updateAsset: (id: number, input: { categoryId: number | null }) => Promise<AssetListResult>;
+  setAssetsLocation: (ids: number[], locationId: number | null) => Promise<AssetListResult>;
   deleteAssets: (ids: number[]) => Promise<AssetListResult>;
   listCategories: () => Promise<CategoryListResult>;
   addCategory: (name: string, icon: string) => Promise<CategoryListResult>;
   updateCategory: (id: number, name: string, icon: string) => Promise<CategoryListResult>;
   deleteCategory: (id: number) => Promise<CategoryListResult>;
   listLocations: () => Promise<LocationListResult>;
-  addLocation: (name: string) => Promise<LocationListResult>;
-  updateLocation: (id: number, name: string) => Promise<LocationListResult>;
+  saveLocation: (input: {
+    id?: number;
+    branchId: number;
+    name: string;
+  }) => Promise<LocationListResult>;
   deleteLocation: (id: number) => Promise<LocationListResult>;
+  saveBranch: (input: { id?: number; name: string }) => Promise<LocationListResult>;
+  deleteBranch: (id: number) => Promise<LocationListResult>;
   getCompany: () => Promise<CompanyResult>;
   getCompanyBranding: () => Promise<CompanyBrandingResult>;
   updateCompany: (profile: CompanyProfile) => Promise<CompanyResult>;
