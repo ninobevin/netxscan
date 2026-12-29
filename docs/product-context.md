@@ -72,7 +72,8 @@ Session lives **in memory** in the main process. Renderer uses `getSession` (and
 
 **Scan vs Asset Manager**
 
-- **Scan:** Quick = `ping -a`; Deep = nmap host discovery (`-sn`) for ICMP-silent hosts. New Asset Manager rows: `winrm_ok` false, OS/MAC/location/device null.
+- **Scan:** Quick = `ping -a`; Deep = nmap host discovery (`-sn`) for ICMP-silent hosts. New Asset Manager rows: `winrm_ok` false, OS/location null. MAC comes from the Windows ARP table (`arp -a`, same network only) and may be null.
+- **Device type from MAC:** when a MAC is first saved and the device type is blank, the app fills it in from the manufacturer (`src/assets/device-type-from-mac.ts`, prefixes from the `oui-data` package). Inventory shows “Guessed from MAC” until an administrator changes it (`assets.category_from_mac`). It never replaces a type someone set, and leaves unknown manufacturers blank.
 - **Asset Manager (admin) Check accessibility:** probe WinRM (may start the service). If WinRM is down, nmap for MAC only. If WinRM is up, save OS/MAC via `Invoke-Command` to a computer **name** (stored hostname, or AD Name when the row had none). Never `Invoke-Command` by IPv4.
 
 ## Module 1 — Authentication

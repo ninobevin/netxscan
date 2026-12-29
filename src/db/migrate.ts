@@ -2,6 +2,7 @@ import bcrypt from 'bcryptjs';
 import type { AppDatabase } from './client';
 import { clearOldResults } from './clear-old-results';
 import { ADHICS_CATALOG_V2, ADHICS_CATALOG_VERSION } from '../adhics/catalog-v2';
+import { fillMissingDeviceTypes } from '../assets/repository';
 import { STARTER_SCRIPT } from '../adhics/starter-script';
 import { recordControlsForOpenAssessments } from '../assessment/coverage';
 import {
@@ -431,6 +432,11 @@ export function runMigrations(db: AppDatabase): void {
   db.prepare(
     'INSERT OR IGNORE INTO company_profile (id, updated_at) VALUES (1, ?)',
   ).run(new Date().toISOString());
+
+  if (!columnNames(db, 'assets').includes('category_from_mac')) {
+    db.exec('ALTER TABLE assets ADD COLUMN category_from_mac INTEGER NOT NULL DEFAULT 0;');
+    fillMissingDeviceTypes();
+  }
 
   createViews(db);
   recordControlsForOpenAssessments();

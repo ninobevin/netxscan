@@ -4,6 +4,7 @@ import { requireAppSession } from '../auth/session';
 import { errorMessage } from '../ipc/error-message';
 import { expandScanTarget } from './expand-targets';
 import { pingHost } from './ping-host';
+import { readArpTable } from './arp-table';
 import { mapPool } from './pool';
 import { discoverHostsWithNmap, nmapTargetSpec } from './nmap-discover';
 import { addScanHosts } from '../assets/repository';
@@ -84,7 +85,7 @@ export function registerScanIpc(): void {
     }
   });
 
-  ipcMain.handle(ipcChannels.scanAddToAssets, (_event, payload: unknown) => {
+  ipcMain.handle(ipcChannels.scanAddToAssets, async (_event, payload: unknown) => {
     try {
       requireAppSession();
     } catch (error) {
@@ -116,7 +117,7 @@ export function registerScanIpc(): void {
       return { ok: false, error: 'Select at least one host.' };
     }
 
-    const result = addScanHosts(hosts);
+    const result = addScanHosts(hosts, await readArpTable());
     return { ok: true, ...result };
   });
 }
