@@ -5,6 +5,7 @@ import started from 'electron-squirrel-startup';
 import { closeDatabase } from './db/client';
 import { errorMessage } from './ipc/error-message';
 import { registerIpcHandlers } from './ipc/register-handlers';
+import { cancelRunningTask } from './tasks/task-runner';
 
 if (started) {
   app.quit();
@@ -107,6 +108,7 @@ app.on('ready', () => {
 });
 
 app.on('window-all-closed', () => {
+  cancelRunningTask();
   closeDatabase();
   if (process.platform !== 'darwin') {
     app.quit();

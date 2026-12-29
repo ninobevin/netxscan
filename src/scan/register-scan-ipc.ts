@@ -8,10 +8,10 @@ import { pingHost } from './ping-host';
 import { readArpTable } from './arp-table';
 import { mapPool } from './pool';
 import { discoverHostsWithNmap, nmapTargetSpec } from './nmap-discover';
+import { runTask } from '../tasks/task-runner';
+import { sendTaskStatus } from '../tasks/send-task-status';
 import { addScanHosts } from '../assets/repository';
 import type { ScanHost } from '../shared/asset-types';
-
-let scanning = false;
 
 export function registerScanIpc(): void {
   ipcMain.handle(ipcChannels.scanHostSubnet, async () => {
@@ -29,10 +29,6 @@ export function registerScanIpc(): void {
     } catch (error) {
       return { ok: false, error: errorMessage(error) };
     }
-    if (scanning) {
-      return { ok: false, error: 'A scan is already running.' };
-    }
-
     const target =
       payload && typeof payload === 'object'
         ? String((payload as { target?: unknown }).target ?? '')
@@ -47,51 +43,42 @@ export function registerScanIpc(): void {
       return { ok: false, error: expanded.error };
     }
 
-    scanning = true;
+    const targets = expanded.kind === 'ipv4' ? expanded.ips : [expanded.host];
     let live = 0;
+    const addHost = (ipv4: string, hostname: string | null) => {
+      live += 1;
+      const host: ScanHost = { ipv4, hostname, winrmOk: false, osVersion: null };
+      event.sender.send(ipcChannels.scanHostFound, host);
+    };
+
     try {
-      const jobs =
-        expanded.kind === 'ipv4'
-          ? expanded.ips
-          : [expanded.host];
-
-      if (mode === 'nmap') {
-        const result = await discoverHostsWithNmap(
-          nmapTargetSpec(target),
-          (found) => {
-            const host: ScanHost = {
-              ipv4: found.ipv4,
-              hostname: found.hostname,
-              winrmOk: false,
-              osVersion: null,
-            };
-            event.sender.send(ipcChannels.scanHostFound, host);
-          },
-        );
-        live = result.live;
-        return { ok: true, scanned: jobs.length, live };
-      }
-
-      await mapPool(jobs, 32, async (job) => {
-        const ping = await pingHost(job);
-        if (!ping.live || !ping.ipv4) {
-          return;
-        }
-        live += 1;
-        const host: ScanHost = {
-          ipv4: ping.ipv4,
-          hostname: ping.hostname,
-          winrmOk: false,
-          osVersion: null,
-        };
-        event.sender.send(ipcChannels.scanHostFound, host);
-      });
-
-      return { ok: true, scanned: jobs.length, live };
+      const { cancelled } = await runTask(
+        {
+          kind: 'scan',
+          label: `${mode === 'nmap' ? 'Deep' : 'Quick'} scan of ${target.trim()}`,
+          // nmap checks the whole target in one go and doesn't report how far it is.
+          total: mode === 'nmap' ? null : targets.length,
+          onStatus: sendTaskStatus(event.sender),
+        },
+        async ({ signal, advance }) => {
+          if (mode === 'nmap') {
+            await discoverHostsWithNmap(nmapTargetSpec(target), signal, (host) =>
+              addHost(host.ipv4, host.hostname),
+            );
+            return;
+          }
+          await mapPool(targets, 32, async (item) => {
+            const ping = await pingHost(item, signal);
+            if (ping.live && ping.ipv4) {
+              addHost(ping.ipv4, ping.hostname);
+            }
+            advance();
+          });
+        },
+      );
+      return { ok: true, scanned: targets.length, live, cancelled };
     } catch (error) {
       return { ok: false, error: errorMessage(error) };
-    } finally {
-      scanning = false;
     }
   });
 

@@ -3,6 +3,7 @@ import { ipcChannels } from './shared/ipc-channels';
 import type { NetXScanApi } from './shared/preload-api';
 import type { ScanHost } from './shared/asset-types';
 import type { WinrmProgress } from './shared/asset-types';
+import type { RunningTask } from './shared/task-types';
 
 const api: NetXScanApi = Object.freeze({
   ping: () => ipcRenderer.invoke(ipcChannels.ping),
@@ -28,6 +29,17 @@ const api: NetXScanApi = Object.freeze({
     ipcRenderer.invoke(ipcChannels.userAdd, { username, password, role }),
   updateUser: (id, input) => ipcRenderer.invoke(ipcChannels.userUpdate, { id, ...input }),
   deleteUser: (id) => ipcRenderer.invoke(ipcChannels.userDelete, { id }),
+  getRunningTask: () => ipcRenderer.invoke(ipcChannels.taskCurrent),
+  cancelRunningTask: () => ipcRenderer.invoke(ipcChannels.taskCancel),
+  onTaskStatus: (listener) => {
+    const wrapped = (_event: unknown, task: RunningTask | null) => {
+      listener(task);
+    };
+    ipcRenderer.on(ipcChannels.taskStatus, wrapped);
+    return () => {
+      ipcRenderer.removeListener(ipcChannels.taskStatus, wrapped);
+    };
+  },
   getHostSubnet: () => ipcRenderer.invoke(ipcChannels.scanHostSubnet),
   runScan: (target, mode) =>
     ipcRenderer.invoke(ipcChannels.scanRun, { target, mode }),

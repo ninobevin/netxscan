@@ -10,6 +10,9 @@ import { FirstLoginSetup } from './FirstLoginSetup';
 import { LoginView } from './LoginView';
 import { ReportPanel } from './ReportPanel';
 import { ScanningPanel } from './ScanningPanel';
+import { TaskBar } from './tasks/TaskBar';
+import { useRunningTask } from './tasks/use-running-task';
+import { useScan } from './tasks/use-scan';
 import { ChecksPanel } from './checks/ChecksPanel';
 import { SettingsPanel } from './SettingsPanel';
 import { UserMenu } from './UserMenu';
@@ -54,6 +57,8 @@ export function App() {
   const [detailOrigin, setDetailOrigin] = useState<NavId>('dashboard');
   const [scriptControlId, setScriptControlId] = useState<string | null>(null);
   const [branding, setBranding] = useState<CompanyBranding>({ name: '', logoDataUrl: null });
+  const task = useRunningTask();
+  const scan = useScan();
   const loadTimer = useRef<number | null>(null);
 
   const refreshBranding = async () => {
@@ -176,6 +181,7 @@ export function App() {
           <UserMenu
             session={session}
             onLoggedOut={() => {
+              scan.clear();
               void refreshSession();
             }}
             onSessionRefresh={() => {
@@ -202,15 +208,16 @@ export function App() {
             </button>
           ))}
         </nav>
+        {task ? <TaskBar task={task} /> : null}
         {menuLoading ? (
           <div className="space-y-3">
             <Skeleton className="h-10 w-full" />
             <Skeleton className="h-64 w-full" />
           </div>
         ) : view === 'scanning' ? (
-          <ScanningPanel />
+          <ScanningPanel scan={scan} task={task} />
         ) : view === 'assets' ? (
-          <AssetManagerPanel session={session} />
+          <AssetManagerPanel session={session} task={task} />
         ) : view === 'dashboard' ? (
           <DashboardPanel
             onOpenAsset={(id) => openAsset(id, 'dashboard')}

@@ -1,6 +1,7 @@
 import { ipcMain } from 'electron';
 import { errorMessage } from '../ipc/error-message';
 import { ipcChannels } from '../shared/ipc-channels';
+import { cancelRunningTask } from '../tasks/task-runner';
 import { login } from './login';
 import { clearSession, getActiveSession, requireRole, requireSession } from './session';
 import {
@@ -28,6 +29,7 @@ export function registerAuthIpc(): void {
   ipcMain.handle(ipcChannels.logout, () => {
     const active = getActiveSession();
     clearPendingTotp(active?.username);
+    cancelRunningTask();
     clearSession();
   });
 

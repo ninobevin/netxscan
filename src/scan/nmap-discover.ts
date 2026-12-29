@@ -1,12 +1,10 @@
-import { spawn } from 'node:child_process';
 import { nmapExecutable } from './nmap-path';
+import { runProcess } from './run-process';
 
 export type DiscoveredHost = {
   ipv4: string;
   hostname: string | null;
 };
-
-const NMAP_TIMEOUT_MS = 4 * 60 * 1000;
 
 export function nmapTargetSpec(input: string): string {
   const raw = input.trim();
@@ -54,68 +52,36 @@ export function parseNmapReportLine(line: string): DiscoveredHost | null {
   return null;
 }
 
-export function discoverHostsWithNmap(
+/** Runs until nmap finishes or the user cancels. */
+export async function discoverHostsWithNmap(
   targetSpec: string,
+  signal: AbortSignal,
   onHost: (host: DiscoveredHost) => void,
-): Promise<{ live: number }> {
-  return new Promise((resolve, reject) => {
-    const child = spawn(
-      nmapExecutable(),
-      [
-        '-sn',
-        '-PE',
-        '-PS80,443,445,3389',
-        '--max-retries',
-        '1',
-        '-oG',
-        '-',
-        targetSpec,
-      ],
-      { windowsHide: true },
-    );
-    let buffer = '';
-    let live = 0;
-    const seen = new Set<string>();
+): Promise<void> {
+  const args = ['-sn', '-PE', '-PS80,443,445,3389', '--max-retries', '1', '-oG', '-', targetSpec];
+  let buffer = '';
+  const seen = new Set<string>();
 
-    const timer = setTimeout(() => {
-      child.kill();
-    }, NMAP_TIMEOUT_MS);
-
-    const consume = (chunk: string) => {
-      buffer += chunk;
-      const lines = buffer.split(/\r?\n/);
-      buffer = lines.pop() ?? '';
-      for (const line of lines) {
-        const host = parseNmapReportLine(line);
-        if (!host || seen.has(host.ipv4)) {
-          continue;
-        }
+  const readLines = (chunk: string) => {
+    buffer += chunk;
+    const lines = buffer.split(/\r?\n/);
+    buffer = lines.pop() ?? '';
+    for (const line of lines) {
+      const host = parseNmapReportLine(line);
+      if (host && !seen.has(host.ipv4) && !signal.aborted) {
         seen.add(host.ipv4);
-        live += 1;
         onHost(host);
       }
-    };
+    }
+  };
 
-    child.stdout.setEncoding('utf8');
-    child.stderr.setEncoding('utf8');
-    child.stdout.on('data', consume);
-    child.stderr.on('data', consume);
-
-    child.on('error', (error: NodeJS.ErrnoException) => {
-      clearTimeout(timer);
-      if (error.code === 'ENOENT') {
-        reject(new Error('nmap was not found on PATH.'));
-        return;
-      }
-      reject(error);
-    });
-
-    child.on('close', () => {
-      clearTimeout(timer);
-      if (buffer) {
-        consume('\n');
-      }
-      resolve({ live });
-    });
-  });
+  try {
+    await runProcess(nmapExecutable(), args, { signal, onOutput: readLines });
+  } catch (error) {
+    if ((error as NodeJS.ErrnoException).code === 'ENOENT') {
+      throw new Error('nmap was not found on PATH.');
+    }
+    throw error;
+  }
+  readLines('\n');
 }

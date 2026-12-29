@@ -54,6 +54,11 @@ export type OkError = { ok: true } | { ok: false; error: string };
 
 export type AssetListResult = { ok: true; assets: Asset[] } | { ok: false; error: string };
 
+/** `unreadable` counts devices that answered but did not let the app read their details. */
+export type AccessibilityResult =
+  | { ok: true; assets: Asset[]; cancelled: boolean; unreadable: number }
+  | { ok: false; error: string };
+
 export type CategoryListResult =
   | { ok: true; categories: Category[] }
   | { ok: false; error: string };
@@ -64,7 +69,7 @@ export type HostSubnetResult =
   | { ok: false; error: string };
 
 export type ScanRunResult =
-  | { ok: true; scanned: number; live: number }
+  | { ok: true; scanned: number; live: number; cancelled: boolean }
   | { ok: false; error: string };
 
 export type AddToAssetsResult =
@@ -74,7 +79,7 @@ export type AddToAssetsResult =
 export type WinrmProgress = {
   assetId: number;
   ipv4: string;
-  status: 'checking' | 'starting' | 'ok' | 'failed';
+  status: 'checking' | 'ok' | 'failed';
   osVersion?: string | null;
   macAddress?: string | null;
   hostname?: string | null;
