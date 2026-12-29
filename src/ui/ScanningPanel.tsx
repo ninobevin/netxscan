@@ -1,5 +1,4 @@
 import { useEffect, useState } from 'react';
-import { Loader2 } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Checkbox } from '@/components/ui/checkbox';
 import { Input } from '@/components/ui/input';
@@ -12,27 +11,21 @@ import {
   TableHeader,
   TableRow,
 } from '@/components/ui/table';
-import type { ScanHost } from '../shared/asset-types';
+import type { RunningTask } from '../shared/task-types';
 import { showSaveSuccess } from './show-save-success';
+import type { Scan, ScanMode } from './tasks/use-scan';
 
-export function ScanningPanel() {
+type ScanningPanelProps = {
+  scan: Scan;
+  task: RunningTask | null;
+};
+
+export function ScanningPanel({ scan, task }: ScanningPanelProps) {
+  const { hosts, message, setMessage } = scan;
   const [target, setTarget] = useState('');
-  const [hosts, setHosts] = useState<ScanHost[]>([]);
   const [selected, setSelected] = useState<Set<string>>(new Set());
-  const [busy, setBusy] = useState(false);
-  const [busyMode, setBusyMode] = useState<'ping' | 'nmap' | null>(null);
-  const [message, setMessage] = useState<string | null>(null);
-
-  useEffect(() => {
-    return window.netxscan.onScanHostFound((host) => {
-      setHosts((current) => {
-        if (current.some((item) => item.ipv4 === host.ipv4)) {
-          return current;
-        }
-        return [...current, host].sort((a, b) => a.ipv4.localeCompare(b.ipv4));
-      });
-    });
-  }, []);
+  const [adding, setAdding] = useState(false);
+  const scanning = task?.kind === 'scan';
 
   useEffect(() => {
     void window.netxscan.getHostSubnet().then((result) => {
@@ -58,21 +51,9 @@ export function ScanningPanel() {
 
   const allSelected = hosts.length > 0 && selected.size === hosts.length;
 
-  const runScan = async (mode: 'ping' | 'nmap') => {
-    setBusy(true);
-    setBusyMode(mode);
-    setMessage(null);
-    setHosts([]);
+  const runScan = (mode: ScanMode) => {
     setSelected(new Set());
-    const result = await window.netxscan.runScan(target, mode);
-    setBusy(false);
-    setBusyMode(null);
-    if (!result.ok) {
-      setMessage(result.error);
-      return;
-    }
-    const kind = mode === 'nmap' ? 'Deep (nmap)' : 'Quick (ping)';
-    setMessage(`${kind}: scanned ${result.scanned} target(s); ${result.live} live.`);
+    void scan.run(target, mode);
   };
 
   const addSelected = async () => {
@@ -81,9 +62,9 @@ export function ScanningPanel() {
       setMessage('Select at least one live host.');
       return;
     }
-    setBusy(true);
+    setAdding(true);
     const result = await window.netxscan.addScanToAssets(chosen);
-    setBusy(false);
+    setAdding(false);
     if (!result.ok) {
       setMessage(result.error);
       return;
@@ -104,17 +85,15 @@ export function ScanningPanel() {
             onChange={(event) => setTarget(event.target.value)}
           />
         </div>
-        <Button disabled={busy} onClick={() => void runScan('ping')}>
-          {busyMode === 'ping' ? <Loader2 className="h-4 w-4 animate-spin" /> : null}
+        <Button disabled={Boolean(task)} onClick={() => runScan('ping')}>
           Quick scan
         </Button>
-        <Button disabled={busy} variant="secondary" onClick={() => void runScan('nmap')}>
-          {busyMode === 'nmap' ? <Loader2 className="h-4 w-4 animate-spin" /> : null}
+        <Button disabled={Boolean(task)} variant="secondary" onClick={() => runScan('nmap')}>
           Deep scan
         </Button>
         <Button
           variant="secondary"
-          disabled={busy || selected.size === 0}
+          disabled={scanning || adding || selected.size === 0}
           onClick={() => void addSelected()}
         >
           Add to Inventory
@@ -146,7 +125,7 @@ export function ScanningPanel() {
             {hosts.length === 0 ? (
               <TableRow>
                 <TableCell className="py-8 text-center text-muted-foreground" colSpan={3}>
-                  {busy ? 'Scanning…' : 'No live hosts yet. Run a scan to populate this list.'}
+                  {scanning ? 'Scanning…' : 'No live hosts yet. Run a scan to populate this list.'}
                 </TableCell>
               </TableRow>
             ) : (

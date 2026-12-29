@@ -1,44 +1,6 @@
-import { spawn } from 'node:child_process';
 import os from 'node:os';
-
-function runPowerShell(
-  command: string,
-  timeoutMs: number,
-  options: { nonInteractive?: boolean; stdin?: string } = {},
-): Promise<string> {
-  const nonInteractive = options.nonInteractive !== false;
-  return new Promise((resolve) => {
-    const args = ['-NoProfile'];
-    if (nonInteractive) {
-      args.push('-NonInteractive');
-    }
-    args.push('-Command', command);
-    const child = spawn('powershell.exe', args, { windowsHide: true });
-    let stdout = '';
-    const timer = setTimeout(() => {
-      child.kill();
-    }, timeoutMs);
-    child.stdout.setEncoding('utf8');
-    child.stdout.on('data', (chunk: string) => {
-      stdout += chunk;
-    });
-    if (options.stdin !== undefined && child.stdin) {
-      child.stdin.on('error', () => {
-        /* ignore broken pipe */
-      });
-      child.stdin.write(options.stdin);
-      child.stdin.end();
-    }
-    child.on('error', () => {
-      clearTimeout(timer);
-      resolve('');
-    });
-    child.on('close', () => {
-      clearTimeout(timer);
-      resolve(stdout.trim());
-    });
-  });
-}
+import { asString } from '../ipc/payload';
+import { runPowerShell, tryProcess } from './run-process';
 
 function computerArg(host: string): string {
   return host.replace(/'/g, "''");
@@ -59,8 +21,7 @@ export function windowsIdentity(): string {
   return domain ? `${domain}\\${user}` : user;
 }
 
-export type WinrmProbeResult = {
-  ok: boolean;
+export type WinrmDetails = {
   osVersion: string | null;
   macAddress: string | null;
   hostname: string | null;
@@ -80,36 +41,23 @@ function parseRemoteHostname(raw: string, ipv4: string): string | null {
   return line;
 }
 
-function parseRemoteInfo(
-  raw: string,
-  ipv4: string,
-): { osVersion: string | null; macAddress: string | null; hostname: string | null } {
+/** Null when the computer returned nothing, such as after a wrong password. */
+function parseRemoteInfo(raw: string, ipv4: string): WinrmDetails | null {
   const start = raw.indexOf('{');
   const end = raw.lastIndexOf('}');
-  if (start >= 0 && end > start) {
-    try {
-      const info = JSON.parse(raw.slice(start, end + 1)) as {
-        os?: unknown;
-        mac?: unknown;
-        hostname?: unknown;
-      };
-      const os = typeof info.os === 'string' ? info.os.trim() : '';
-      const mac = typeof info.mac === 'string' ? info.mac.trim() : '';
-      const hostname = typeof info.hostname === 'string' ? info.hostname.trim() : '';
-      return {
-        osVersion: os || null,
-        macAddress: mac ? mac.toUpperCase() : null,
-        hostname: parseRemoteHostname(hostname, ipv4),
-      };
-    } catch {
-      /* fall through */
-    }
+  if (start < 0 || end <= start) {
+    return null;
   }
-  return {
-    osVersion: null,
-    macAddress: null,
-    hostname: parseRemoteHostname(raw, ipv4),
-  };
+  try {
+    const info = JSON.parse(raw.slice(start, end + 1)) as Record<string, unknown>;
+    return {
+      osVersion: asString(info.os).trim() || null,
+      macAddress: asString(info.mac).trim().toUpperCase() || null,
+      hostname: parseRemoteHostname(asString(info.hostname), ipv4),
+    };
+  } catch {
+    return null;
+  }
 }
 
 function invokeCommandWithCredential(
@@ -128,58 +76,35 @@ function invokeCommandWithCredential(
   ].join('; ');
 }
 
-async function probeTestWsman(ipv4: string): Promise<boolean> {
+async function probeTestWsman(ipv4: string, signal: AbortSignal): Promise<boolean> {
   const ip = computerArg(ipv4);
   const test = await runPowerShell(
     `try { Test-WSMan -ComputerName '${ip}' -ErrorAction Stop | Out-Null; 'OK' } catch { 'FAIL' }`,
-    8000,
+    { signal, timeoutMs: 8000 },
   );
   return test === 'OK';
 }
 
-export async function tryStartWinrm(host: string): Promise<void> {
-  const name = host.replace(/\\/g, '');
-  await new Promise<void>((resolve) => {
-    const child = spawn('sc.exe', [`\\\\${name}`, 'start', 'WinRM'], {
-      windowsHide: true,
-    });
-    const timer = setTimeout(() => {
-      child.kill();
-      resolve();
-    }, 8000);
-    child.on('close', () => {
-      clearTimeout(timer);
-      resolve();
-    });
-    child.on('error', () => {
-      clearTimeout(timer);
-      resolve();
-    });
-  });
-}
-
-export async function testWinrm(ipv4: string, startIfNeeded: boolean): Promise<boolean> {
-  const ok = await probeTestWsman(ipv4);
-  if (ok || !startIfNeeded) {
-    return ok;
+/** Tests WinRM, and tries to start it on the computer when it doesn't answer. */
+export async function testWinrm(ipv4: string, signal: AbortSignal): Promise<boolean> {
+  if (await probeTestWsman(ipv4, signal)) {
+    return true;
   }
-  await tryStartWinrm(ipv4);
-  return probeTestWsman(ipv4);
+  await tryProcess('sc.exe', [`\\\\${ipv4}`, 'start', 'WinRM'], { signal, timeoutMs: 8000 });
+  return probeTestWsman(ipv4, signal);
 }
 
+/** Reads details by computer name, never by IP address. Null when they could not be read. */
 export async function invokeWinrmDetails(
   computerName: string,
   ipv4: string,
   credential: WinrmCredential,
-): Promise<{ osVersion: string | null; macAddress: string | null; hostname: string | null }> {
-  const name = computerName.trim();
-  if (!name || isIpv4Literal(name)) {
-    return { osVersion: null, macAddress: null, hostname: null };
-  }
+  signal: AbortSignal,
+): Promise<WinrmDetails | null> {
   const ip = computerArg(ipv4);
   const remote = await runPowerShell(
     invokeCommandWithCredential(
-      name,
+      computerName,
       credential.username,
       [
         'param($want)',
@@ -194,22 +119,7 @@ export async function invokeWinrmDetails(
       ].join('; '),
       `-ArgumentList '${ip}' `,
     ),
-    20000,
-    { stdin: credential.password },
+    { signal, timeoutMs: 20000, stdin: credential.password },
   );
-  const info = parseRemoteInfo(remote, ipv4);
-  let hostname = info.hostname;
-  if (!hostname) {
-    const hostnameRaw = await runPowerShell(
-      invokeCommandWithCredential(name, credential.username, 'hostname'),
-      12000,
-      { stdin: credential.password },
-    );
-    hostname = parseRemoteHostname(hostnameRaw, ipv4);
-  }
-  return {
-    osVersion: info.osVersion,
-    macAddress: info.macAddress,
-    hostname: hostname || name,
-  };
+  return parseRemoteInfo(remote, ipv4);
 }

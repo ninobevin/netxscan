@@ -10,12 +10,14 @@ import { registerCompanyIpc } from '../company/register-company-ipc';
 import { registerAdhicsIpc } from '../adhics/register-adhics-ipc';
 import { registerAssessmentIpc } from '../assessment/register-assessment-ipc';
 import { registerReportIpc } from '../report/register-report-ipc';
+import { registerTaskIpc } from '../tasks/register-task-ipc';
 import { requireAppSession } from '../auth/session';
 import { errorMessage } from './error-message';
 import { ipcChannels } from '../shared/ipc-channels';
 
 export async function registerIpcHandlers(): Promise<void> {
   registerAuthIpc();
+  registerTaskIpc();
   registerScanIpc();
   registerAssetIpc();
   registerLocationIpc();

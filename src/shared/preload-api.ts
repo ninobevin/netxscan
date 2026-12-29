@@ -7,6 +7,7 @@ import type {
   UserRole,
 } from './auth-types';
 import type {
+  AccessibilityResult,
   AddToAssetsResult,
   AssetListResult,
   CategoryListResult,
@@ -16,6 +17,7 @@ import type {
   ScanRunResult,
   WinrmProgress,
 } from './asset-types';
+import type { RunningTask } from './task-types';
 import type { LocationListResult } from './location-types';
 import type {
   CompanyBrandingResult,
@@ -69,6 +71,11 @@ export type NetXScanApi = {
     input: { username: string; role: UserRole; password?: string },
   ) => Promise<UserListResult>;
   deleteUser: (id: number) => Promise<UserListResult>;
+  getRunningTask: () => Promise<
+    { ok: true; task: RunningTask | null } | { ok: false; error: string }
+  >;
+  cancelRunningTask: () => Promise<OkError>;
+  onTaskStatus: (listener: (task: RunningTask | null) => void) => () => void;
   getHostSubnet: () => Promise<HostSubnetResult>;
   runScan: (target: string, mode: 'ping' | 'nmap') => Promise<ScanRunResult>;
   onScanHostFound: (listener: (host: ScanHost) => void) => () => void;
@@ -154,7 +161,7 @@ export type NetXScanApi = {
     ids: number[],
     username: string,
     password: string,
-  ) => Promise<AssetListResult | OkError>;
+  ) => Promise<AccessibilityResult>;
   getWindowsIdentity: () => Promise<{ ok: true; username: string } | { ok: false; error: string }>;
   onWinrmProgress: (listener: (event: WinrmProgress) => void) => () => void;
 };

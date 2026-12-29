@@ -101,8 +101,10 @@ Other feature IPC requires an active session with setup complete. Mutating asset
 - **Deep scan:** One **nmap** host-discovery process (`-sn`, ICMP echo plus TCP probes on 80/443/445/3389). Finds hosts that do not answer ICMP when those ports answer. No port scan, OS, or MAC. Uses `nmap.exe` from PATH or `C:\Program Files (x86)\Nmap`.
 - Live hosts are pushed to the UI (`scan:host-found`) with IP and hostname only.
 - Hostname: from `ping -a` on Quick; from nmap PTR/name on Deep when present; otherwise show the IP.
-- Scan results are **session memory only**. Closing the view or running a new scan replaces the list. **Nothing is written to SQLite until the user adds to Asset Manager.**
+- Scan results are **session memory only**. They stay while other screens are open. A new scan or logging out clears them. **Nothing is written to SQLite until the user adds to Asset Manager.**
 - Multi-select + **Add to Asset Manager**. Existing IPv4 rows are skipped. New rows copy ip and hostname; `winrm_ok` is false, `os_version` is null, `category_id` stays null.
+
+- A scan runs as a cancellable task (see **Tasks**). Cancelling keeps the devices already found in the list.
 
 IPC: `scan:host-subnet`, `scan:run` (`target` + `mode`: `ping` | `nmap`), `scan:host-found` (push), `scan:add-to-assets`.
 
@@ -135,9 +137,22 @@ For each selected asset:
 4. If WinRM is up and hostname is missing: `Get-ADComputer -Filter * -Properties DNSHostName`, resolve each `DNSHostName`, keep the computer whose DNS IPs contain this IPv4. Save **Name**. Then the same `Invoke-Command -ComputerName <Name> -Credential`. One AD enumeration per Check accessibility run, only if at least one selected asset has WinRM up and a missing name. RSAT ActiveDirectory required. If no match, hostname stays empty; do **not** `Invoke-Command` by IP (TrustedHosts).
 5. If nmap has no MAC, keep last `mac_address`.
 
+It runs as a cancellable task (see **Tasks**). WinRM is probed on 8 devices at a time. Details are read one device at a time, because a wrong password on many devices at once can lock the account. Each device is saved as soon as it is done, so cancelling keeps those. When devices answer but their details can't be read, the result says how many and suggests checking the username and password.
+
 Progress: `assets:winrm-progress`.
 
 IPC: `asset:list`, `asset:update` (admin, device), `asset:set-location` (admin, one or more assets), `asset:delete` (admin), `category:list`, `category:add`, `category:update`, `category:delete`, `location:list` (branches and locations), `location:save`, `location:delete`, `branch:save`, `branch:delete` (admin), `assets:check-accessibility`, `assets:winrm-progress`, `assets:windows-identity`.
+
+## Tasks
+
+Long work runs as a **task**, and only **one task runs at a time**. Starting another is refused with a message that names the running one. The tasks are Quick scan, Deep scan and Check accessibility. The script runner will be one too. Marking an assessment by hand is not a task, so an open assessment does not block a scan.
+
+- A bar on every screen shows the running task, its progress and **Cancel**. nmap does not report progress, so Deep scan shows none.
+- Cancelling stops the running ping, nmap or PowerShell programs and keeps what was already found or saved.
+- Logging out or closing the app cancels the task.
+- To add a task, wrap the work in `runTask` and pass its `signal` to `runProcess`.
+
+Code: `src/tasks/` (main), `src/ui/tasks/` (renderer) and `src/scan/run-process.ts`. IPC: `task:current`, `task:cancel`, `task:status` (push).
 
 ## Module 4 — Settings (company profile and users)
 

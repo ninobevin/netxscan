@@ -1,32 +1,6 @@
-import { spawn } from 'node:child_process';
+import { runPowerShell } from './run-process';
 
 const IPV4 = /^\d{1,3}(?:\.\d{1,3}){3}$/;
-
-function runPowerShell(command: string, timeoutMs: number): Promise<string> {
-  return new Promise((resolve) => {
-    const child = spawn(
-      'powershell.exe',
-      ['-NoProfile', '-NonInteractive', '-Command', command],
-      { windowsHide: true },
-    );
-    let stdout = '';
-    const timer = setTimeout(() => {
-      child.kill();
-    }, timeoutMs);
-    child.stdout.setEncoding('utf8');
-    child.stdout.on('data', (chunk: string) => {
-      stdout += chunk;
-    });
-    child.on('error', () => {
-      clearTimeout(timer);
-      resolve('');
-    });
-    child.on('close', () => {
-      clearTimeout(timer);
-      resolve(stdout.trim());
-    });
-  });
-}
 
 function parseNameMap(raw: string): Map<string, string> {
   const map = new Map<string, string>();
@@ -66,7 +40,10 @@ function parseNameMap(raw: string): Map<string, string> {
   return map;
 }
 
-export async function lookupAdComputerNames(ipv4s: string[]): Promise<Map<string, string>> {
+export async function lookupAdComputerNames(
+  ipv4s: string[],
+  signal: AbortSignal,
+): Promise<Map<string, string>> {
   const wanted = [...new Set(ipv4s.map((ip) => ip.trim()).filter((ip) => IPV4.test(ip)))];
   if (wanted.length === 0) {
     return new Map();
@@ -90,6 +67,6 @@ export async function lookupAdComputerNames(ipv4s: string[]): Promise<Map<string
     '}',
     'if ($hits.Count -eq 0) { "[]" } else { $hits | ConvertTo-Json -Compress }',
   ].join('\n');
-  const raw = await runPowerShell(command, 120000);
+  const raw = await runPowerShell(command, { signal, timeoutMs: 120000 });
   return parseNameMap(raw);
 }

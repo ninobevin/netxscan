@@ -42,9 +42,11 @@ import { LocationSelect } from './locations/LocationSelect';
 import { ManageLocationsDialog } from './locations/ManageLocationsDialog';
 import { SetLocationDialog } from './locations/SetLocationDialog';
 import { showSaveSuccess } from './show-save-success';
+import { showAccessibilityResult } from './tasks/show-accessibility-result';
 import type { Asset, Category } from '../shared/asset-types';
 import type { PublicSession } from '../shared/auth-types';
 import type { Branch, Location } from '../shared/location-types';
+import type { RunningTask } from '../shared/task-types';
 
 const PAGE_SIZES = [10, 25, 50, 100] as const;
 
@@ -55,9 +57,10 @@ function subnet24(ip: string): string {
 
 type AssetManagerPanelProps = {
   session: PublicSession;
+  task: RunningTask | null;
 };
 
-export function AssetManagerPanel({ session }: AssetManagerPanelProps) {
+export function AssetManagerPanel({ session, task }: AssetManagerPanelProps) {
   const isAdmin = session.role === 'administrator';
   const [assets, setAssets] = useState<Asset[]>([]);
   const [categories, setCategories] = useState<Category[]>([]);
@@ -77,7 +80,8 @@ export function AssetManagerPanel({ session }: AssetManagerPanelProps) {
   const [credOpen, setCredOpen] = useState(false);
   const [winUsername, setWinUsername] = useState('');
   const [winPassword, setWinPassword] = useState('');
-  const [busy, setBusy] = useState(false);
+  const [deleting, setDeleting] = useState(false);
+  const busy = deleting || task?.kind === 'accessibility';
 
   const refresh = async () => {
     const [assetResult, categoryResult, locationResult] = await Promise.all([
@@ -102,14 +106,14 @@ export function AssetManagerPanel({ session }: AssetManagerPanelProps) {
     return window.netxscan.onWinrmProgress((event) => {
       setChecking((current) => {
         const next = new Set(current);
-        if (event.status === 'checking' || event.status === 'starting') {
+        if (event.status === 'checking') {
           next.add(event.assetId);
         } else {
           next.delete(event.assetId);
         }
         return next;
       });
-      if (event.status === 'ok' || event.status === 'failed') {
+      if (event.status !== 'checking') {
         setAssets((current) =>
           current.map((asset) =>
             asset.id === event.assetId
@@ -220,27 +224,21 @@ export function AssetManagerPanel({ session }: AssetManagerPanelProps) {
     }
     setCredOpen(false);
     setWinPassword('');
-    setBusy(true);
-    setMessage(null);
     const result = await window.netxscan.checkAccessibility([...selected], username, password);
-    setBusy(false);
-    if ('assets' in result && result.ok) {
+    setChecking(new Set());
+    if (result.ok) {
       setAssets(result.assets);
-      setMessage('Accessibility check finished.');
-      return;
     }
-    if (!result.ok) {
-      setMessage(result.error);
-    }
+    showAccessibilityResult(result);
   };
 
   const onDelete = async () => {
     if (selected.size === 0) {
       return;
     }
-    setBusy(true);
+    setDeleting(true);
     const result = await window.netxscan.deleteAssets([...selected]);
-    setBusy(false);
+    setDeleting(false);
     if (result.ok) {
       setAssets(result.assets);
       setSelected(new Set());
@@ -312,8 +310,10 @@ export function AssetManagerPanel({ session }: AssetManagerPanelProps) {
         </Button>
         {isAdmin ? (
           <>
-            <Button disabled={busy || selected.size === 0} onClick={() => void openCheck()}>
-              {busy ? <Loader2 className="h-4 w-4 animate-spin" /> : null}
+            <Button
+              disabled={busy || Boolean(task) || selected.size === 0}
+              onClick={() => void openCheck()}
+            >
               Check accessibility
             </Button>
             <Button
@@ -578,7 +578,7 @@ export function AssetManagerPanel({ session }: AssetManagerPanelProps) {
             >
               Cancel
             </Button>
-            <Button disabled={busy} onClick={() => void onCheck()}>
+            <Button disabled={Boolean(task)} onClick={() => void onCheck()}>
               Continue
             </Button>
           </DialogFooter>

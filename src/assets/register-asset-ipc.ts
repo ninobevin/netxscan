@@ -11,14 +11,12 @@ import {
   listCategories,
   updateAsset,
   updateCategory,
-  updateWinrm,
 } from './repository';
 import { errorMessage } from '../ipc/error-message';
-import { invokeWinrmDetails, isIpv4Literal, testWinrm, windowsIdentity } from '../scan/winrm';
-import { lookupAdComputerNames } from '../scan/ad-computer';
-import { lookupMacWithNmap } from '../scan/nmap-mac';
-
-let checking = false;
+import { windowsIdentity } from '../scan/winrm';
+import { runTask } from '../tasks/task-runner';
+import { sendTaskStatus } from '../tasks/send-task-status';
+import { checkAccessibility } from './check-accessibility';
 
 export function registerAssetIpc(): void {
   ipcMain.handle(ipcChannels.assetList, () => {
@@ -174,9 +172,6 @@ export function registerAssetIpc(): void {
     } catch (error) {
       return { ok: false, error: errorMessage(error) };
     }
-    if (checking) {
-      return { ok: false, error: 'Accessibility check is already running.' };
-    }
     if (!payload || typeof payload !== 'object' || !Array.isArray((payload as { ids?: unknown }).ids)) {
       return { ok: false, error: 'Select at least one asset.' };
     }
@@ -186,95 +181,34 @@ export function registerAssetIpc(): void {
     if (ids.length === 0) {
       return { ok: false, error: 'Select at least one asset.' };
     }
-    let username = String((payload as { username?: unknown }).username ?? '').trim();
-    let password = String((payload as { password?: unknown }).password ?? '');
+    const username = String((payload as { username?: unknown }).username ?? '').trim();
+    const password = String((payload as { password?: unknown }).password ?? '');
     if (!username || !password) {
       return { ok: false, error: 'Windows username and password are required.' };
     }
 
-    checking = true;
-    let credential: { username: string; password: string } | null = null;
     try {
-      const pending: Array<{
-        id: number;
-        ipv4: string;
-        storedHostname: string;
-        needHostname: boolean;
-        winrmOk: boolean;
-      }> = [];
-
-      for (const id of ids) {
-        const asset = getAssetById(id);
-        if (!asset) {
-          continue;
-        }
-        event.sender.send(ipcChannels.assetsWinrmProgress, {
-          assetId: asset.id,
-          ipv4: asset.ipv4,
-          status: 'checking',
-        });
-        const storedHostname = asset.hostname?.trim() || '';
-        const needHostname =
-          !storedHostname || storedHostname.toLowerCase() === asset.ipv4.toLowerCase();
-        const winrmOk = await testWinrm(asset.ipv4, true);
-        pending.push({
-          id: asset.id,
-          ipv4: asset.ipv4,
-          storedHostname,
-          needHostname,
-          winrmOk,
-        });
-      }
-
-      const needAd = pending
-        .filter((row) => row.winrmOk && row.needHostname)
-        .map((row) => row.ipv4);
-      const adNames = needAd.length > 0 ? await lookupAdComputerNames(needAd) : new Map<string, string>();
-      credential = { username, password };
-
-      for (const row of pending) {
-        let osVersion: string | null = null;
-        let macAddress: string | null = null;
-        let hostname: string | null = null;
-
-        if (!row.winrmOk) {
-          macAddress = await lookupMacWithNmap(row.ipv4);
-        } else {
-          const storedName =
-            !row.needHostname && !isIpv4Literal(row.storedHostname) ? row.storedHostname : null;
-          const computerName = storedName ?? adNames.get(row.ipv4) ?? null;
-          if (computerName && credential) {
-            const details = await invokeWinrmDetails(computerName, row.ipv4, credential);
-            osVersion = details.osVersion;
-            macAddress = details.macAddress;
-            if (row.needHostname) {
-              hostname = details.hostname || computerName;
-            }
-          }
-        }
-
-        updateWinrm(row.id, row.winrmOk, osVersion, macAddress, hostname);
-        event.sender.send(ipcChannels.assetsWinrmProgress, {
-          assetId: row.id,
-          ipv4: row.ipv4,
-          status: row.winrmOk ? 'ok' : 'failed',
-          osVersion,
-          macAddress,
-          hostname,
-        });
-      }
-      return { ok: true, assets: listAssets() };
+      const assets = ids.map(getAssetById).filter((asset) => asset !== null);
+      let unreadable = 0;
+      const { cancelled } = await runTask(
+        {
+          kind: 'accessibility',
+          label: 'Accessibility check',
+          total: assets.length,
+          onStatus: sendTaskStatus(event.sender),
+        },
+        async (task) => {
+          ({ unreadable } = await checkAccessibility(
+            assets,
+            { username, password },
+            task,
+            (progress) => event.sender.send(ipcChannels.assetsWinrmProgress, progress),
+          ));
+        },
+      );
+      return { ok: true, assets: listAssets(), cancelled, unreadable };
     } catch (error) {
       return { ok: false, error: errorMessage(error) };
-    } finally {
-      if (credential) {
-        credential.username = '';
-        credential.password = '';
-        credential = null;
-      }
-      username = '';
-      password = '';
-      checking = false;
     }
   });
 }
