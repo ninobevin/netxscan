@@ -2,6 +2,7 @@ import { ipcMain } from 'electron';
 import { requireAppSession, requireRole } from '../auth/session';
 import { errorMessage } from '../ipc/error-message';
 import { asBody, asNumber, asString } from '../ipc/payload';
+import type { ScriptRunner } from '../shared/adhics-types';
 import { ipcChannels } from '../shared/ipc-channels';
 import type {
   ManualResult,
@@ -33,14 +34,19 @@ function requireId(value: unknown): number {
 
 function parseStartInput(payload: unknown): StartAssessmentInput {
   const input = asBody(payload);
+  if (!Array.isArray(input.methods)) {
+    throw new Error('Choose at least one type of check.');
+  }
+  const methods = input.methods as ScriptRunner[];
   if (input.type === 'full') {
-    return { type: 'full' };
+    return { type: 'full', methods };
   }
   if (input.type === 'device') {
     return {
       type: 'device',
       assetId: requireId(input.assetId),
       scope: input.scope === 'failed' ? 'failed' : 'all',
+      methods,
     };
   }
   throw new Error('Choose a full assessment or a device recheck.');

@@ -62,6 +62,7 @@ export function migrateControlSetup(db: AppDatabase): void {
   });
   addMissingColumns(db, 'assessments', {
     level: `TEXT CHECK (level IN ('basic', 'transitional', 'advanced'))`,
+    methods: `TEXT NOT NULL DEFAULT 'winrm,nmap,manual'`,
   });
   addMissingColumns(db, 'assessment_results', {
     method: `TEXT CHECK (method IN ('winrm', 'nmap', 'manual'))`,

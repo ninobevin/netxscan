@@ -119,6 +119,20 @@ describe('which controls are reviewed', () => {
     expect(technical.map((review) => review.code)).toEqual(['CO 4.1']);
   });
 
+  it('lists the same controls when only some check types are chosen', () => {
+    getDb().exec(`UPDATE assets SET category_id = (SELECT id FROM categories ORDER BY id LIMIT 1)`);
+    const { id, reviews } = startAssessment({ type: 'full', methods: ['nmap'] }, 'admin');
+    expect(reviews.length).toBeGreaterThan(0);
+    reviewControl(hrReview(id).id, { result: 'met', note: 'Seen on paper' }, 'admin');
+    finishAssessment(id);
+
+    const report = buildReportPreview({ kind: 'findings', outcome: 'pass', assessmentId: id });
+    expect(report.subtitle).toContain('Device checks limited to: ');
+    expect(report.sections.map((section) => section.heading)).toContain(
+      'Policies and evidence: Met',
+    );
+  });
+
   it('counts them in the list and needs one result to finish', () => {
     const { id, reviews } = startAssessment({ type: 'full' }, 'admin');
     expect(() => finishAssessment(id)).toThrow();

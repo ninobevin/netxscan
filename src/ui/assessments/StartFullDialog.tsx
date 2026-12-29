@@ -9,17 +9,21 @@ import {
   DialogHeader,
   DialogTitle,
 } from '@/components/ui/dialog';
+import type { ScriptRunner } from '../../shared/adhics-types';
 import { LEVEL_LABELS } from '../../shared/adhics-types';
 import type { StartOverview } from '../../shared/assessment-types';
+import { ALL_METHODS } from '../../shared/assessment-types';
+import { CheckTypePicker } from './CheckTypePicker';
 
 type StartFullDialogProps = {
   onClose: () => void;
-  onStart: () => void;
+  onStart: (methods: ScriptRunner[]) => void;
 };
 
 /** Shows what a full assessment will leave out, so nothing is skipped by surprise. */
 export function StartFullDialog({ onClose, onStart }: StartFullDialogProps) {
   const [overview, setOverview] = useState<StartOverview | null>(null);
+  const [methods, setMethods] = useState(ALL_METHODS);
 
   useEffect(() => {
     void (async () => {
@@ -47,6 +51,7 @@ export function StartFullDialog({ onClose, onStart }: StartFullDialogProps) {
             <p>
               Control categories: <strong>{LEVEL_LABELS[overview.level]}</strong>
             </p>
+            <CheckTypePicker selected={methods} onChange={setMethods} />
             {overview.devicesWithoutType.length > 0 ? (
               <section className="rounded-md border border-amber-300 bg-amber-50 p-3 text-amber-900">
                 <h3 className="font-semibold">
@@ -83,7 +88,7 @@ export function StartFullDialog({ onClose, onStart }: StartFullDialogProps) {
           <Button variant="outline" onClick={onClose}>
             Cancel
           </Button>
-          <Button disabled={!overview} onClick={onStart}>
+          <Button disabled={!overview || methods.length === 0} onClick={() => onStart(methods)}>
             Start
           </Button>
         </DialogFooter>

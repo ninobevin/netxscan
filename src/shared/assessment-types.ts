@@ -1,5 +1,6 @@
 import type { RecordedDocument } from './evidence-types';
 import type { ControlCategory, NotApplicable, ScriptRunner } from './adhics-types';
+import { METHOD_LABELS } from './adhics-types';
 
 export type AssessmentType = 'full' | 'device';
 export type RecheckScope = 'all' | 'failed';
@@ -12,6 +13,16 @@ export const NOT_CHECKED_REASON_LABELS: Record<NotCheckedReason, string> = {
   offline: 'Offline',
   no_remote_access: 'No remote access',
 };
+
+export const ALL_METHODS = Object.keys(METHOD_LABELS) as ScriptRunner[];
+
+/** Says which check types an assessment was limited to. Null if it included all of them. */
+export function limitedMethodsLabel(methods: ScriptRunner[]): string | null {
+  if (methods.length === ALL_METHODS.length) {
+    return null;
+  }
+  return `Device checks limited to: ${methods.map((method) => METHOD_LABELS[method]).join(', ')}`;
+}
 
 export type ResultCounts = {
   pass: number;
@@ -39,6 +50,8 @@ export type AssessmentSummary = {
   seriesNumber: string;
   type: AssessmentType;
   scope: RecheckScope;
+  /** The check types chosen when it was started. */
+  methods: ScriptRunner[];
   startedBy: string;
   startedAt: string;
   finishedAt: string | null;
@@ -140,9 +153,13 @@ export type ResultHistoryEntry = {
   recordedAt: string;
 };
 
-export type StartAssessmentInput =
+export type StartAssessmentInput = (
   | { type: 'full' }
-  | { type: 'device'; assetId: number; scope: RecheckScope };
+  | { type: 'device'; assetId: number; scope: RecheckScope }
+) & {
+  /** The check types to include. All of them if not given. */
+  methods?: ScriptRunner[];
+};
 
 type Failure = { ok: false; error: string };
 

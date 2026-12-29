@@ -189,7 +189,7 @@ Code: `src/adhics/` (main), `src/ui/adhics/` and `src/ui/checks/` (renderer). Th
 
 - Any signed-in user can upload a policy, form, log or other document to a control and replace it. Only an administrator can remove one. Files are PDF, Word, Excel, PNG or JPEG, up to 25 MB, and the content must match the file type.
 - Replacing adds a **version**, and earlier versions stay available.
-- A full assessment lists each non-technical control once, and technical controls that also need evidence. An administrator marks each one **Met** or **Not met** with a note. Uploading alone never makes a control Met. Met needs a document or a note. A one-device recheck has no reviews.
+- A full assessment lists each non-technical control once, and technical controls that also need evidence. An administrator marks each one **Met** or **Not met** with a note. Uploading alone never makes a control Met. Met needs a document or a note. A one-device recheck has no reviews. The check types chosen at the start limit only the device checks, not the reviews.
 - A review records the document versions it was based on. If they change before the assessment finishes, the app asks for another review. Controls that were not reviewed, or are Not applicable, record their current documents when the assessment finishes.
 - Removing a document deletes its files, unless an assessment recorded one of them. Then it is only hidden, so the assessment can still open it.
 - For a technical control, the review covers only the documents. Its checks keep their own results. The two are not combined yet.

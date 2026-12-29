@@ -20,7 +20,7 @@ import type {
   StartAssessmentInput,
   StartOverview,
 } from '../shared/assessment-types';
-import { NOT_CHECKED_REASON_LABELS } from '../shared/assessment-types';
+import { ALL_METHODS, NOT_CHECKED_REASON_LABELS } from '../shared/assessment-types';
 import {
   countReviews,
   documentsByControl,
@@ -48,7 +48,7 @@ function textOrNull(value: unknown): string | null {
 
 const SUMMARY_SELECT = `
   SELECT a.id, a.series_number, a.type, a.scope, a.started_by, a.started_at, a.finished_at,
-         a.level, COUNT(DISTINCT d.id) AS device_count,
+         a.level, a.methods, COUNT(DISTINCT d.id) AS device_count,
          MIN(COALESCE(NULLIF(d.hostname, ''), d.ipv4)) AS device_label,
          COUNT(CASE WHEN r.result = 'pass' THEN 1 END) AS pass_count,
          COUNT(CASE WHEN r.result = 'fail' THEN 1 END) AS fail_count,
@@ -66,6 +66,7 @@ function mapSummary(row: Row): AssessmentSummary {
     seriesNumber: str(row.series_number),
     type,
     scope: str(row.scope) as RecheckScope,
+    methods: str(row.methods).split(',') as ScriptRunner[],
     startedBy: str(row.started_by),
     startedAt: str(row.started_at),
     finishedAt: textOrNull(row.finished_at),
@@ -250,7 +251,19 @@ function countChecks(assessmentId: number): number {
   return num(row?.n);
 }
 
-function noChecksMessage(input: StartAssessmentInput): string {
+/** The chosen check types, always in the same order. */
+function requireMethods(chosen: ScriptRunner[] = ALL_METHODS): ScriptRunner[] {
+  const methods = ALL_METHODS.filter((method) => chosen.includes(method));
+  if (methods.length === 0) {
+    throw new Error('Choose at least one type of check.');
+  }
+  return methods;
+}
+
+function noChecksMessage(input: StartAssessmentInput, methods: ScriptRunner[]): string {
+  if (methods.length < ALL_METHODS.length) {
+    return 'There are no checks of the chosen types to do. Choose more types of checks.';
+  }
   if (input.type === 'device' && input.scope === 'failed') {
     return 'This device has no failed checks to recheck.';
   }
@@ -262,6 +275,7 @@ function noChecksMessage(input: StartAssessmentInput): string {
  * and check details are copied, so a finished assessment stays correct after they change.
  */
 export function startAssessment(input: StartAssessmentInput, startedBy: string): AssessmentDetail {
+  const methods = requireMethods(input.methods);
   requireNoneInProgress(input);
   const assetIds = assetIdsFor(input);
   const db = getDb();
@@ -270,13 +284,14 @@ export function startAssessment(input: StartAssessmentInput, startedBy: string):
     const now = new Date();
     const assessmentId = db
       .prepare(
-        `INSERT INTO assessments (series_number, type, scope, started_by, started_at)
-         VALUES (?, ?, ?, ?, ?)`,
+        `INSERT INTO assessments (series_number, type, scope, methods, started_by, started_at)
+         VALUES (?, ?, ?, ?, ?, ?)`,
       )
       .run(
         nextSeriesNumber(now),
         input.type,
         input.type === 'device' ? input.scope : 'all',
+        methods.join(','),
         startedBy,
         now.toISOString(),
       ).lastInsertRowid;
@@ -293,9 +308,10 @@ export function startAssessment(input: StartAssessmentInput, startedBy: string):
     assetIds.forEach((assetId) => addDevice.run(assessmentId, assetId));
     recordControls(assessmentId);
     addChecks(assessmentId);
-    // A full assessment can still review documents when no device has checks.
-    if (input.type === 'device' && countChecks(assessmentId) === 0) {
-      throw new Error(noChecksMessage(input));
+    // A full assessment of every type can still review documents when no device has checks.
+    const checksRequired = input.type === 'device' || methods.length < ALL_METHODS.length;
+    if (checksRequired && countChecks(assessmentId) === 0) {
+      throw new Error(noChecksMessage(input, methods));
     }
     return assessmentId;
   });

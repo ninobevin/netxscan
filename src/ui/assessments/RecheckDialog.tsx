@@ -16,20 +16,24 @@ import {
   SelectValue,
 } from '@/components/ui/select';
 import { toast } from 'sonner';
+import type { ScriptRunner } from '../../shared/adhics-types';
 import type { Asset } from '../../shared/asset-types';
 import type { RecheckScope } from '../../shared/assessment-types';
+import { ALL_METHODS } from '../../shared/assessment-types';
+import { CheckTypePicker } from './CheckTypePicker';
 import { deviceLabel } from './format';
 
 type RecheckDialogProps = {
   open: boolean;
   onOpenChange: (open: boolean) => void;
-  onStart: (assetId: number, scope: RecheckScope) => void;
+  onStart: (assetId: number, scope: RecheckScope, methods: ScriptRunner[]) => void;
 };
 
 export function RecheckDialog({ open, onOpenChange, onStart }: RecheckDialogProps) {
   const [assets, setAssets] = useState<Asset[]>([]);
   const [assetId, setAssetId] = useState('');
   const [scope, setScope] = useState<RecheckScope>('failed');
+  const [methods, setMethods] = useState(ALL_METHODS);
 
   useEffect(() => {
     if (!open) {
@@ -80,7 +84,11 @@ export function RecheckDialog({ open, onOpenChange, onStart }: RecheckDialogProp
             </SelectContent>
           </Select>
         </div>
-        <Button disabled={!assetId} onClick={() => onStart(Number(assetId), scope)}>
+        <CheckTypePicker selected={methods} onChange={setMethods} />
+        <Button
+          disabled={!assetId || methods.length === 0}
+          onClick={() => onStart(Number(assetId), scope, methods)}
+        >
           Start recheck
         </Button>
       </DialogContent>

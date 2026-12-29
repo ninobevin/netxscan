@@ -13,7 +13,7 @@ import type {
   AssessmentDevice,
 } from '../../shared/assessment-types';
 import { LEVEL_LABELS } from '../../shared/adhics-types';
-import { NOT_CHECKED_REASON_LABELS } from '../../shared/assessment-types';
+import { limitedMethodsLabel, NOT_CHECKED_REASON_LABELS } from '../../shared/assessment-types';
 import { NotApplicableDialog, type NotApplicableTarget } from '../adhics/NotApplicableDialog';
 import { ConfirmButton } from './ConfirmButton';
 import { ControlReviews } from './ControlReviews';
@@ -32,7 +32,7 @@ type AssessmentDetailViewProps = {
 
 function deviceProgress(device: AssessmentDevice): string {
   if (device.checks.length === 0) {
-    return 'No checks apply';
+    return 'No checks to do';
   }
   const done = device.checks.filter((check) => check.result !== null).length;
   const reason = device.notCheckedReason
@@ -59,6 +59,7 @@ export function AssessmentDetailView({
     `${device.hostname ?? ''} ${device.ipv4}`.toLowerCase().includes(search),
   );
 
+  const limitedMethods = limitedMethodsLabel(assessment.methods);
   const { pass, fail, error, notAssessed } = assessment.counts;
   const done = pass + fail + error;
   const total = done + notAssessed;
@@ -126,6 +127,7 @@ export function AssessmentDetailView({
               {assessment.finishedAt ? `, finished ${formatDateTime(assessment.finishedAt)}` : ''}
               {assessment.level ? `. ${LEVEL_LABELS[assessment.level]} controls` : ''}
             </CardDescription>
+            {limitedMethods ? <p className="text-sm font-medium">{limitedMethods}</p> : null}
           </div>
           {editable ? (
             <div className="flex gap-2">
@@ -216,6 +218,7 @@ export function AssessmentDetailView({
             {selected ? (
               <DeviceChecks
                 device={selected}
+                limitedMethods={limitedMethods}
                 editable={editable}
                 onRecord={(resultId, result) =>
                   void apply(window.netxscan.recordResult(resultId, result))
