@@ -14,6 +14,7 @@ export const ipcChannels = {
   userAdd: 'user:add',
   userUpdate: 'user:update',
   userDelete: 'user:delete',
+  scanHostSubnet: 'scan:host-subnet',
   scanRun: 'scan:run',
   scanHostFound: 'scan:host-found',
   scanAddToAssets: 'scan:add-to-assets',
