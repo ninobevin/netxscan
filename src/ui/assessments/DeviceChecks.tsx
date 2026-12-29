@@ -24,6 +24,7 @@ import type {
 } from '../../shared/assessment-types';
 import { METHOD_LABELS } from '../../shared/adhics-types';
 import { NOT_CHECKED_REASON_LABELS } from '../../shared/assessment-types';
+import { SaveReportButton } from '../reports/SaveReportButton';
 import { deviceLabel } from './format';
 import { ResultBadge } from './ResultBadge';
 
@@ -31,6 +32,8 @@ const NO_REASON = 'none';
 
 type DeviceChecksProps = {
   device: AssessmentDevice;
+  /** The finished assessment to save a device report from. Null while it is in progress. */
+  assessmentId: number | null;
   limitedMethods: string | null;
   editable: boolean;
   onRecord: (resultId: number, result: ManualResult | null) => void;
@@ -40,6 +43,7 @@ type DeviceChecksProps = {
 
 export function DeviceChecks({
   device,
+  assessmentId,
   limitedMethods,
   editable,
   onRecord,
@@ -65,7 +69,16 @@ export function DeviceChecks({
   return (
     <Card>
       <CardHeader>
-        <CardTitle>{deviceLabel(device)}</CardTitle>
+        <CardTitle className="flex flex-wrap items-center justify-between gap-2">
+          {deviceLabel(device)}
+          {assessmentId ? (
+            <SaveReportButton
+              query={{ kind: 'device', assessmentId, deviceId: device.id }}
+              label="Save device PDF"
+              size="sm"
+            />
+          ) : null}
+        </CardTitle>
         <CardDescription>{details.join(' · ')}</CardDescription>
         {!editable && device.notCheckedReason ? (
           <p className="text-sm">

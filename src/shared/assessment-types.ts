@@ -1,4 +1,4 @@
-import type { ControlCategory, NotApplicable, ScriptRunner } from './adhics-types';
+import type { ControlCategory, FindingSeverity, NotApplicable, ScriptRunner } from './adhics-types';
 import { METHOD_LABELS } from './adhics-types';
 import type { ControlReview } from './evidence-types';
 
@@ -74,6 +74,8 @@ export type AssessmentCheck = {
   method: ScriptRunner | null;
   /** How to do the check, copied from it when the assessment started. */
   instructions: string;
+  /** Null in old assessments whose check was deleted. */
+  severity: FindingSeverity | null;
   result: CheckResult | null;
   summary: string;
   recordedAt: string | null;

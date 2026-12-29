@@ -1,3 +1,4 @@
+import type { ControlOutcome } from './compliance-types';
 import type { ControlReview } from './evidence-types';
 export type ControlStatus = 'mapped' | 'gap' | 'not_assessed';
 /** Each ADHICS category includes the ones before it. */
@@ -66,6 +67,8 @@ export type AdhicsControl = {
   documentCount: number;
   /** The result based on its documents. Null when it was not reviewed. */
   review: Pick<ControlReview, 'result' | 'documentsChanged'> | null;
+  /** The overall result now, from its checks and documents. Null when it is Not applicable. */
+  outcome: ControlOutcome | null;
   scripts: AdhicsScript[];
 };
 

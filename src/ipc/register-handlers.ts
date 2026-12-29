@@ -10,6 +10,7 @@ import { registerCompanyIpc } from '../company/register-company-ipc';
 import { registerAdhicsIpc } from '../adhics/register-adhics-ipc';
 import { registerAssessmentIpc } from '../assessment/register-assessment-ipc';
 import { registerEvidenceIpc } from '../evidence/register-evidence-ipc';
+import { registerComplianceIpc } from '../compliance/register-compliance-ipc';
 import { registerReportIpc } from '../report/register-report-ipc';
 import { registerTaskIpc } from '../tasks/register-task-ipc';
 import { requireAppSession } from '../auth/session';
@@ -26,6 +27,7 @@ export async function registerIpcHandlers(): Promise<void> {
   registerAdhicsIpc();
   registerAssessmentIpc();
   registerEvidenceIpc();
+  registerComplianceIpc();
   registerReportIpc();
 
   ipcMain.handle(ipcChannels.ping, () => {

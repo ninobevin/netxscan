@@ -11,9 +11,11 @@ import {
   TableRow,
 } from '@/components/ui/table';
 import type { AdhicsFinding } from '../shared/adhics-types';
-import type { CurrentResult } from '../shared/assessment-types';
 import type { Asset } from '../shared/asset-types';
+import type { ComplianceSummary, ControlStatus } from '../shared/compliance-types';
+import { CONTROL_STATUS_LABELS, formatScore } from '../shared/compliance-types';
 import { deviceLabel } from './assessments/format';
+import { ControlStatusBadge } from './ControlStatusBadge';
 import { SeverityBadge } from './SeverityBadge';
 
 const RECENT_FINDING_COUNT = 5;
@@ -26,17 +28,8 @@ type DashboardPanelProps = {
 type DashboardData = {
   assets: Asset[];
   findings: AdhicsFinding[];
-  results: CurrentResult[];
+  compliance: ComplianceSummary;
 };
-
-/** Share of current results that are Pass, or a dash when nothing has been assessed. */
-function passRate(results: CurrentResult[]): string {
-  if (results.length === 0) {
-    return '—';
-  }
-  const passed = results.filter((item) => item.result === 'pass').length;
-  return `${Math.round((passed / results.length) * 100)}%`;
-}
 
 function devicesWithOpenFindings(assets: Asset[], open: AdhicsFinding[]) {
   return assets
@@ -54,22 +47,22 @@ export function DashboardPanel({ onOpenAsset, onOpenFindings }: DashboardPanelPr
 
   useEffect(() => {
     void (async () => {
-      const [assets, findings, current] = await Promise.all([
+      const [assets, findings, compliance] = await Promise.all([
         window.netxscan.listAssets(),
         window.netxscan.listFindings(),
-        window.netxscan.listCurrentResults(),
+        window.netxscan.getComplianceSummary(),
       ]);
       if (!assets.ok) {
         setError(assets.error);
       } else if (!findings.ok) {
         setError(findings.error);
-      } else if (!current.ok) {
-        setError(current.error);
+      } else if (!compliance.ok) {
+        setError(compliance.error);
       } else {
         setData({
           assets: assets.assets,
           findings: findings.findings,
-          results: current.results,
+          compliance: compliance.summary,
         });
       }
     })();
@@ -91,12 +84,29 @@ export function DashboardPanel({ onOpenAsset, onOpenFindings }: DashboardPanelPr
 
   return (
     <div className="space-y-4">
-      <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
+      <div className="grid gap-3 sm:grid-cols-3 lg:grid-cols-5">
         <Kpi label="Devices" value={String(data.assets.length)} />
         <Kpi label="Open findings" value={String(open.length)} />
         <Kpi label="Critical findings" value={String(critical.length)} />
-        <Kpi label="Checks passed" value={passRate(data.results)} />
+        <Kpi label="Technical score" value={formatScore(data.compliance.scores.technical)} />
+        <Kpi label="Non-technical score" value={formatScore(data.compliance.scores.nonTechnical)} />
       </div>
+      <Card>
+        <CardHeader className="p-4">
+          <CardTitle className="text-sm">ADHICS controls now</CardTitle>
+          <CardDescription>
+            One failed check on any device makes a control Not compliant.
+          </CardDescription>
+        </CardHeader>
+        <CardContent className="grid gap-3 p-4 pt-0 sm:grid-cols-4">
+          {(Object.keys(CONTROL_STATUS_LABELS) as ControlStatus[]).map((status) => (
+            <div key={status} className="flex items-center gap-2">
+              <span className="text-2xl font-semibold">{data.compliance.controls[status]}</span>
+              <ControlStatusBadge status={status} />
+            </div>
+          ))}
+        </CardContent>
+      </Card>
       <div className="grid items-start gap-4 lg:grid-cols-2">
         <Card>
           <CardHeader className="flex-row items-center justify-between space-y-0 p-4">

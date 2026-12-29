@@ -62,14 +62,22 @@ function wrap(
 }
 
 function colWidths(columns: ReportTableColumn[]): number[] {
-  const n = Math.max(columns.length, 1);
-  const base = Math.floor(TABLE_WIDTH / n);
-  const widths = columns.map(() => base);
-  widths[widths.length - 1] += TABLE_WIDTH - base * n;
-  return widths;
+  const total = columns.reduce((sum, column) => sum + (column.width ?? 1), 0);
+  return columns.map((column) => (TABLE_WIDTH * (column.width ?? 1)) / total);
 }
 
-export async function buildReportPdf(preview: ReportPreview, company: {
+/** Replaces characters the PDF font does not have, such as Arabic, because they stop the save. */
+function printable<T>(value: T, characters: Set<number>): T {
+  const clean = (text: string) =>
+    Array.from(text, (char) =>
+      characters.has(char.codePointAt(0) ?? 0) || char === '\n' ? char : '?',
+    ).join('');
+  return JSON.parse(JSON.stringify(value), (_key, item: unknown) =>
+    typeof item === 'string' ? clean(item) : item,
+  ) as T;
+}
+
+export async function buildReportPdf(report: ReportPreview, companyDetails: {
   name: string;
   address: string;
   logo?: CompanyLogoBytes | null;
@@ -77,22 +85,32 @@ export async function buildReportPdf(preview: ReportPreview, company: {
   const doc = await PDFDocument.create();
   const font = await doc.embedFont(StandardFonts.Helvetica);
   const bold = await doc.embedFont(StandardFonts.HelveticaBold);
+  const characters = new Set(font.getCharacterSet());
+  const preview = printable(report, characters);
+  const { logo } = companyDetails;
+  const company = printable(
+    { name: companyDetails.name, address: companyDetails.address },
+    characters,
+  );
   let page = doc.addPage([PAGE_WIDTH, PAGE_HEIGHT]);
   let y = PAGE_HEIGHT - MARGIN;
 
-  const ensure = (need: number) => {
-    if (y - need < MARGIN + (preview.showSignature ? 110 : 40)) {
-      page = doc.addPage([PAGE_WIDTH, PAGE_HEIGHT]);
-      y = PAGE_HEIGHT - MARGIN;
+  /** Starts a new page if there is not enough room. Returns true if it did. */
+  const ensure = (need: number): boolean => {
+    if (y - need >= MARGIN) {
+      return false;
     }
+    page = doc.addPage([PAGE_WIDTH, PAGE_HEIGHT]);
+    y = PAGE_HEIGHT - MARGIN;
+    return true;
   };
 
   let logoHeight = 0;
-  if (company.logo) {
+  if (logo) {
     const image =
-      company.logo.kind === 'png'
-        ? await doc.embedPng(company.logo.bytes)
-        : await doc.embedJpg(company.logo.bytes);
+      logo.kind === 'png'
+        ? await doc.embedPng(logo.bytes)
+        : await doc.embedJpg(logo.bytes);
     const maxH = 48;
     const maxW = 90;
     const scale = Math.min(maxH / image.height, maxW / image.width, 1);
@@ -121,7 +139,7 @@ export async function buildReportPdf(preview: ReportPreview, company: {
   y -= 16;
   const subtitle =
     preview.kind === 'assets'
-      ? ''
+      ? []
       : preview.subtitle
           .split('\n')
           .filter((line) => {
@@ -139,7 +157,7 @@ export async function buildReportPdf(preview: ReportPreview, company: {
             }
             return true;
           });
-  for (const line of subtitle) {
+  for (const line of subtitle.flatMap((text) => wrap(text, font, 9, TABLE_WIDTH))) {
     page.drawText(line, { x: MARGIN, y: y - 9, size: 9, font, color: INK });
     y -= 13;
   }
@@ -162,9 +180,9 @@ export async function buildReportPdf(preview: ReportPreview, company: {
 
   for (const section of preview.sections) {
     if (section.heading) {
-      ensure(36);
+      ensure(70);
       page.drawText(section.heading, { x: MARGIN, y, size: 10, font: bold, color: INK });
-      y -= 14;
+      y -= 8;
     }
     const widths = colWidths(section.columns);
     const drawHeaderRow = () => {
@@ -196,7 +214,9 @@ export async function buildReportPdf(preview: ReportPreview, company: {
       );
       const lineCount = Math.max(...cellLines.map((lines) => lines.length), 1);
       const rowHeight = lineCount * 10 + rowPad * 2;
-      ensure(rowHeight + 8);
+      if (ensure(rowHeight)) {
+        drawHeaderRow();
+      }
       if (index % 2 === 1) {
         page.drawRectangle({
           x: MARGIN,
@@ -229,7 +249,7 @@ export async function buildReportPdf(preview: ReportPreview, company: {
       });
       y -= rowHeight;
     });
-    y -= 14;
+    y -= 24;
   }
 
   if (preview.showSignature) {

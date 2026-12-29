@@ -193,11 +193,23 @@ Code: `src/adhics/` (main), `src/ui/adhics/` and `src/ui/checks/` (renderer). Th
 - An administrator sets the **compliance result** on the control: Compliant, Partially compliant or Not compliant, with a note. Uploading alone never sets it. The first two need a document or a note. Controls that share a document each have their own result.
 - A result records the document versions it was based on. If they change, the app asks for another review and keeps showing the earlier result until then.
 - A **full assessment does not ask for these results again**. It shows the current ones for each non-technical control, and for technical controls that also need evidence. When it finishes, it keeps the results and files it had. A one-device recheck has none. The check types chosen at the start limit only the device checks.
-- For a technical control, the result covers only the documents. Its checks keep their own results. The two are not combined yet.
+- For a technical control, the result covers only the documents. Its checks keep their own results, and the overall result combines both.
 - Removing a document from its last control deletes its files, unless a result was based on one of them.
 - Files are copied to `documents` beside the database, read-only and under random names. **Backups must include this folder.** NetXScan does not encrypt files, so patient records should not be uploaded.
 
 Code: `src/evidence/` (main), `src/ui/evidence/` and `src/ui/assessments/PoliciesAndEvidence.tsx` (renderer).
+
+## Module 8 — Compliance results and reports
+
+- Each control that applies has one **overall result**. One failed check on any device makes it Not compliant. It is Compliant only when every check it needs has passed and, if it needs documents, they are Compliant. Otherwise it is Partially compliant or Not fully assessed, with the reason.
+- There are two scores, kept apart because technical checks repeat on every device. **Technical**: passed checks out of those with Pass or Fail. **Non-technical**: Compliant controls out of those with a result. Percentages are rounded down.
+- Everything can be shown as the **current state** (newest results of enabled checks that apply now) or as a **finished assessment** recorded it. Both use the same `ComplianceState`, so the rules are written once.
+- The overall report compares its scores with the full assessment before it, but only if both covered the same control categories and check types. Otherwise it says why not.
+- If check types were left out of an assessment, a control that missed some checks is Not fully assessed, never Compliant.
+- A past report lists failed checks by severity instead of open findings, because findings change later.
+- The PDF font has only Western characters. Others, such as Arabic, are printed as `?`.
+
+Code: `src/compliance/` (rules and state), `src/report/` (reports and PDF) and `src/ui/reports/` (renderer).
 
 ## Basic checks
 
@@ -238,7 +250,7 @@ React  →  window.netxscan  →  preload invoke/on  →  ipcMain  →  SQLite /
 - `adhics_domains` / `adhics_families` / `adhics_controls` — ADHICS V2 catalog (domains 1–11) is seeded on first launch (`app_meta.adhics_catalog_version`). Admin can edit or delete afterward. Delete blocked if children exist. Controls also store category, technical, needs_evidence, requirement and the Not applicable reason, who and when.
 - `assessment_scripts` — FK to dotted control only. name, description, runner (`winrm`|`nmap`|`manual`), severity, body.
 - `script_device_types` — the device types each check applies to.
-- `assessment_controls` — a copy of the controls an assessment covers and their settings, with review_id for the compliance result it had when the assessment finished.
+- `assessment_controls` — a copy of the controls an assessment covers and their settings, with review_id for the compliance result it had when the assessment finished, and checks_left_out for checks whose type was not chosen.
 - `documents` — an uploaded document: title, type (`policy`|`form`|`log`|`other`).
 - `document_controls` — the controls each document belongs to.
 - `document_versions` — each uploaded file: original name, stored name, size, added_by, added_at.
@@ -246,10 +258,10 @@ React  →  window.netxscan  →  preload invoke/on  →  ipcMain  →  SQLite /
 - `review_documents` — the document versions a result was based on.
 - `assessments` — series number (`ASM-YYYY-NNNN`, restarts each year), type (`full`|`device`), scope (`all`|`failed`), started_by, started_at, finished_at, level (highest ADHICS category covered). Finished assessments are locked.
 - `assessment_devices` — the devices in an assessment, with a copy of name, IP, type and location. Optional reason a device could not be checked (`offline`|`no_remote_access`).
-- `assessment_results` — one row per check and device, created empty when the assessment starts, with a copy of the control and check name. result is `pass`|`fail`|`error`, or null for not assessed.
+- `assessment_results` — one row per check and device, created empty when the assessment starts, with a copy of the control, check name and severity. result is `pass`|`fail`|`error`, or null for not assessed.
 - `findings` — one row per check and device. status open/acknowledged/closed.
 
-IPC: `adhics:tree`, `adhics:save-domain`, `adhics:delete-domain`, `adhics:save-family`, `adhics:delete-family`, `adhics:save-control`, `adhics:delete-control`, `adhics:leaf-list`, `adhics:get-level`, `adhics:set-level`, `adhics:save-control-settings`, `adhics:set-not-applicable`, `document:list`, `document:list-all`, `document:add`, `document:replace`, `document:set-controls`, `document:remove`, `document:open`, `review:get`, `review:save`, `script:list`, `script:save`, `script:delete`, `assessment:list`, `assessment:get`, `assessment:start-overview`, `assessment:start`, `assessment:record-result`, `assessment:set-not-checked-reason`, `assessment:finish`, `assessment:discard`, `assessment:current-results`, `assessment:result-history`, `finding:list`, `finding:update-status`, `report:preview`, `report:save-pdf`.
+IPC: `adhics:tree`, `adhics:save-domain`, `adhics:delete-domain`, `adhics:save-family`, `adhics:delete-family`, `adhics:save-control`, `adhics:delete-control`, `adhics:leaf-list`, `adhics:get-level`, `adhics:set-level`, `adhics:save-control-settings`, `adhics:set-not-applicable`, `document:list`, `document:list-all`, `document:add`, `document:replace`, `document:set-controls`, `document:remove`, `document:open`, `review:get`, `review:save`, `script:list`, `script:save`, `script:delete`, `assessment:list`, `assessment:get`, `assessment:start-overview`, `assessment:start`, `assessment:record-result`, `assessment:set-not-checked-reason`, `assessment:finish`, `assessment:discard`, `assessment:current-results`, `assessment:result-history`, `compliance:summary`, `finding:list`, `finding:update-status`, `report:preview`, `report:save-pdf`.
 
 ## Later (do not build now)
 
@@ -260,11 +272,11 @@ Nmap ports/OS as a live module, NVD/CVE placement, audit trail, live PowerShell/
 Every screen shows data from SQLite. When there is none, it says so. Do not add sample data to screens or to the database.
 
 - **Inventory** (live): former Asset Manager — assign device and location, Check accessibility. Scanning **Add to Inventory**.
-- **Dashboard** — device count, open and critical findings, share of current results that are Pass, recent open findings, devices with open findings.
+- **Dashboard** — device count, open and critical findings, technical and non-technical scores, controls by overall result, recent open findings, devices with open findings.
 - **Asset detail** (opened from Dashboard or Findings) — the device's inventory details and its findings, with a link to each script. No ports until port scanning exists.
 - **Findings** — live ADHICS gaps from SQLite (control ID, script title, asset, status). One finding per check and device. Only administrators acknowledge or close. No CVE/CVSS.
 - **ADHICS** — live tree seeded with ADHICS V2 (Domain 1–11). Search, filter and open a control for its requirement, settings, documents, compliance result and checks. **Edit the list** shows add/edit/delete at each level. Delete refused if children still use that id.
 - **Checks** — what to verify for each technical control, on which device types. The app adds a set of basic checks once (see Basic checks). Sample scripts from earlier versions are removed on start unless edited; the database is backed up first if they have results. Add/edit/delete. Bodies are not executed.
-- **Report** — type picker: **Asset List** (hostname, MAC, device, IP, location; column order; filter branch/location/type), **Findings** (a finished assessment, Failed or Passed, grouped by control, hostname/IP/location, with the compliance results from documents), **Compliance monitoring** (open / acknowledged / closed). Every PDF and preview shows **Prepared by** as the signed-in user’s full name (IT incharge) plus position and a signature/date line. Save PDF matches the preview. Missing hostname, IP, or location shows as —.
+- **Report** — type picker: **Overall compliance** (current state or a full assessment: scores, controls, devices, reasons), **One device** (current state or any assessment that included it), **Asset List** (hostname, MAC, device, IP, location; column order; filter branch/location/type), **Findings** (a finished assessment, Failed or Passed, grouped by control, hostname/IP/location, with the compliance results from documents), **Compliance monitoring** (open / acknowledged / closed). Every PDF and preview shows **Prepared by** as the signed-in user’s full name (IT incharge) plus position and a signature/date line. Save PDF matches the preview. Missing hostname, IP, or location shows as —.
 
 Live later: scripts stored in main (`%APPDATA%\NetXScan\scripts\` + SQLite metadata); WinRM runs them. Do not add that until asked.

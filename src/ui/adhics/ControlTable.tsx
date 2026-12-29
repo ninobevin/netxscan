@@ -10,7 +10,7 @@ import {
 } from '@/components/ui/table';
 import type { AdhicsControl } from '../../shared/adhics-types';
 import { CATEGORY_LABELS } from '../../shared/adhics-types';
-import { ReviewBadge } from '../evidence/ReviewBadge';
+import { ControlStatusBadge } from '../ControlStatusBadge';
 import { ConfirmButton } from '../assessments/ConfirmButton';
 
 type ControlTableProps = {
@@ -47,7 +47,8 @@ export function ControlTable({ controls, editing, onOpen, onEdit, onDelete }: Co
           <TableHead className="w-28">Category</TableHead>
           <TableHead className="w-32">Type</TableHead>
           <TableHead className="w-44">Proven by</TableHead>
-          <TableHead className="w-28">Findings</TableHead>
+          <TableHead className="w-48">Result now</TableHead>
+          <TableHead className="w-24">Findings</TableHead>
           <TableHead className={editing ? 'w-56' : 'w-20'}>
             <span className="sr-only">Actions</span>
           </TableHead>
@@ -67,14 +68,19 @@ export function ControlTable({ controls, editing, onOpen, onEdit, onDelete }: Co
             </TableCell>
             <TableCell>
               {proof(control)}
-              {control.review && !control.notApplicable ? (
-                <div className="mt-1 space-y-1">
-                  <ReviewBadge result={control.review.result} />
-                  {control.review.documentsChanged ? (
-                    <p className="text-xs text-amber-900">Documents changed since</p>
-                  ) : null}
-                </div>
+              {control.review?.documentsChanged && !control.notApplicable ? (
+                <p className="text-xs text-amber-900">Documents changed since the review</p>
               ) : null}
+            </TableCell>
+            <TableCell>
+              {control.outcome ? (
+                <>
+                  <ControlStatusBadge status={control.outcome.status} />
+                  <p className="mt-1 text-xs text-muted-foreground">{control.outcome.reason}</p>
+                </>
+              ) : (
+                '—'
+              )}
             </TableCell>
             <TableCell>{control.findingCount || 'None'}</TableCell>
             <TableCell>

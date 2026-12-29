@@ -1,3 +1,4 @@
+import type { ComplianceSummaryResult } from './compliance-types';
 import type {
   ControlReviewResult,
   DocumentChangeResult,
@@ -178,6 +179,8 @@ export type NetXScanApi = {
     controlId: number,
     input: { result: ReviewResult; note: string },
   ) => Promise<ControlReviewResult>;
+  /** The current scores, and how many controls have each result. */
+  getComplianceSummary: () => Promise<ComplianceSummaryResult>;
   listCurrentResults: () => Promise<CurrentResultListResult>;
   listResultHistory: (assetId: number, scriptId: number) => Promise<ResultHistoryResult>;
   listFindings: () => Promise<AdhicsFindingListResult>;

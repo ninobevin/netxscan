@@ -10,8 +10,8 @@ export function addChecks(assessmentId: number, controlId: number | null = null)
     .prepare(
       `INSERT OR IGNORE INTO assessment_results
          (assessment_device_id, script_id, control_code, control_title, check_name, method,
-          instructions)
-       SELECT d.id, s.id, c.code, c.title, s.name, s.runner, s.description
+          instructions, severity)
+       SELECT d.id, s.id, c.code, c.title, s.name, s.runner, s.description, s.severity
          FROM assessments a
          JOIN assessment_devices d ON d.assessment_id = a.id
          JOIN applicable_checks ac ON ac.asset_id = d.asset_id
@@ -46,6 +46,26 @@ export function recordControls(assessmentId: number): void {
     `UPDATE assessments SET level = (SELECT value FROM app_meta WHERE key = 'adhics_level')
       WHERE id = ?`,
   ).run(assessmentId);
+}
+
+/**
+ * Counts the checks each control missed because their type was not chosen. Call when finishing,
+ * so a report does not show a control as Compliant when only part of it was checked.
+ */
+export function recordChecksLeftOut(assessmentId: number): void {
+  getDb()
+    .prepare(
+      `UPDATE assessment_controls AS c
+          SET checks_left_out = (
+            SELECT COUNT(*) FROM assessments a
+              JOIN assessment_devices d ON d.assessment_id = a.id
+              JOIN applicable_checks ac ON ac.asset_id = d.asset_id
+              JOIN assessment_scripts s ON s.id = ac.script_id AND s.enabled = 1
+             WHERE a.id = c.assessment_id AND s.control_id = c.control_id
+               AND INSTR(a.methods, s.runner) = 0)
+        WHERE c.assessment_id = ?`,
+    )
+    .run(assessmentId);
 }
 
 /** Assessments started before this copy existed, and still in progress, get one now. */

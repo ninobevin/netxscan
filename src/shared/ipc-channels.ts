@@ -75,6 +75,7 @@ export const ipcChannels = {
   documentOpen: 'document:open',
   reviewGet: 'review:get',
   reviewSave: 'review:save',
+  complianceSummary: 'compliance:summary',
   findingList: 'finding:list',
   findingUpdateStatus: 'finding:update-status',
   assetsCheckAccessibility: 'assets:check-accessibility',
