@@ -149,48 +149,49 @@ function seedDummyScripts(db: AppDatabase): void {
   const insertScript = db.prepare(
     `INSERT INTO assessment_scripts
       (control_id, name, runner, enabled, timeout_sec, body, last_result)
-     VALUES (?, ?, 'winrm', 1, 30, ?, ?)`,
-  );
-  const insertFinding = db.prepare(
-    `INSERT INTO findings (script_id, asset_id, title, severity, status)
-     VALUES (?, NULL, ?, 'medium', 'open')`,
+     VALUES (?, ?, 'winrm', 1, 30, ?, NULL)`,
   );
   for (const script of DUMMY_ASSESSMENT_SCRIPTS) {
     const control = db.prepare('SELECT id FROM adhics_controls WHERE code = ?').get(script.controlCode);
-    if (!control) {
-      continue;
-    }
-    insertScript.run(Number(control.id), script.name, script.body, script.result);
-    if (script.result !== 'fail') {
-      continue;
-    }
-    const row = db
-      .prepare('SELECT id FROM assessment_scripts WHERE control_id = ? AND name = ?')
-      .get(Number(control.id), script.name);
-    if (row) {
-      insertFinding.run(Number(row.id), script.name);
+    if (control) {
+      insertScript.run(Number(control.id), script.name, script.body);
     }
   }
-  seedDummyBatch(db);
 }
 
-function seedDummyBatch(db: AppDatabase): void {
-  const existing = Number(db.prepare('SELECT COUNT(*) AS n FROM assessment_batches').get()?.n ?? 0);
-  if (existing > 0) {
+/**
+ * Earlier versions saved sample results in a batch ending in -DEMO, and they appeared in reports.
+ * Remove them, but keep any script that a user has marked Pass or Fail since.
+ */
+function removeSampleResults(db: AppDatabase): void {
+  const batch = db.prepare(`SELECT id FROM assessment_batches WHERE code LIKE '%-DEMO'`).get();
+  if (!batch) {
     return;
   }
-  const started = new Date().toISOString();
-  const code = started.replace(/[-:TZ.]/g, '').slice(0, 14) + '-DEMO';
-  db.prepare('INSERT INTO assessment_batches (code, started_at) VALUES (?, ?)').run(code, started);
-  const batchId = Number(db.prepare('SELECT id FROM assessment_batches WHERE code = ?').get(code)?.id);
-  const insert = db.prepare(
-    `INSERT INTO assessment_results (batch_id, script_id, asset_id, result, created_at)
-     VALUES (?, ?, NULL, ?, ?)`,
+  const batchId = Number(batch.id);
+  const findUntouched = db.prepare(
+    `SELECT s.id
+       FROM assessment_scripts s
+       JOIN adhics_controls c ON c.id = s.control_id
+       JOIN assessment_results r ON r.script_id = s.id
+      WHERE c.code = ? AND s.name = ? AND s.last_result = ?
+      GROUP BY s.id
+     HAVING COUNT(*) = 1 AND MAX(r.batch_id) = ? AND MAX(r.asset_id) IS NULL`,
   );
-  const scripts = db.prepare('SELECT id, last_result FROM assessment_scripts WHERE last_result IS NOT NULL').all();
-  for (const script of scripts) {
-    insert.run(batchId, Number(script.id), String(script.last_result), started);
+  for (const script of DUMMY_ASSESSMENT_SCRIPTS) {
+    const row = findUntouched.get(script.controlCode, script.name, script.result, batchId);
+    if (!row) {
+      continue;
+    }
+    const scriptId = Number(row.id);
+    db.prepare('DELETE FROM findings WHERE script_id = ?').run(scriptId);
+    db.prepare('DELETE FROM assessment_results WHERE script_id = ?').run(scriptId);
+    db.prepare('UPDATE assessment_scripts SET last_result = NULL WHERE id = ?').run(scriptId);
   }
+  db.prepare(
+    `DELETE FROM assessment_batches
+      WHERE id = ? AND NOT EXISTS (SELECT 1 FROM assessment_results WHERE batch_id = ?)`,
+  ).run(batchId, batchId);
 }
 
 function seedAdhicsCatalog(db: AppDatabase): void {
@@ -443,7 +444,7 @@ export function runMigrations(db: AppDatabase): void {
 
   seedAdhicsCatalog(db);
   seedDummyScripts(db);
-  seedDummyBatch(db);
+  removeSampleResults(db);
   db.prepare(
     `UPDATE adhics_families
         SET title = ?

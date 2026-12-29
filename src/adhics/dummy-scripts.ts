@@ -40,6 +40,7 @@ export function tls10WinrmBody(controlCode: string): string {
 export const DUMMY_ASSESSMENT_SCRIPTS: Array<{
   controlCode: string;
   name: string;
+  /** Sample result that earlier versions saved. Only used to find and remove it. */
   result: 'pass' | 'fail';
   body: string;
 }> = [
@@ -84,26 +85,5 @@ export const DUMMY_ASSESSMENT_SCRIPTS: Array<{
     name: 'Security awareness training current',
     result: 'pass',
     body: winrmJsonStub('HR 3.3', 'pass', 'Awareness training completion is recorded.'),
-  },
-];
-
-export const DUMMY_REPORT_UNITS = [
-  {
-    hostname: 'RCPT-PC-01',
-    ipv4: '192.168.10.21',
-    device: 'Workstation (PC)',
-    location: 'Reception',
-  },
-  {
-    hostname: 'CLINIC-LT-02',
-    ipv4: '192.168.10.34',
-    device: 'Workstation (Laptop)',
-    location: 'Consult',
-  },
-  {
-    hostname: 'NVR-01',
-    ipv4: '192.168.20.10',
-    device: 'NVR',
-    location: 'IT closet',
   },
 ];
