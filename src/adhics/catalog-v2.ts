@@ -2,7 +2,7 @@ export type CatalogControl = { code: string; title: string };
 export type CatalogFamily = { code: string; title: string; controls: CatalogControl[] };
 export type CatalogDomain = { code: string; name: string; families: CatalogFamily[] };
 
-export const ADHICS_CATALOG_VERSION = 'v2';
+export const ADHICS_CATALOG_VERSION = 'v2.1';
 
 export const ADHICS_CATALOG_V2: CatalogDomain[] = [
   {
@@ -204,7 +204,7 @@ export const ADHICS_CATALOG_V2: CatalogDomain[] = [
           { code: 'CO 2.1', title: 'Baseline Configuration' },
           { code: 'CO 2.2', title: 'Documented Operating Procedure' },
           { code: 'CO 2.3', title: 'Change Management' },
-          { code: 'CO 2.6', title: 'Separation of Test, Development and Operational Environment' },
+          { code: 'CO 2.4', title: 'Separation of Test, Development and Operational Environment' },
         ],
       },
       {
@@ -320,7 +320,7 @@ export const ADHICS_CATALOG_V2: CatalogDomain[] = [
       {
         code: 'DP 3',
         title: 'Data Subject Rights',
-        controls: [{ code: 'HI 3.1', title: 'Protection of Data Subject Rights' }],
+        controls: [{ code: 'DP 3.1', title: 'Protection of Data Subject Rights' }],
       },
     ],
   },

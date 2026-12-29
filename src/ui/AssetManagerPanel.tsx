@@ -471,6 +471,9 @@ export function AssetManagerPanel({ session }: AssetManagerPanelProps) {
                             {asset.categoryName ?? 'No device'}
                           </span>
                         )}
+                        {asset.categoryFromMac ? (
+                          <p className="mt-1 text-xs text-muted-foreground">Guessed from MAC</p>
+                        ) : null}
                       </TableCell>
                       <TableCell>
                         {isAdmin ? (

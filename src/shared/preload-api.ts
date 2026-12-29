@@ -25,12 +25,14 @@ import type {
 import type { ReportPreviewResult, ReportQuery, ReportSaveResult } from './report-types';
 import type {
   AdhicsFindingListResult,
+  AdhicsScript,
   AdhicsScriptListResult,
   AdhicsTreeResult,
+  ControlCategory,
   ControlStatus,
+  FacilityLevelResult,
   FindingStatus,
   LeafControlOption,
-  ScriptRunner,
 } from './adhics-types';
 import type {
   AssessmentDetailResult,
@@ -40,6 +42,7 @@ import type {
   NotCheckedReason,
   ResultHistoryResult,
   StartAssessmentInput,
+  StartOverviewResult,
 } from './assessment-types';
 
 export type NetXScanApi = {
@@ -106,21 +109,25 @@ export type NetXScanApi = {
     tags: string;
     description: string;
     status: ControlStatus;
+    category: ControlCategory;
   }) => Promise<AdhicsTreeResult>;
   deleteAdhicsControl: (id: number) => Promise<AdhicsTreeResult>;
+  getFacilityLevel: () => Promise<FacilityLevelResult>;
+  setFacilityLevel: (level: ControlCategory) => Promise<FacilityLevelResult>;
+  saveControlSettings: (input: {
+    id: number;
+    technical: boolean;
+    needsEvidence: boolean;
+  }) => Promise<AdhicsTreeResult>;
+  setNotApplicable: (id: number, reason: string | null) => Promise<AdhicsTreeResult>;
   listAssessmentScripts: () => Promise<AdhicsScriptListResult>;
-  saveAssessmentScript: (input: {
-    id?: number;
-    controlId: number;
-    name: string;
-    runner: ScriptRunner;
-    enabled: boolean;
-    timeoutSec: number;
-    body: string;
-  }) => Promise<AdhicsScriptListResult>;
+  saveAssessmentScript: (
+    input: Omit<AdhicsScript, 'id' | 'controlCode'> & { id?: number },
+  ) => Promise<AdhicsScriptListResult>;
   deleteAssessmentScript: (id: number) => Promise<AdhicsScriptListResult>;
   listAssessments: () => Promise<AssessmentListResult>;
   getAssessment: (id: number) => Promise<AssessmentDetailResult>;
+  getStartOverview: () => Promise<StartOverviewResult>;
   startAssessment: (input: StartAssessmentInput) => Promise<AssessmentDetailResult>;
   recordResult: (
     resultId: number,

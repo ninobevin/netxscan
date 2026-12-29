@@ -73,8 +73,14 @@ export class AppDatabase {
     return new Statement(this.engine, sql, () => this.persist());
   }
 
-  transaction<T, R>(fn: (items: T) => R): (items: T) => R {
+  transaction<T, R>(
+    fn: (items: T) => R,
+    { foreignKeys = true }: { foreignKeys?: boolean } = {},
+  ): (items: T) => R {
     return (items: T) => {
+      if (!foreignKeys) {
+        this.engine.run('PRAGMA foreign_keys = OFF');
+      }
       this.inTransaction = true;
       try {
         this.engine.run('BEGIN');
@@ -91,6 +97,8 @@ export class AppDatabase {
         }
         this.inTransaction = false;
         throw error;
+      } finally {
+        this.engine.run('PRAGMA foreign_keys = ON');
       }
     };
   }

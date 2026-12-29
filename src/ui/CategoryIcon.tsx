@@ -2,6 +2,7 @@ import type { LucideIcon } from 'lucide-react';
 import {
   Cctv,
   CircleDashed,
+  Fingerprint,
   HardDrive,
   Laptop,
   Monitor,
@@ -28,6 +29,7 @@ const ICONS: Record<string, LucideIcon> = {
   Router,
   Smartphone,
   Radio,
+  Fingerprint,
   Tag,
   CircleDashed,
 };

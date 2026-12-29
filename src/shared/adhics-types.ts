@@ -1,16 +1,44 @@
-import type { ReportDomainSection } from './report-types';
-
 export type ControlStatus = 'mapped' | 'gap' | 'not_assessed';
-export type ScriptRunner = 'winrm' | 'nmap';
+/** Each ADHICS category includes the ones before it. */
+export type ControlCategory = 'basic' | 'transitional' | 'advanced';
+export type ScriptRunner = 'winrm' | 'nmap' | 'manual';
 export type FindingStatus = 'open' | 'acknowledged' | 'closed';
 export type FindingSeverity = 'critical' | 'high' | 'medium' | 'low';
+
+export const CATEGORY_LABELS: Record<ControlCategory, string> = {
+  basic: 'Basic',
+  transitional: 'Transitional',
+  advanced: 'Advanced',
+};
+
+/** The categories a facility uses, named by the highest one. */
+export const LEVEL_LABELS: Record<ControlCategory, string> = {
+  basic: 'Basic',
+  transitional: 'Basic and Transitional',
+  advanced: 'Basic, Transitional and Advanced',
+};
+
+export const METHOD_LABELS: Record<ScriptRunner, string> = {
+  winrm: 'WinRM script',
+  nmap: 'Nmap network check',
+  manual: 'Manual check',
+};
+
+export type NotApplicable = {
+  reason: string;
+  markedBy: string;
+  markedAt: string;
+};
 
 export type AdhicsScript = {
   id: number;
   controlId: number;
   controlCode: string;
   name: string;
+  description: string;
   runner: ScriptRunner;
+  severity: FindingSeverity;
+  deviceTypeIds: number[];
   enabled: boolean;
   timeoutSec: number;
   body: string;
@@ -24,6 +52,14 @@ export type AdhicsControl = {
   tags: string;
   description: string;
   status: ControlStatus;
+  category: ControlCategory;
+  technical: boolean;
+  needsEvidence: boolean;
+  /** Text from the ADHICS standard. Empty for a control the facility added. */
+  requirement: string;
+  /** A service the control depends on, such as Telehealth. */
+  dependsOn: string | null;
+  notApplicable: NotApplicable | null;
   scriptCount: number;
   findingCount: number;
   scripts: AdhicsScript[];
@@ -74,13 +110,14 @@ export type AdhicsFindingListResult =
   | { ok: true; findings: AdhicsFinding[] }
   | { ok: false; error: string };
 
-export type AdhicsReportResult =
-  | { ok: true; domains: ReportDomainSection[] }
-  | { ok: false; error: string };
-
 export type LeafControlOption = {
   id: number;
   code: string;
   title: string;
   domainLabel: string;
+  notApplicable: boolean;
 };
+
+export type FacilityLevelResult =
+  | { ok: true; level: ControlCategory; counts: Record<ControlCategory, number> }
+  | { ok: false; error: string };

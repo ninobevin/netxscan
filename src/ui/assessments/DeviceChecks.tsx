@@ -22,6 +22,7 @@ import type {
   ManualResult,
   NotCheckedReason,
 } from '../../shared/assessment-types';
+import { METHOD_LABELS } from '../../shared/adhics-types';
 import { NOT_CHECKED_REASON_LABELS } from '../../shared/assessment-types';
 import { deviceLabel } from './format';
 import { ResultBadge } from './ResultBadge';
@@ -32,10 +33,17 @@ type DeviceChecksProps = {
   device: AssessmentDevice;
   editable: boolean;
   onRecord: (resultId: number, result: ManualResult | null) => void;
+  onMarkNotApplicable: (check: AssessmentCheck) => void;
   onReasonChange: (deviceId: number, reason: NotCheckedReason | null) => void;
 };
 
-export function DeviceChecks({ device, editable, onRecord, onReasonChange }: DeviceChecksProps) {
+export function DeviceChecks({
+  device,
+  editable,
+  onRecord,
+  onMarkNotApplicable,
+  onReasonChange,
+}: DeviceChecksProps) {
   const details = [device.ipv4, device.categoryName, device.locationName].filter(Boolean);
 
   const resultButton = (check: AssessmentCheck, result: ManualResult, label: string) => {
@@ -73,13 +81,25 @@ export function DeviceChecks({ device, editable, onRecord, onReasonChange }: Dev
             </TableRow>
           </TableHeader>
           <TableBody>
+            {device.checks.length === 0 ? (
+              <TableRow>
+                <TableCell colSpan={3} className="py-8 text-center text-muted-foreground">
+                  No checks apply to this device
+                  {device.categoryName ? ' type.' : ', because its device type is not set.'}
+                </TableCell>
+              </TableRow>
+            ) : null}
             {device.checks.map((check) => (
               <TableRow key={check.id}>
                 <TableCell>
                   <div className="font-medium">{check.checkName}</div>
                   <div className="text-xs text-muted-foreground">
                     {check.controlCode} {check.controlTitle}
+                    {check.method ? ` · ${METHOD_LABELS[check.method]}` : ''}
                   </div>
+                  {check.instructions ? (
+                    <div className="whitespace-pre-line text-xs">{check.instructions}</div>
+                  ) : null}
                   {check.summary ? <div className="text-xs">{check.summary}</div> : null}
                 </TableCell>
                 <TableCell>
@@ -90,6 +110,13 @@ export function DeviceChecks({ device, editable, onRecord, onReasonChange }: Dev
                     <div className="flex justify-end gap-2">
                       {resultButton(check, 'pass', 'Pass')}
                       {resultButton(check, 'fail', 'Fail')}
+                      <Button
+                        size="sm"
+                        variant="ghost"
+                        onClick={() => onMarkNotApplicable(check)}
+                      >
+                        Not applicable
+                      </Button>
                     </div>
                   </TableCell>
                 ) : null}

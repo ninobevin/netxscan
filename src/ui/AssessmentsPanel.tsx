@@ -10,15 +10,16 @@ import type {
 } from '../shared/assessment-types';
 import { AssessmentDetailView } from './assessments/AssessmentDetailView';
 import { AssessmentList } from './assessments/AssessmentList';
-import { ConfirmButton } from './assessments/ConfirmButton';
 import { CurrentResults } from './assessments/CurrentResults';
 import { RecheckDialog } from './assessments/RecheckDialog';
+import { StartFullDialog } from './assessments/StartFullDialog';
 
 export function AssessmentsPanel({ session }: { session: PublicSession }) {
   const canEdit = session.role === 'administrator';
   const [assessments, setAssessments] = useState<AssessmentSummary[]>([]);
   const [opened, setOpened] = useState<AssessmentDetail | null>(null);
   const [recheckOpen, setRecheckOpen] = useState(false);
+  const [startOpen, setStartOpen] = useState(false);
 
   const load = useCallback(async () => {
     const result = await window.netxscan.listAssessments();
@@ -49,6 +50,7 @@ export function AssessmentsPanel({ session }: { session: PublicSession }) {
       return;
     }
     setRecheckOpen(false);
+    setStartOpen(false);
     setOpened(result.assessment);
   };
 
@@ -78,13 +80,7 @@ export function AssessmentsPanel({ session }: { session: PublicSession }) {
             <Button variant="outline" onClick={() => setRecheckOpen(true)}>
               Recheck one device
             </Button>
-            <ConfirmButton
-              label="Start full assessment"
-              title="Start a full assessment?"
-              description="This lists every enabled check for every device in the inventory. You can leave and continue later."
-              confirmLabel="Start"
-              onConfirm={() => void start({ type: 'full' })}
-            />
+            <Button onClick={() => setStartOpen(true)}>Start full assessment</Button>
           </div>
         ) : null}
       </div>
@@ -103,6 +99,12 @@ export function AssessmentsPanel({ session }: { session: PublicSession }) {
         onOpenChange={setRecheckOpen}
         onStart={(assetId, scope) => void start({ type: 'device', assetId, scope })}
       />
+      {startOpen ? (
+        <StartFullDialog
+          onClose={() => setStartOpen(false)}
+          onStart={() => void start({ type: 'full' })}
+        />
+      ) : null}
     </Tabs>
   );
 }

@@ -10,6 +10,7 @@ export const CATEGORY_ICON_ALLOWLIST = [
   'Router',
   'Smartphone',
   'Radio',
+  'Fingerprint',
   'Tag',
 ] as const;
 
@@ -34,6 +35,8 @@ export type Asset = {
   categoryId: number | null;
   categoryName: string | null;
   categoryIcon: string | null;
+  /** True when the app guessed the device type from the MAC address and nobody has set it. */
+  categoryFromMac: boolean;
   locationId: number | null;
   locationName: string | null;
   winrmOk: boolean;

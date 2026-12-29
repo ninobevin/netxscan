@@ -1,5 +1,10 @@
 import { listAssets } from '../assets/repository';
-import { listAssessments } from '../assessment/repository';
+import {
+  listAssessments,
+  listCurrentNotApplicable,
+  listNotApplicable,
+} from '../assessment/repository';
+import { getFacilityLevel } from '../adhics/control-settings';
 import { getActiveSession } from '../auth/session';
 import { getDb } from '../db/client';
 import type {
@@ -8,6 +13,8 @@ import type {
   ReportPreviewSection,
   ReportQuery,
 } from '../shared/report-types';
+import { LEVEL_LABELS } from '../shared/adhics-types';
+import type { NotApplicableControl } from '../shared/assessment-types';
 import { ASSET_LIST_COLUMNS } from '../shared/report-types';
 
 function str(value: unknown): string {
@@ -20,6 +27,34 @@ function preparedBy() {
     fullName: session?.fullName.trim() || session?.username || 'IT incharge',
     position: session?.position.trim() || '',
   };
+}
+
+function formatUtc(iso: string): string {
+  return iso.replace('T', ' ').replace(/\.\d+Z$/, ' UTC');
+}
+
+/** Lists the controls left out, because ADHICS asks for a justification for each one. */
+function notApplicableSections(controls: NotApplicableControl[]): ReportPreviewSection[] {
+  if (controls.length === 0) {
+    return [];
+  }
+  return [
+    {
+      heading: 'Not applicable controls',
+      columns: [
+        { key: 'control', label: 'Control' },
+        { key: 'reason', label: 'Reason' },
+        { key: 'markedBy', label: 'Marked by' },
+        { key: 'markedAt', label: 'Date' },
+      ],
+      rows: controls.map((item) => ({
+        control: `${item.code} ${item.title}`,
+        reason: item.reason,
+        markedBy: item.markedBy,
+        markedAt: formatUtc(item.markedAt),
+      })),
+    },
+  ];
 }
 
 export function buildAssetListPreview(query: ReportQuery): ReportPreview {
@@ -109,14 +144,18 @@ export function buildAssessmentFindingsPreview(query: ReportQuery): ReportPrevie
     });
   }
 
-  const started = assessment.startedAt.replace('T', ' ').replace(/\.\d+Z$/, ' UTC');
+  const subtitle = [
+    `Assessment ${assessment.seriesNumber}`,
+    formatUtc(assessment.startedAt),
+    ...(assessment.level ? [`${LEVEL_LABELS[assessment.level]} controls`] : []),
+  ].join(' · ');
   return {
     kind: 'findings',
     title: outcome === 'fail' ? 'Findings (failed)' : 'Findings (passed)',
-    subtitle: `Assessment ${assessment.seriesNumber} · ${started}`,
+    subtitle,
     showSignature: true,
     preparedBy: preparedBy(),
-    sections: [...grouped.values()],
+    sections: [...grouped.values(), ...notApplicableSections(listNotApplicable(assessment.id))],
   };
 }
 
@@ -129,6 +168,7 @@ export function buildCompliancePreview(query: ReportQuery): ReportPreview {
          FROM findings f
          JOIN assessment_scripts s ON s.id = f.script_id
          JOIN adhics_controls c ON c.id = s.control_id
+         JOIN applicable_checks ac ON ac.script_id = f.script_id AND ac.asset_id = f.asset_id
          JOIN assets a ON a.id = f.asset_id
          LEFT JOIN locations loc ON loc.id = a.location_id
         WHERE f.status = ?
@@ -139,6 +179,7 @@ export function buildCompliancePreview(query: ReportQuery): ReportPreview {
          FROM findings f
          JOIN assessment_scripts s ON s.id = f.script_id
          JOIN adhics_controls c ON c.id = s.control_id
+         JOIN applicable_checks ac ON ac.script_id = f.script_id AND ac.asset_id = f.asset_id
          JOIN assets a ON a.id = f.asset_id
          LEFT JOIN locations loc ON loc.id = a.location_id
         ORDER BY c.code, f.id`;
@@ -178,10 +219,10 @@ export function buildCompliancePreview(query: ReportQuery): ReportPreview {
   return {
     kind: 'compliance',
     title: label,
-    subtitle: query.status && query.status !== 'all' ? `Status: ${query.status}` : 'All statuses',
+    subtitle: `${status ? `Status: ${status}` : 'All statuses'} · ${LEVEL_LABELS[getFacilityLevel()]} controls`,
     showSignature: true,
     preparedBy: preparedBy(),
-    sections: [...grouped.values()],
+    sections: [...grouped.values(), ...notApplicableSections(listCurrentNotApplicable())],
   };
 }
 

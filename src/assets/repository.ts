@@ -1,5 +1,6 @@
 import { requireAssetNotInProgress } from '../assessment/repository';
 import { getDb } from '../db/client';
+import { deviceTypeFromMac } from './device-type-from-mac';
 import { CATEGORY_ICON_ALLOWLIST } from '../shared/asset-types';
 import type { Asset, Category, Location, ScanHost } from '../shared/asset-types';
 
@@ -10,6 +11,7 @@ type AssetRow = {
   category_id: number | null;
   category_name: string | null;
   category_icon: string | null;
+  category_from_mac: number;
   location_id: number | null;
   location_name: string | null;
   winrm_ok: number;
@@ -27,6 +29,7 @@ function mapAsset(row: AssetRow): Asset {
     categoryId: row.category_id,
     categoryName: row.category_name,
     categoryIcon: row.category_icon,
+    categoryFromMac: Boolean(row.category_from_mac),
     locationId: row.location_id,
     locationName: row.location_name,
     winrmOk: Boolean(row.winrm_ok),
@@ -39,7 +42,8 @@ function mapAsset(row: AssetRow): Asset {
 
 const ASSET_SELECT = `
   SELECT a.id, a.ipv4, a.hostname, a.category_id, c.name AS category_name,
-         c.icon AS category_icon, a.location_id, l.name AS location_name,
+         c.icon AS category_icon, a.category_from_mac,
+         a.location_id, l.name AS location_name,
          a.winrm_ok, a.os_version, a.mac_address, a.created_at, a.updated_at
   FROM assets a
   LEFT JOIN categories c ON c.id = a.category_id
@@ -58,12 +62,41 @@ export function getAssetById(id: number): Asset | null {
   return row ? mapAsset(row) : null;
 }
 
-export function addScanHosts(hosts: ScanHost[]): { added: number; skipped: number } {
+/** Fills in a blank device type from the MAC address. A type someone chose is never replaced. */
+function fillDeviceType(assetId: number, macAddress: string): void {
+  const deviceType = deviceTypeFromMac(macAddress);
+  if (deviceType) {
+    getDb()
+      .prepare(
+        `UPDATE assets
+            SET category_id = (SELECT id FROM categories WHERE name = ?),
+                category_from_mac = 1
+          WHERE id = ? AND category_id IS NULL
+            AND EXISTS (SELECT 1 FROM categories WHERE name = ?)`,
+      )
+      .run(deviceType, assetId, deviceType);
+  }
+}
+
+/** Fills in blank device types of assets saved before this was automatic. */
+export function fillMissingDeviceTypes(): void {
+  getDb()
+    .prepare(
+      'SELECT id, mac_address FROM assets WHERE category_id IS NULL AND mac_address IS NOT NULL',
+    )
+    .all()
+    .forEach((row) => fillDeviceType(Number(row.id), String(row.mac_address)));
+}
+
+export function addScanHosts(
+  hosts: ScanHost[],
+  macAddresses: Map<string, string>,
+): { added: number; skipped: number } {
   const db = getDb();
   const exists = db.prepare('SELECT 1 FROM assets WHERE ipv4 = ?');
   const insert = db.prepare(`
     INSERT INTO assets (ipv4, hostname, category_id, location_id, winrm_ok, os_version, mac_address, created_at, updated_at)
-    VALUES (?, ?, NULL, NULL, 0, NULL, NULL, ?, ?)
+    VALUES (?, ?, NULL, NULL, 0, NULL, ?, ?, ?)
   `);
   const now = new Date().toISOString();
   let added = 0;
@@ -74,7 +107,11 @@ export function addScanHosts(hosts: ScanHost[]): { added: number; skipped: numbe
       skipped += 1;
       continue;
     }
-    insert.run(host.ipv4, host.hostname, now, now);
+    const macAddress = macAddresses.get(host.ipv4) ?? null;
+    const { lastInsertRowid } = insert.run(host.ipv4, host.hostname, macAddress, now, now);
+    if (macAddress) {
+      fillDeviceType(lastInsertRowid, macAddress);
+    }
     added += 1;
   }
 
@@ -88,7 +125,7 @@ export function updateAsset(
   const now = new Date().toISOString();
   if ('categoryId' in input) {
     getDb()
-      .prepare('UPDATE assets SET category_id = ?, updated_at = ? WHERE id = ?')
+      .prepare('UPDATE assets SET category_id = ?, category_from_mac = 0, updated_at = ? WHERE id = ?')
       .run(input.categoryId ?? null, now, id);
   }
   if ('locationId' in input) {
@@ -123,6 +160,9 @@ export function updateWinrm(
       'UPDATE assets SET winrm_ok = ?, os_version = ?, mac_address = ?, hostname = ?, updated_at = ? WHERE id = ?',
     )
     .run(winrmOk ? 1 : 0, nextOs, nextMac, nextHostname, now, id);
+  if (nextMac && nextMac !== existing?.macAddress) {
+    fillDeviceType(id, nextMac);
+  }
 }
 
 export function deleteAsset(id: number): boolean {
@@ -247,7 +287,7 @@ export function deleteCategory(id: number): { error: string } | { ok: true } {
   }
   const db = getDb();
   const now = new Date().toISOString();
-  db.prepare('UPDATE assets SET category_id = NULL, updated_at = ? WHERE category_id = ?').run(
+  db.prepare('UPDATE assets SET category_id = NULL, category_from_mac = 0, updated_at = ? WHERE category_id = ?').run(
     now,
     id,
   );
