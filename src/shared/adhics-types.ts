@@ -62,6 +62,7 @@ export type AdhicsControl = {
   notApplicable: NotApplicable | null;
   scriptCount: number;
   findingCount: number;
+  documentCount: number;
   scripts: AdhicsScript[];
 };
 

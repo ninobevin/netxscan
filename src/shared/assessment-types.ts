@@ -1,3 +1,4 @@
+import type { RecordedDocument } from './evidence-types';
 import type { ControlCategory, NotApplicable, ScriptRunner } from './adhics-types';
 
 export type AssessmentType = 'full' | 'device';
@@ -19,6 +20,20 @@ export type ResultCounts = {
   notAssessed: number;
 };
 
+/** An administrator's decision after reading a control's documents. */
+export type ReviewResult = 'met' | 'not_met';
+
+export const REVIEW_RESULT_LABELS: Record<ReviewResult, string> = {
+  met: 'Met',
+  not_met: 'Not met',
+};
+
+export type ReviewCounts = {
+  met: number;
+  notMet: number;
+  notReviewed: number;
+};
+
 export type AssessmentSummary = {
   id: number;
   seriesNumber: string;
@@ -33,6 +48,8 @@ export type AssessmentSummary = {
   /** Name or IP of the only device in a recheck. Null for a full assessment. */
   deviceLabel: string | null;
   counts: ResultCounts;
+  /** Controls proven with documents. All zero for a one-device recheck. */
+  reviewCounts: ReviewCounts;
 };
 
 export type AssessmentCheck = {
@@ -67,9 +84,33 @@ export type NotApplicableControl = NotApplicable & {
   title: string;
 };
 
+/** The supporting documents are recorded when the assessment finishes. */
+export type AssessedNotApplicable = NotApplicableControl & { documents: RecordedDocument[] };
+
+export type ControlReview = {
+  id: number;
+  controlId: number;
+  code: string;
+  title: string;
+  requirement: string;
+  /** A service the control depends on, such as Telehealth. */
+  dependsOn: string | null;
+  /** A technical control has checks too. Its review covers only the documents. */
+  technical: boolean;
+  result: ReviewResult | null;
+  note: string;
+  reviewedBy: string | null;
+  reviewedAt: string | null;
+  /** The documents as they were when the control was reviewed, or the assessment finished. */
+  documents: RecordedDocument[];
+  /** True when documents were added, replaced or removed after the review. */
+  documentsChanged: boolean;
+};
+
 export type AssessmentDetail = AssessmentSummary & {
   devices: AssessmentDevice[];
-  notApplicable: NotApplicableControl[];
+  reviews: ControlReview[];
+  notApplicable: AssessedNotApplicable[];
 };
 
 export type StartOverview = {

@@ -8,13 +8,14 @@ import {
   TableHeader,
   TableRow,
 } from '@/components/ui/table';
-import type { NotApplicableControl } from '../../shared/assessment-types';
+import type { AssessedNotApplicable } from '../../shared/assessment-types';
+import { DocumentVersionLine } from '../evidence/DocumentVersionLine';
 import { formatDateTime } from './format';
 
 type NotApplicableCardProps = {
-  controls: NotApplicableControl[];
+  controls: AssessedNotApplicable[];
   editable: boolean;
-  onApplyAgain: (control: NotApplicableControl) => void;
+  onApplyAgain: (control: AssessedNotApplicable) => void;
 };
 
 export function NotApplicableCard({ controls, editable, onApplyAgain }: NotApplicableCardProps) {
@@ -43,7 +44,12 @@ export function NotApplicableCard({ controls, editable, onApplyAgain }: NotAppli
                 <TableCell>
                   {control.code} {control.title}
                 </TableCell>
-                <TableCell>{control.reason}</TableCell>
+                <TableCell>
+                  {control.reason}
+                  {control.documents.map((document) => (
+                    <DocumentVersionLine key={document.id} version={document} />
+                  ))}
+                </TableCell>
                 <TableCell>
                   {control.markedBy}
                   <div className="text-xs text-muted-foreground">

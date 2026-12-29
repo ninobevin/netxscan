@@ -11,6 +11,7 @@ import {
 } from '@/components/ui/table';
 import type { AssessmentSummary } from '../../shared/assessment-types';
 import { formatDateTime } from './format';
+import { ReviewCountBadges } from './ReviewCountBadges';
 import { ResultCountBadges } from './ResultCountBadges';
 
 type AssessmentListProps = {
@@ -69,6 +70,9 @@ export function AssessmentList({ assessments, canEdit, onOpen }: AssessmentListP
               </TableCell>
               <TableCell>
                 <ResultCountBadges counts={assessment.counts} />
+                <div className="mt-1">
+                  <ReviewCountBadges counts={assessment.reviewCounts} />
+                </div>
               </TableCell>
               <TableCell className="text-right">
                 <Button size="sm" variant="outline" onClick={() => onOpen(assessment.id)}>

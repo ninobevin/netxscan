@@ -14,6 +14,7 @@ import {
   setDefaultDeviceTypes,
 } from './control-setup';
 import { locationsTableSql, migrateLocationBranches } from './location-branches';
+import { migrateEvidence } from './evidence-tables';
 import { removeSampleData } from './remove-sample-data';
 import { createViews, dropViews } from './views';
 
@@ -443,6 +444,7 @@ export function runMigrations(db: AppDatabase): void {
     fillMissingDeviceTypes();
   }
 
+  migrateEvidence(db);
   createViews(db);
   recordControlsForOpenAssessments();
   removeSampleData(db);

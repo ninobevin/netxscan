@@ -58,6 +58,8 @@ Locations saved before branches existed are placed in a branch named **Main bran
 | Manage users (add / edit / delete, set level) | Yes | No |
 | Delete assets | Yes | No |
 | Check accessibility on selected assets (may start WinRM) | Yes | No |
+| Upload, replace and open documents of a control | Yes | Yes |
+| Remove documents, mark a control Met or Not met | Yes | No |
 | Later: run vulnerability assessment | Yes | Yes (planned) |
 
 Bootstrap users (password hashes in SQLite, never plaintext in git):
@@ -183,6 +185,18 @@ Code: `src/assessment/` (main) and `src/ui/assessments/` (renderer).
 
 Code: `src/adhics/` (main), `src/ui/adhics/` and `src/ui/checks/` (renderer). The standard's data is in `src/adhics/control-details.json`.
 
+## Module 7 — Policies and evidence
+
+- Any signed-in user can upload a policy, form, log or other document to a control and replace it. Only an administrator can remove one. Files are PDF, Word, Excel, PNG or JPEG, up to 25 MB, and the content must match the file type.
+- Replacing adds a **version**, and earlier versions stay available.
+- A full assessment lists each non-technical control once, and technical controls that also need evidence. An administrator marks each one **Met** or **Not met** with a note. Uploading alone never makes a control Met. Met needs a document or a note. A one-device recheck has no reviews.
+- A review records the document versions it was based on. If they change before the assessment finishes, the app asks for another review. Controls that were not reviewed, or are Not applicable, record their current documents when the assessment finishes.
+- Removing a document deletes its files, unless an assessment recorded one of them. Then it is only hidden, so the assessment can still open it.
+- For a technical control, the review covers only the documents. Its checks keep their own results. The two are not combined yet.
+- Files are copied to `documents` beside the database, read-only and under random names. **Backups must include this folder.** NetXScan does not encrypt files, so patient records should not be uploaded.
+
+Code: `src/evidence/` and `src/assessment/control-reviews.ts` (main), `src/ui/evidence/` and `src/ui/assessments/ControlReviews.tsx` (renderer).
+
 ## Basic checks
 
 - The app adds starting checks for the Basic and Transitional technical controls: WinRM scripts for Windows PCs, nmap checks for anything on the network, and manual checks where a script cannot tell. AM 4.4 has none until there is a device type for medical devices.
@@ -222,13 +236,16 @@ React  →  window.netxscan  →  preload invoke/on  →  ipcMain  →  SQLite /
 - `adhics_domains` / `adhics_families` / `adhics_controls` — ADHICS V2 catalog (domains 1–11) is seeded on first launch (`app_meta.adhics_catalog_version`). Admin can edit or delete afterward. Delete blocked if children exist. Controls also store category, technical, needs_evidence, requirement and the Not applicable reason, who and when.
 - `assessment_scripts` — FK to dotted control only. name, description, runner (`winrm`|`nmap`|`manual`), severity, body.
 - `script_device_types` — the device types each check applies to.
-- `assessment_controls` — a copy of the controls an assessment covers and their settings.
+- `assessment_controls` — a copy of the controls an assessment covers and their settings, with review_result (`met`|`not_met`, or null for not reviewed), review_note, reviewed_by and reviewed_at.
+- `control_documents` — a document of a control: title, type (`policy`|`form`|`log`|`other`), removed_at.
+- `document_versions` — each uploaded file: original name, stored name, size, added_by, added_at.
+- `assessment_documents` — the document versions recorded for a control in an assessment.
 - `assessments` — series number (`ASM-YYYY-NNNN`, restarts each year), type (`full`|`device`), scope (`all`|`failed`), started_by, started_at, finished_at, level (highest ADHICS category covered). Finished assessments are locked.
 - `assessment_devices` — the devices in an assessment, with a copy of name, IP, type and location. Optional reason a device could not be checked (`offline`|`no_remote_access`).
 - `assessment_results` — one row per check and device, created empty when the assessment starts, with a copy of the control and check name. result is `pass`|`fail`|`error`, or null for not assessed.
 - `findings` — one row per check and device. status open/acknowledged/closed.
 
-IPC: `adhics:tree`, `adhics:save-domain`, `adhics:delete-domain`, `adhics:save-family`, `adhics:delete-family`, `adhics:save-control`, `adhics:delete-control`, `adhics:leaf-list`, `adhics:get-level`, `adhics:set-level`, `adhics:save-control-settings`, `adhics:set-not-applicable`, `script:list`, `script:save`, `script:delete`, `assessment:list`, `assessment:get`, `assessment:start-overview`, `assessment:start`, `assessment:record-result`, `assessment:set-not-checked-reason`, `assessment:finish`, `assessment:discard`, `assessment:current-results`, `assessment:result-history`, `finding:list`, `finding:update-status`, `report:preview`, `report:save-pdf`.
+IPC: `adhics:tree`, `adhics:save-domain`, `adhics:delete-domain`, `adhics:save-family`, `adhics:delete-family`, `adhics:save-control`, `adhics:delete-control`, `adhics:leaf-list`, `adhics:get-level`, `adhics:set-level`, `adhics:save-control-settings`, `adhics:set-not-applicable`, `document:list`, `document:add`, `document:replace`, `document:remove`, `document:open`, `script:list`, `script:save`, `script:delete`, `assessment:list`, `assessment:get`, `assessment:start-overview`, `assessment:start`, `assessment:record-result`, `assessment:set-not-checked-reason`, `assessment:review-control`, `assessment:finish`, `assessment:discard`, `assessment:current-results`, `assessment:result-history`, `finding:list`, `finding:update-status`, `report:preview`, `report:save-pdf`.
 
 ## Later (do not build now)
 
@@ -242,8 +259,8 @@ Every screen shows data from SQLite. When there is none, it says so. Do not add 
 - **Dashboard** — device count, open and critical findings, share of current results that are Pass, recent open findings, devices with open findings.
 - **Asset detail** (opened from Dashboard or Findings) — the device's inventory details and its findings, with a link to each script. No ports until port scanning exists.
 - **Findings** — live ADHICS gaps from SQLite (control ID, script title, asset, status). One finding per check and device. Only administrators acknowledge or close. No CVE/CVSS.
-- **ADHICS** — live tree seeded with ADHICS V2 (Domain 1–11). Search, filter and open a control for its requirement, settings and checks. **Edit the list** shows add/edit/delete at each level. Delete refused if children still use that id.
+- **ADHICS** — live tree seeded with ADHICS V2 (Domain 1–11). Search, filter and open a control for its requirement, documents, settings and checks. **Edit the list** shows add/edit/delete at each level. Delete refused if children still use that id.
 - **Checks** — what to verify for each technical control, on which device types. The app adds a set of basic checks once (see Basic checks). Sample scripts from earlier versions are removed on start unless edited; the database is backed up first if they have results. Add/edit/delete. Bodies are not executed.
-- **Report** — type picker: **Asset List** (hostname, MAC, device, IP, location; column order; filter branch/location/type), **Findings** (a finished assessment, Failed or Passed, grouped by control, hostname/IP/location), **Compliance monitoring** (open / acknowledged / closed). Every PDF and preview shows **Prepared by** as the signed-in user’s full name (IT incharge) plus position and a signature/date line. Save PDF matches the preview. Missing hostname, IP, or location shows as —.
+- **Report** — type picker: **Asset List** (hostname, MAC, device, IP, location; column order; filter branch/location/type), **Findings** (a finished assessment, Failed or Passed, grouped by control, hostname/IP/location, with the controls marked Met or Not met and their documents), **Compliance monitoring** (open / acknowledged / closed). Every PDF and preview shows **Prepared by** as the signed-in user’s full name (IT incharge) plus position and a signature/date line. Save PDF matches the preview. Missing hostname, IP, or location shows as —.
 
 Live later: scripts stored in main (`%APPDATA%\NetXScan\scripts\` + SQLite metadata); WinRM runs them. Do not add that until asked.

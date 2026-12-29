@@ -1,3 +1,4 @@
+import type { DocumentListResult, DocumentType } from './evidence-types';
 import type {
   LoginResult,
   PublicSession,
@@ -44,6 +45,7 @@ import type {
   ManualResult,
   NotCheckedReason,
   ResultHistoryResult,
+  ReviewResult,
   StartAssessmentInput,
   StartOverviewResult,
 } from './assessment-types';
@@ -149,8 +151,23 @@ export type NetXScanApi = {
     deviceId: number,
     reason: NotCheckedReason | null,
   ) => Promise<AssessmentDetailResult>;
+  reviewControl: (
+    reviewId: number,
+    input: { result: ReviewResult | null; note: string },
+  ) => Promise<AssessmentDetailResult>;
   finishAssessment: (id: number) => Promise<AssessmentDetailResult>;
   discardAssessment: (id: number) => Promise<AssessmentListResult>;
+  listDocuments: (controlId: number) => Promise<DocumentListResult>;
+  /** Asks for a file, then adds it to the control. */
+  addDocument: (input: {
+    controlId: number;
+    title: string;
+    type: DocumentType;
+  }) => Promise<DocumentListResult>;
+  /** Asks for a file, then adds it as a new version. */
+  replaceDocument: (id: number) => Promise<DocumentListResult>;
+  removeDocument: (id: number) => Promise<DocumentListResult>;
+  openDocument: (versionId: number) => Promise<OkError>;
   listCurrentResults: () => Promise<CurrentResultListResult>;
   listResultHistory: (assetId: number, scriptId: number) => Promise<ResultHistoryResult>;
   listFindings: () => Promise<AdhicsFindingListResult>;

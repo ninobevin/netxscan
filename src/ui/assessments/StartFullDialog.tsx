@@ -38,7 +38,8 @@ export function StartFullDialog({ onClose, onStart }: StartFullDialogProps) {
         <DialogHeader>
           <DialogTitle>Start a full assessment?</DialogTitle>
           <DialogDescription>
-            Each device gets the checks for its device type. You can leave and continue later.
+            Each device gets the checks for its device type, and policies and evidence are reviewed
+            once. You can leave and continue later.
           </DialogDescription>
         </DialogHeader>
         {overview ? (

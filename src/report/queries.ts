@@ -4,6 +4,7 @@ import {
   listCurrentNotApplicable,
   listNotApplicable,
 } from '../assessment/repository';
+import { listControlReviews } from '../assessment/control-reviews';
 import { getFacilityLevel } from '../adhics/control-settings';
 import { getActiveSession } from '../auth/session';
 import { getDb } from '../db/client';
@@ -14,7 +15,8 @@ import type {
   ReportQuery,
 } from '../shared/report-types';
 import { LEVEL_LABELS } from '../shared/adhics-types';
-import type { NotApplicableControl } from '../shared/assessment-types';
+import type { NotApplicableControl, ReviewResult } from '../shared/assessment-types';
+import { REVIEW_RESULT_LABELS } from '../shared/assessment-types';
 import { ASSET_LIST_COLUMNS } from '../shared/report-types';
 
 function str(value: unknown): string {
@@ -52,6 +54,31 @@ function notApplicableSections(controls: NotApplicableControl[]): ReportPreviewS
         reason: item.reason,
         markedBy: item.markedBy,
         markedAt: formatUtc(item.markedAt),
+      })),
+    },
+  ];
+}
+
+/** Lists the controls an administrator marked Met or Not met from their documents. */
+function reviewSections(assessmentId: number, result: ReviewResult): ReportPreviewSection[] {
+  const reviews = listControlReviews(assessmentId).filter((item) => item.result === result);
+  if (reviews.length === 0) {
+    return [];
+  }
+  return [
+    {
+      heading: `Policies and evidence: ${REVIEW_RESULT_LABELS[result]}`,
+      columns: [
+        { key: 'control', label: 'Control' },
+        { key: 'documents', label: 'Documents' },
+        { key: 'note', label: 'Note' },
+        { key: 'reviewed', label: 'Reviewed' },
+      ],
+      rows: reviews.map((item) => ({
+        control: `${item.code} ${item.title}`,
+        documents: item.documents.map((document) => document.title).join(', ') || '—',
+        note: item.note || '—',
+        reviewed: `${item.reviewedBy}, ${formatUtc(item.reviewedAt ?? '')}`,
       })),
     },
   ];
@@ -158,7 +185,11 @@ export function buildAssessmentFindingsPreview(query: ReportQuery): ReportPrevie
     subtitle,
     showSignature: true,
     preparedBy: preparedBy(),
-    sections: [...grouped.values(), ...notApplicableSections(listNotApplicable(assessment.id))],
+    sections: [
+      ...grouped.values(),
+      ...reviewSections(assessment.id, outcome === 'pass' ? 'met' : 'not_met'),
+      ...notApplicableSections(listNotApplicable(assessment.id)),
+    ],
   };
 }
 

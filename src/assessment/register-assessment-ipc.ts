@@ -6,6 +6,7 @@ import { ipcChannels } from '../shared/ipc-channels';
 import type {
   ManualResult,
   NotCheckedReason,
+  ReviewResult,
   StartAssessmentInput,
 } from '../shared/assessment-types';
 import {
@@ -17,6 +18,7 @@ import {
   listCurrentResults,
   listResultHistory,
   recordManualResult,
+  reviewControl,
   setNotCheckedReason,
   startAssessment,
 } from './repository';
@@ -99,6 +101,14 @@ export function registerAssessmentIpc(): void {
     const input = asBody(payload);
     const reason = input.reason === null ? null : (asString(input.reason) as NotCheckedReason);
     return { assessment: setNotCheckedReason(requireId(input.deviceId), reason) };
+  });
+
+  handle(ipcChannels.assessmentReviewControl, (payload) => {
+    const { username } = requireRole('administrator');
+    const input = asBody(payload);
+    const result = input.result === null ? null : (asString(input.result) as ReviewResult);
+    const review = { result, note: asString(input.note) };
+    return { assessment: reviewControl(requireId(input.reviewId), review, username) };
   });
 
   handle(ipcChannels.assessmentFinish, (payload) => {

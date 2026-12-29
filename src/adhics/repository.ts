@@ -1,4 +1,5 @@
 import { requireScriptNotInProgress } from '../assessment/repository';
+import { requireNoDocuments } from '../evidence/documents';
 import { getDb } from '../db/client';
 import type {
   AdhicsControl,
@@ -82,6 +83,8 @@ export function listAdhicsTree(): AdhicsDomain[] {
     .prepare(
       `SELECT c.*,
               (SELECT COUNT(*) FROM assessment_scripts s WHERE s.control_id = c.id) AS script_count,
+              (SELECT COUNT(*) FROM current_documents d WHERE d.control_id = c.id)
+                AS document_count,
               (SELECT COUNT(*) FROM findings f
                  JOIN applicable_checks ac
                    ON ac.script_id = f.script_id AND ac.asset_id = f.asset_id
@@ -118,6 +121,7 @@ export function listAdhicsTree(): AdhicsDomain[] {
       notApplicable: mapNotApplicable(row),
       scriptCount: num(row.script_count),
       findingCount: num(row.finding_count),
+      documentCount: num(row.document_count),
       scripts: scriptsByControl.get(id) ?? [],
     };
     const list = controlsByFamily.get(familyId) ?? [];
@@ -318,6 +322,7 @@ export function deleteControl(id: number): AdhicsDomain[] {
   if (child) {
     throw new Error('Cannot delete this control while scripts still use it.');
   }
+  requireNoDocuments(id);
   getDb().prepare('DELETE FROM adhics_controls WHERE id = ?').run(id);
   return listAdhicsTree();
 }

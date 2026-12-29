@@ -6,6 +6,7 @@ const VIEWS = [
   'applicable_controls',
   'scoped_controls',
   'location_names',
+  'current_documents',
 ];
 
 /** Drop the views before changing tables, because SQLite refuses to alter a table they use. */
@@ -16,6 +17,7 @@ export function dropViews(db: AppDatabase): void {
 /**
  * The rules for what counts, each written once:
  * - location_names: each location with its branch, and the full name shown to people.
+ * - current_documents: the newest version of each document that has not been removed.
  * - scoped_controls: controls in the ADHICS categories the facility uses.
  * - applicable_controls: the same, without those marked Not applicable.
  * - applicable_checks: each check paired with each device whose type it applies to.
@@ -29,6 +31,13 @@ export function createViews(db: AppDatabase): void {
       SELECT l.id, l.name, l.branch_id, b.name AS branch_name, b.name || ' / ' || l.name AS full_name
         FROM locations l
         JOIN branches b ON b.id = l.branch_id;
+
+    CREATE VIEW current_documents AS
+      SELECT d.id AS document_id, d.control_id, MAX(v.id) AS version_id
+        FROM control_documents d
+        JOIN document_versions v ON v.document_id = d.id
+       WHERE d.removed_at IS NULL
+       GROUP BY d.id;
 
     CREATE VIEW scoped_controls AS
       SELECT * FROM adhics_controls
