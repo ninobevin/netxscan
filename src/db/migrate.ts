@@ -2,7 +2,8 @@ import bcrypt from 'bcryptjs';
 import type { AppDatabase } from './client';
 import { clearOldResults } from './clear-old-results';
 import { ADHICS_CATALOG_V2, ADHICS_CATALOG_VERSION } from '../adhics/catalog-v2';
-import { DUMMY_ASSESSMENT_SCRIPTS } from '../adhics/dummy-scripts';
+import { STARTER_SCRIPT } from '../adhics/starter-script';
+import { removeSampleData } from './remove-sample-data';
 
 const SEED_CATEGORIES: Array<{ name: string; icon: string }> = [
   { name: 'Workstation (PC)', icon: 'Monitor' },
@@ -140,22 +141,11 @@ function insertAdhicsCatalog(db: AppDatabase): void {
   }
 }
 
-function seedDummyScripts(db: AppDatabase): void {
-  const count = Number(db.prepare('SELECT COUNT(*) AS n FROM assessment_scripts').get()?.n ?? 0);
-  if (count > 0) {
-    return;
-  }
-  const insertScript = db.prepare(
-    `INSERT INTO assessment_scripts
-      (control_id, name, runner, enabled, timeout_sec, body)
-     VALUES (?, ?, 'winrm', 1, 30, ?)`,
-  );
-  for (const script of DUMMY_ASSESSMENT_SCRIPTS) {
-    const control = db.prepare('SELECT id FROM adhics_controls WHERE code = ?').get(script.controlCode);
-    if (control) {
-      insertScript.run(Number(control.id), script.name, script.body);
-    }
-  }
+function insertStarterScript(db: AppDatabase): void {
+  db.prepare(
+    `INSERT INTO assessment_scripts (control_id, name, runner, enabled, timeout_sec, body)
+     SELECT id, ?, 'winrm', 1, 30, ? FROM adhics_controls WHERE code = ?`,
+  ).run(STARTER_SCRIPT.name, STARTER_SCRIPT.body, STARTER_SCRIPT.controlCode);
 }
 
 function seedAdhicsCatalog(db: AppDatabase): void {
@@ -165,12 +155,14 @@ function seedAdhicsCatalog(db: AppDatabase): void {
   const domainCount = Number(db.prepare('SELECT COUNT(*) AS n FROM adhics_domains').get()?.n ?? 0);
   if (domainCount === 0) {
     insertAdhicsCatalog(db);
+    insertStarterScript(db);
     setCatalogVersion(db);
     return;
   }
   if (isOldDomain5Sample(db)) {
     clearAdhicsCatalog(db);
     insertAdhicsCatalog(db);
+    insertStarterScript(db);
     setCatalogVersion(db);
     return;
   }
@@ -429,24 +421,15 @@ export function runMigrations(db: AppDatabase): void {
   }
 
   seedAdhicsCatalog(db);
-  seedDummyScripts(db);
   db.prepare(
     `UPDATE adhics_families
         SET title = ?
       WHERE code = 'CO 7'`,
   ).run('Security Assessment and Vulnerability Management');
 
-  const companyRow = db.prepare('SELECT id FROM company_profile WHERE id = 1').get();
-  if (!companyRow) {
-    db.prepare(
-      `INSERT INTO company_profile (id, name, address, contact, notes, updated_at)
-       VALUES (1, ?, ?, ?, ?, ?)`,
-    ).run(
-      'Al Noor Dental Clinic',
-      'Khalifa City, Abu Dhabi',
-      'it@alnoordental.local',
-      '',
-      new Date().toISOString(),
-    );
-  }
+  db.prepare(
+    'INSERT OR IGNORE INTO company_profile (id, updated_at) VALUES (1, ?)',
+  ).run(new Date().toISOString());
+
+  removeSampleData(db);
 }

@@ -12,7 +12,7 @@ import {
   SelectValue,
 } from '@/components/ui/select';
 import { showSaveSuccess } from './show-save-success';
-import { applyComputerName, defaultNmapBody, defaultWinrmBody } from './prototype/dummy-data';
+import { defaultNmapBody, defaultWinrmBody } from './script-templates';
 import type { AdhicsScript, LeafControlOption, ScriptRunner } from '../shared/adhics-types';
 
 type ScriptsPanelProps = {
@@ -42,7 +42,6 @@ function controlLabel(controls: LeafControlOption[], id: number): string {
 }
 
 function ScriptFields({ prefix, value, controls, onChange }: ScriptFieldsProps) {
-  const previewHost = 'RCPT-PC-01';
   const selected = controls.find((item) => item.id === value.controlId);
   return (
     <div className="space-y-3">
@@ -122,11 +121,6 @@ function ScriptFields({ prefix, value, controls, onChange }: ScriptFieldsProps) 
           Use <code>{'{{ComputerName}}'}</code> for the target.
           {selected ? ` Bound to ${selected.code}.` : null}
         </p>
-        {value.body.includes('{{ComputerName}}') ? (
-          <p className="font-mono text-[11px] text-muted-foreground">
-            Preview: {applyComputerName('{{ComputerName}}', previewHost)}
-          </p>
-        ) : null}
       </div>
     </div>
   );

@@ -1,5 +1,7 @@
-import { CheckCircle2, XCircle } from 'lucide-react';
+import { useEffect, useState, type ReactNode } from 'react';
 import { Button } from '@/components/ui/button';
+import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
+import { Skeleton } from '@/components/ui/skeleton';
 import {
   Table,
   TableBody,
@@ -8,127 +10,175 @@ import {
   TableHeader,
   TableRow,
 } from '@/components/ui/table';
-import { SeverityBadge } from './prototype/SeverityBadge';
-import {
-  CLINIC,
-  DUMMY_ASSETS,
-  DUMMY_FINDINGS,
-  assetComplianceTag,
-  compliancePercent,
-  openFindingCount,
-} from './prototype/dummy-data';
+import type { AdhicsFinding } from '../shared/adhics-types';
+import type { CurrentResult } from '../shared/assessment-types';
+import type { Asset } from '../shared/asset-types';
+import { deviceLabel } from './assessments/format';
+import { SeverityBadge } from './SeverityBadge';
+
+const RECENT_FINDING_COUNT = 5;
 
 type DashboardPanelProps = {
   onOpenAsset: (id: number) => void;
   onOpenFindings: () => void;
 };
 
+type DashboardData = {
+  assets: Asset[];
+  findings: AdhicsFinding[];
+  results: CurrentResult[];
+};
+
+/** Share of current results that are Pass, or a dash when nothing has been assessed. */
+function passRate(results: CurrentResult[]): string {
+  if (results.length === 0) {
+    return '—';
+  }
+  const passed = results.filter((item) => item.result === 'pass').length;
+  return `${Math.round((passed / results.length) * 100)}%`;
+}
+
+function devicesWithOpenFindings(assets: Asset[], open: AdhicsFinding[]) {
+  return assets
+    .map((asset) => ({
+      asset,
+      openCount: open.filter((finding) => finding.assetId === asset.id).length,
+    }))
+    .filter((item) => item.openCount > 0)
+    .sort((a, b) => b.openCount - a.openCount);
+}
+
 export function DashboardPanel({ onOpenAsset, onOpenFindings }: DashboardPanelProps) {
-  const open = DUMMY_FINDINGS.filter((finding) => finding.status === 'open');
-  const critical = open.filter((finding) => finding.severity === 'critical').length;
-  const percent = compliancePercent();
-  const attention = DUMMY_ASSETS.filter(
-    (asset) => assetComplianceTag(asset.id) !== 'OK',
-  );
-  const recent = [...DUMMY_FINDINGS]
-    .filter((finding) => finding.status !== 'closed')
-    .slice(0, 5);
+  const [data, setData] = useState<DashboardData | null>(null);
+  const [error, setError] = useState<string | null>(null);
+
+  useEffect(() => {
+    void (async () => {
+      const [assets, findings, current] = await Promise.all([
+        window.netxscan.listAssets(),
+        window.netxscan.listFindings(),
+        window.netxscan.listCurrentResults(),
+      ]);
+      if (!assets.ok) {
+        setError(assets.error);
+      } else if (!findings.ok) {
+        setError(findings.error);
+      } else if (!current.ok) {
+        setError(current.error);
+      } else {
+        setData({
+          assets: assets.assets,
+          findings: findings.findings,
+          results: current.results,
+        });
+      }
+    })();
+  }, []);
+
+  if (error) {
+    return <p className="text-sm text-destructive">{error}</p>;
+  }
+  if (!data) {
+    return <Skeleton className="h-64 w-full" />;
+  }
+
+  const open = data.findings.filter((finding) => finding.status === 'open');
+  const critical = open.filter((finding) => finding.severity === 'critical');
+  const recent = [...open]
+    .sort((a, b) => b.openedAt.localeCompare(a.openedAt))
+    .slice(0, RECENT_FINDING_COUNT);
+  const attention = devicesWithOpenFindings(data.assets, open);
 
   return (
     <div className="space-y-4">
-      <p className="text-sm text-muted-foreground">
-        {CLINIC.name} · {CLINIC.address}
-      </p>
       <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
-        <Kpi label="Assets" value={String(DUMMY_ASSETS.length)} />
+        <Kpi label="Devices" value={String(data.assets.length)} />
         <Kpi label="Open findings" value={String(open.length)} />
-        <Kpi label="Critical" value={String(critical)} />
-        <Kpi label="Compliance" value={`${percent}%`} />
+        <Kpi label="Critical findings" value={String(critical.length)} />
+        <Kpi label="Checks passed" value={passRate(data.results)} />
       </div>
-      <div className="space-y-2">
-        <p className="text-sm font-medium">Compliance (open vs all findings)</p>
-        <div className="h-3 overflow-hidden rounded-full bg-muted">
-          <div className="h-full bg-primary" style={{ width: `${percent}%` }} />
-        </div>
-      </div>
-      <div className="grid gap-4 lg:grid-cols-2">
-        <div className="rounded-xl border bg-card">
-          <div className="flex items-center justify-between border-b px-4 py-3">
-            <h2 className="text-sm font-semibold">Recent findings</h2>
+      <div className="grid items-start gap-4 lg:grid-cols-2">
+        <Card>
+          <CardHeader className="flex-row items-center justify-between space-y-0 p-4">
+            <CardTitle className="text-sm">Recent open findings</CardTitle>
             <Button variant="secondary" size="sm" onClick={onOpenFindings}>
               View all
             </Button>
-          </div>
-          <Table>
-            <TableHeader>
-              <TableRow>
-                <TableHead>Sev</TableHead>
-                <TableHead>Title</TableHead>
-                <TableHead>Control</TableHead>
-                <TableHead>Asset</TableHead>
-              </TableRow>
-            </TableHeader>
-            <TableBody>
-              {recent.map((finding) => {
-                const asset = DUMMY_ASSETS.find((item) => item.id === finding.assetId);
-                return (
-                  <TableRow
-                    key={finding.id}
-                    className="cursor-pointer"
-                    onClick={() => onOpenAsset(finding.assetId)}
-                  >
+          </CardHeader>
+          {recent.length === 0 ? (
+            <EmptyText>No open findings. A failed check opens one when an assessment is finished.</EmptyText>
+          ) : (
+            <Table>
+              <TableHeader>
+                <TableRow>
+                  <TableHead>Severity</TableHead>
+                  <TableHead>Finding</TableHead>
+                  <TableHead>Device</TableHead>
+                </TableRow>
+              </TableHeader>
+              <TableBody>
+                {recent.map((finding) => (
+                  <TableRow key={finding.id}>
                     <TableCell>
                       <SeverityBadge severity={finding.severity} />
                     </TableCell>
-                    <TableCell>{finding.title}</TableCell>
-                    <TableCell className="font-mono text-xs">{finding.controlId}</TableCell>
-                    <TableCell className="font-mono text-xs">{asset?.ipv4}</TableCell>
+                    <TableCell>
+                      <div>{finding.title}</div>
+                      <div className="text-xs text-muted-foreground">{finding.controlCode}</div>
+                    </TableCell>
+                    <TableCell>
+                      <Button
+                        variant="link"
+                        className="h-auto p-0"
+                        onClick={() => onOpenAsset(finding.assetId)}
+                      >
+                        {finding.hostname?.trim() || finding.ipv4}
+                      </Button>
+                    </TableCell>
                   </TableRow>
-                );
-              })}
-            </TableBody>
-          </Table>
-        </div>
-        <div className="rounded-xl border bg-card">
-          <div className="border-b px-4 py-3">
-            <h2 className="text-sm font-semibold">Assets needing attention</h2>
-          </div>
-          <Table>
-            <TableHeader>
-              <TableRow>
-                <TableHead>Host</TableHead>
-                <TableHead>Open</TableHead>
-                <TableHead>WinRM</TableHead>
-                <TableHead>Tag</TableHead>
-              </TableRow>
-            </TableHeader>
-            <TableBody>
-              {attention.map((asset) => (
-                <TableRow
-                  key={asset.id}
-                  className="cursor-pointer"
-                  onClick={() => onOpenAsset(asset.id)}
-                >
-                  <TableCell>
-                    <div className="font-medium">{asset.hostname}</div>
-                    <div className="font-mono text-xs text-muted-foreground">
-                      {asset.ipv4}
-                    </div>
-                  </TableCell>
-                  <TableCell>{openFindingCount(asset.id)}</TableCell>
-                  <TableCell>
-                    {asset.winrmOk ? (
-                      <CheckCircle2 className="h-4 w-4 text-primary" />
-                    ) : (
-                      <XCircle className="h-4 w-4 text-muted-foreground" />
-                    )}
-                  </TableCell>
-                  <TableCell>{assetComplianceTag(asset.id)}</TableCell>
+                ))}
+              </TableBody>
+            </Table>
+          )}
+        </Card>
+        <Card>
+          <CardHeader className="p-4">
+            <CardTitle className="text-sm">Devices needing attention</CardTitle>
+          </CardHeader>
+          {attention.length === 0 ? (
+            <EmptyText>
+              {data.assets.length === 0
+                ? 'No devices yet. Run a scan and add devices to the inventory.'
+                : 'No devices have open findings.'}
+            </EmptyText>
+          ) : (
+            <Table>
+              <TableHeader>
+                <TableRow>
+                  <TableHead>Device</TableHead>
+                  <TableHead>Open findings</TableHead>
                 </TableRow>
-              ))}
-            </TableBody>
-          </Table>
-        </div>
+              </TableHeader>
+              <TableBody>
+                {attention.map(({ asset, openCount }) => (
+                  <TableRow key={asset.id}>
+                    <TableCell>
+                      <Button
+                        variant="link"
+                        className="h-auto p-0"
+                        onClick={() => onOpenAsset(asset.id)}
+                      >
+                        {deviceLabel(asset)}
+                      </Button>
+                      <div className="text-xs text-muted-foreground">{asset.ipv4}</div>
+                    </TableCell>
+                    <TableCell>{openCount}</TableCell>
+                  </TableRow>
+                ))}
+              </TableBody>
+            </Table>
+          )}
+        </Card>
       </div>
     </div>
   );
@@ -136,9 +186,15 @@ export function DashboardPanel({ onOpenAsset, onOpenFindings }: DashboardPanelPr
 
 function Kpi({ label, value }: { label: string; value: string }) {
   return (
-    <div className="rounded-xl border bg-card px-4 py-3">
-      <p className="text-xs text-muted-foreground">{label}</p>
-      <p className="mt-1 text-2xl font-semibold">{value}</p>
-    </div>
+    <Card>
+      <CardHeader className="p-4">
+        <CardDescription>{label}</CardDescription>
+        <CardTitle className="text-2xl">{value}</CardTitle>
+      </CardHeader>
+    </Card>
   );
+}
+
+function EmptyText({ children }: { children: ReactNode }) {
+  return <CardContent className="p-4 pt-0 text-sm text-muted-foreground">{children}</CardContent>;
 }

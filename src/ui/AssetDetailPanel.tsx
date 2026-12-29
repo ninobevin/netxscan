@@ -1,5 +1,7 @@
-import { CheckCircle2, XCircle } from 'lucide-react';
+import { useEffect, useState } from 'react';
 import { Button } from '@/components/ui/button';
+import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
+import { Skeleton } from '@/components/ui/skeleton';
 import {
   Table,
   TableBody,
@@ -8,166 +10,147 @@ import {
   TableHeader,
   TableRow,
 } from '@/components/ui/table';
-import { SeverityBadge } from './prototype/SeverityBadge';
-import {
-  DUMMY_CONTROLS,
-  DUMMY_FINDINGS,
-  assetById,
-  findingsForAsset,
-  scriptsForControl,
-} from './prototype/dummy-data';
+import type { AdhicsFinding } from '../shared/adhics-types';
+import type { Asset } from '../shared/asset-types';
+import { deviceLabel } from './assessments/format';
+import { SeverityBadge } from './SeverityBadge';
 
 type AssetDetailPanelProps = {
   assetId: number;
   onBack: () => void;
-  onOpenScripts: (controlId: string) => void;
+  onOpenScripts: (controlCode: string) => void;
 };
 
-export function AssetDetailPanel({
-  assetId,
-  onBack,
-  onOpenScripts,
-}: AssetDetailPanelProps) {
-  const asset = assetById(assetId);
-  if (!asset) {
-    return (
-      <div className="space-y-4">
-        <p className="text-sm text-muted-foreground">Asset not found.</p>
-        <Button variant="secondary" onClick={onBack}>
-          Back
-        </Button>
-      </div>
-    );
-  }
+type DeviceData = {
+  /** Null when the device is no longer in the inventory. */
+  asset: Asset | null;
+  findings: AdhicsFinding[];
+};
 
-  const findings = findingsForAsset(asset.id);
-  const controlIds = [...new Set(findings.map((finding) => finding.controlId))];
+export function AssetDetailPanel({ assetId, onBack, onOpenScripts }: AssetDetailPanelProps) {
+  const [data, setData] = useState<DeviceData | null>(null);
+  const [error, setError] = useState<string | null>(null);
+
+  useEffect(() => {
+    void (async () => {
+      const [assets, findings] = await Promise.all([
+        window.netxscan.listAssets(),
+        window.netxscan.listFindings(),
+      ]);
+      if (!assets.ok) {
+        setError(assets.error);
+      } else if (!findings.ok) {
+        setError(findings.error);
+      } else {
+        setData({
+          asset: assets.assets.find((item) => item.id === assetId) ?? null,
+          findings: findings.findings.filter((item) => item.assetId === assetId),
+        });
+      }
+    })();
+  }, [assetId]);
 
   return (
     <div className="space-y-4">
       <Button variant="secondary" size="sm" onClick={onBack}>
         Back
       </Button>
-      <div className="rounded-xl border bg-card p-4">
-        <h2 className="text-lg font-semibold">{asset.hostname}</h2>
-        <p className="font-mono text-sm text-muted-foreground">{asset.ipv4}</p>
-        <dl className="mt-4 grid gap-3 sm:grid-cols-2 text-sm">
-          <Field label="MAC" value={asset.macAddress} />
-          <Field label="OS" value={asset.osVersion} />
-          <Field label="Device" value={asset.device} />
-          <Field label="Location" value={asset.location} />
-          <div>
-            <dt className="text-xs text-muted-foreground">WinRM</dt>
-            <dd className="mt-1">
-              {asset.winrmOk ? (
-                <CheckCircle2 className="h-4 w-4 text-primary" />
-              ) : (
-                <XCircle className="h-4 w-4 text-muted-foreground" />
-              )}
-            </dd>
-          </div>
-        </dl>
-      </div>
-      <div className="rounded-xl border bg-card">
-        <h3 className="border-b px-4 py-3 text-sm font-semibold">Ports (dummy)</h3>
-        <Table>
-          <TableHeader>
-            <TableRow>
-              <TableHead>Port</TableHead>
-              <TableHead>Proto</TableHead>
-              <TableHead>Service</TableHead>
-              <TableHead>Product</TableHead>
-            </TableRow>
-          </TableHeader>
-          <TableBody>
-            {asset.ports.map((port) => (
-              <TableRow key={`${port.protocol}-${port.port}`}>
-                <TableCell className="font-mono">{port.port}</TableCell>
-                <TableCell>{port.protocol}</TableCell>
-                <TableCell>{port.service}</TableCell>
-                <TableCell>{port.product}</TableCell>
-              </TableRow>
-            ))}
-          </TableBody>
-        </Table>
-      </div>
-      <div className="rounded-xl border bg-card">
-        <h3 className="border-b px-4 py-3 text-sm font-semibold">Findings</h3>
-        <Table>
-          <TableHeader>
-            <TableRow>
-              <TableHead>Sev</TableHead>
-              <TableHead>Control</TableHead>
-              <TableHead>Title</TableHead>
-              <TableHead>Status</TableHead>
-            </TableRow>
-          </TableHeader>
-          <TableBody>
-            {findings.length === 0 ? (
-              <TableRow>
-                <TableCell colSpan={4} className="text-muted-foreground">
-                  No dummy findings on this asset.
-                </TableCell>
-              </TableRow>
-            ) : (
-              findings.map((finding) => (
-                <TableRow key={finding.id}>
-                  <TableCell>
-                    <SeverityBadge severity={finding.severity} />
-                  </TableCell>
-                  <TableCell className="font-mono text-xs">{finding.controlId}</TableCell>
-                  <TableCell>{finding.title}</TableCell>
-                  <TableCell>{finding.status}</TableCell>
-                </TableRow>
-              ))
-            )}
-          </TableBody>
-        </Table>
-      </div>
-      <div className="rounded-xl border bg-card p-4 space-y-3">
-        <h3 className="text-sm font-semibold">ADHICS / scripts</h3>
-        {controlIds.length === 0 ? (
-          <p className="text-sm text-muted-foreground">No mapped controls.</p>
-        ) : (
-          controlIds.map((controlId) => {
-            const control = DUMMY_CONTROLS.find((item) => item.id === controlId);
-            const linkedScripts = scriptsForControl(controlId);
-            return (
-              <div
-                key={controlId}
-                className="flex flex-wrap items-center justify-between gap-2 rounded-lg border px-3 py-2 text-sm"
-              >
-                <div>
-                  <p className="font-medium">
-                    {controlId} · {control?.description}
-                  </p>
-                  <p className="text-xs text-muted-foreground">
-                    {linkedScripts.length === 0
-                      ? 'No scripts'
-                      : linkedScripts.map((script) => script.name).join(', ')}
-                  </p>
-                </div>
-                <Button
-                  variant="secondary"
-                  size="sm"
-                  onClick={() => onOpenScripts(controlId)}
-                >
-                  Open script
-                </Button>
-              </div>
-            );
-          })
-        )}
-      </div>
+      {error ? <p className="text-sm text-destructive">{error}</p> : null}
+      {!data && !error ? <Skeleton className="h-64 w-full" /> : null}
+      {data && !data.asset ? (
+        <p className="text-sm text-muted-foreground">This device is no longer in the inventory.</p>
+      ) : null}
+      {data?.asset ? (
+        <>
+          <DeviceCard asset={data.asset} />
+          <FindingsCard findings={data.findings} onOpenScripts={onOpenScripts} />
+        </>
+      ) : null}
     </div>
   );
 }
 
-function Field({ label, value }: { label: string; value: string }) {
+function DeviceCard({ asset }: { asset: Asset }) {
+  return (
+    <Card>
+      <CardHeader className="p-4">
+        <CardTitle className="text-lg">{deviceLabel(asset)}</CardTitle>
+        <CardDescription>{asset.ipv4}</CardDescription>
+      </CardHeader>
+      <CardContent className="p-4 pt-0">
+        <dl className="grid gap-3 text-sm sm:grid-cols-2">
+          <Field label="Device type" value={asset.categoryName} />
+          <Field label="Location" value={asset.locationName} />
+          <Field label="OS version" value={asset.osVersion} />
+          <Field label="MAC address" value={asset.macAddress} />
+          <Field label="WinRM" value={asset.winrmOk ? 'Available' : 'Not available'} />
+        </dl>
+      </CardContent>
+    </Card>
+  );
+}
+
+type FindingsCardProps = {
+  findings: AdhicsFinding[];
+  onOpenScripts: (controlCode: string) => void;
+};
+
+function FindingsCard({ findings, onOpenScripts }: FindingsCardProps) {
+  return (
+    <Card>
+      <CardHeader className="p-4">
+        <CardTitle className="text-sm">Findings</CardTitle>
+      </CardHeader>
+      {findings.length === 0 ? (
+        <CardContent className="p-4 pt-0 text-sm text-muted-foreground">
+          No findings on this device.
+        </CardContent>
+      ) : (
+        <Table>
+          <TableHeader>
+            <TableRow>
+              <TableHead>Severity</TableHead>
+              <TableHead>Finding</TableHead>
+              <TableHead>Status</TableHead>
+              <TableHead>
+                <span className="sr-only">Script</span>
+              </TableHead>
+            </TableRow>
+          </TableHeader>
+          <TableBody>
+            {findings.map((finding) => (
+              <TableRow key={finding.id}>
+                <TableCell>
+                  <SeverityBadge severity={finding.severity} />
+                </TableCell>
+                <TableCell>
+                  <div>{finding.title}</div>
+                  <div className="text-xs text-muted-foreground">{finding.controlCode}</div>
+                </TableCell>
+                <TableCell>{finding.status}</TableCell>
+                <TableCell className="text-right">
+                  <Button
+                    variant="outline"
+                    size="sm"
+                    onClick={() => onOpenScripts(finding.controlCode)}
+                  >
+                    Open script
+                  </Button>
+                </TableCell>
+              </TableRow>
+            ))}
+          </TableBody>
+        </Table>
+      )}
+    </Card>
+  );
+}
+
+function Field({ label, value }: { label: string; value: string | null }) {
   return (
     <div>
       <dt className="text-xs text-muted-foreground">{label}</dt>
-      <dd className="mt-1">{value}</dd>
+      <dd className="mt-1">{value?.trim() || '—'}</dd>
     </div>
   );
 }

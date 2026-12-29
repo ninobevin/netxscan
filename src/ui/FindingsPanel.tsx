@@ -20,7 +20,7 @@ import {
   TableRow,
 } from '@/components/ui/table';
 import { showSaveSuccess } from './show-save-success';
-import { SeverityBadge } from './prototype/SeverityBadge';
+import { SeverityBadge } from './SeverityBadge';
 import type { PublicSession } from '../shared/auth-types';
 import type { AdhicsFinding, FindingSeverity, FindingStatus } from '../shared/adhics-types';
 
