@@ -17,6 +17,7 @@ import { locationsTableSql, migrateLocationBranches } from './location-branches'
 import { migrateEvidence } from './evidence-tables';
 import { migrateReportColumns } from './report-columns';
 import { removeSampleData } from './remove-sample-data';
+import { migrateScans } from './scan-tables';
 import { createViews, dropViews } from './views';
 
 const SEED_CATEGORIES: Array<{ name: string; icon: string }> = [
@@ -447,6 +448,7 @@ export function runMigrations(db: AppDatabase): void {
 
   migrateEvidence(db);
   migrateReportColumns(db);
+  migrateScans(db);
   createViews(db);
   recordControlsForOpenAssessments();
   removeSampleData(db);

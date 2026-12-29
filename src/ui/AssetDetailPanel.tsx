@@ -12,7 +12,9 @@ import {
 } from '@/components/ui/table';
 import type { AdhicsFinding } from '../shared/adhics-types';
 import type { Asset } from '../shared/asset-types';
-import { deviceLabel } from './assessments/format';
+import type { DeviceCompliance } from '../shared/compliance-types';
+import { DeviceHistoryCard, DeviceScoreCard } from './assessments/DeviceComplianceCards';
+import { deviceLabel, formatDateTime } from './assessments/format';
 import { SeverityBadge } from './SeverityBadge';
 
 type AssetDetailPanelProps = {
@@ -22,9 +24,9 @@ type AssetDetailPanelProps = {
 };
 
 type DeviceData = {
-  /** Null when the device is no longer in the inventory. */
-  asset: Asset | null;
+  asset: Asset;
   findings: AdhicsFinding[];
+  compliance: DeviceCompliance;
 };
 
 export function AssetDetailPanel({ assetId, onBack, onOpenScripts }: AssetDetailPanelProps) {
@@ -33,18 +35,29 @@ export function AssetDetailPanel({ assetId, onBack, onOpenScripts }: AssetDetail
 
   useEffect(() => {
     void (async () => {
-      const [assets, findings] = await Promise.all([
+      const [assets, findings, compliance] = await Promise.all([
         window.netxscan.listAssets(),
         window.netxscan.listFindings(),
+        window.netxscan.getDeviceCompliance(assetId),
       ]);
       if (!assets.ok) {
         setError(assets.error);
-      } else if (!findings.ok) {
+        return;
+      }
+      if (!findings.ok) {
         setError(findings.error);
+        return;
+      }
+      const asset = assets.assets.find((item) => item.id === assetId);
+      if (!asset) {
+        setError('This device is no longer in the inventory.');
+      } else if (!compliance.ok) {
+        setError(compliance.error);
       } else {
         setData({
-          asset: assets.assets.find((item) => item.id === assetId) ?? null,
+          asset,
           findings: findings.findings.filter((item) => item.assetId === assetId),
+          compliance: compliance.device,
         });
       }
     })();
@@ -57,13 +70,12 @@ export function AssetDetailPanel({ assetId, onBack, onOpenScripts }: AssetDetail
       </Button>
       {error ? <p className="text-sm text-destructive">{error}</p> : null}
       {!data && !error ? <Skeleton className="h-64 w-full" /> : null}
-      {data && !data.asset ? (
-        <p className="text-sm text-muted-foreground">This device is no longer in the inventory.</p>
-      ) : null}
-      {data?.asset ? (
+      {data ? (
         <>
           <DeviceCard asset={data.asset} />
+          <DeviceScoreCard assetId={data.asset.id} current={data.compliance.current} />
           <FindingsCard findings={data.findings} onOpenScripts={onOpenScripts} />
+          <DeviceHistoryCard assessments={data.compliance.assessments} />
         </>
       ) : null}
     </div>
@@ -84,6 +96,10 @@ function DeviceCard({ asset }: { asset: Asset }) {
           <Field label="OS version" value={asset.osVersion} />
           <Field label="MAC address" value={asset.macAddress} />
           <Field label="WinRM" value={asset.winrmOk ? 'Available' : 'Not available'} />
+          <Field
+            label="Last seen in a scan"
+            value={asset.lastSeenAt ? formatDateTime(asset.lastSeenAt) : null}
+          />
         </dl>
       </CardContent>
     </Card>

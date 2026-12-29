@@ -101,14 +101,23 @@ Other feature IPC requires an active session with setup complete. Mutating asset
 - The target is **prefilled with the current subnet** of the NetXScan computer, from the network adapter that carries its traffic. A subnet larger than 1024 addresses is narrowed to the `/22` around the computer. The field stays empty when the network is unclear, and the user can always type another target.
 - **Quick scan:** Main expands IPv4 targets and pings with Windows **`ping -a`** (concurrency cap).
 - **Deep scan:** One **nmap** host-discovery process (`-sn`, ICMP echo plus TCP probes on 80/443/445/3389). Finds hosts that do not answer ICMP when those ports answer. No port scan, OS, or MAC. Uses `nmap.exe` from PATH or `C:\Program Files (x86)\Nmap`.
-- Live hosts are pushed to the UI (`scan:host-found`) with IP and hostname only.
-- Hostname: from `ping -a` on Quick; from nmap PTR/name on Deep when present; otherwise show the IP.
-- Scan results are **session memory only**. They stay while other screens are open. A new scan or logging out clears them. **Nothing is written to SQLite until the user adds to Asset Manager.**
-- Multi-select + **Add to Asset Manager**. Existing IPv4 rows are skipped. New rows copy ip and hostname; `winrm_ok` is false, `os_version` is null, `category_id` stays null.
+- Live hosts are pushed to the UI (`scan:host-found`) with IP and hostname while the scan runs.
+- Hostname: from `ping -a` on Quick; from nmap PTR/name on Deep when present. MAC: from the Windows ARP table right after the scan, so only for devices on the same network.
+- **Every scan is saved** (`scans`, `scan_hosts`), including a cancelled one. A scan that fails is not saved. nmap must print its closing line, or the scan counts as failed.
+- Each device in a scan has one result:
+  - **Not in inventory**: it answered and can be selected and added.
+  - **In inventory**: it answered and its IP address is saved.
+  - **Different device**: it answered, but its MAC address is not the one saved for that IP address.
+  - **Did not answer**: an inventory device in the scanned range that did not answer. A cancelled scan and a scan of one hostname never say this.
+- A scan updates the **hostname** and **last seen** date of saved devices that answered. The saved hostname is kept when the scan returns none or a longer form of it (`pc-1.clinic.local` for `PC-1`). Nothing is changed for a *Different device*.
+- **Add to Inventory** takes devices from the saved scan. IP addresses that are already saved are skipped. New rows copy IP, hostname and MAC; the device type is filled in from the MAC when it is known.
+- The **History** tab lists every scan. A completed scan can be **compared** with an earlier completed scan of the same range, however the range was typed. It starts with the newest one of the same type, because a Quick scan misses devices that ignore ping. Changes are: not in the earlier scan, no longer answers, different device, name changed.
+- The last scan stays on the page while other screens are open. A new scan or logging out clears it from the page.
+- A scan runs as a cancellable task (see **Tasks**). Cancelling keeps the devices already found.
 
-- A scan runs as a cancellable task (see **Tasks**). Cancelling keeps the devices already found in the list.
+Code: `src/scan/` (`repository.ts` saves and reads scans, `compare-scans.ts` has the comparison rules), `src/ui/scanning/`.
 
-IPC: `scan:host-subnet`, `scan:run` (`target` + `mode`: `ping` | `nmap`), `scan:host-found` (push), `scan:add-to-assets`.
+IPC: `scan:host-subnet`, `scan:run` (`target` + `mode`: `ping` | `nmap`), `scan:host-found` (push), `scan:list`, `scan:get` (`id`, optional `compareWithId`), `scan:add-to-assets` (`scanId` + `ipv4s`).
 
 ## Module 3 — Inventory (saved assets)
 
@@ -245,7 +254,9 @@ React  →  window.netxscan  →  preload invoke/on  →  ipcMain  →  SQLite /
 - `categories` — name unique, icon (lucide name); nine seeds with the icons above (UI label: Device)
 - `branches` — name unique (user-defined)
 - `locations` — branch_id FK, name unique within its branch (user-defined)
-- `assets` — ipv4 unique, hostname nullable, mac_address nullable, category_id nullable FK, location_id nullable FK, winrm_ok, os_version nullable, created_at, updated_at
+- `assets` — ipv4 unique, hostname nullable, mac_address nullable, category_id nullable FK, location_id nullable FK, winrm_ok, os_version nullable, last_seen_at (last answered a scan) nullable, created_at, updated_at
+- `scans` — target as typed, scanned_range (the same for the same addresses, used to find scans to compare), mode (`ping`|`nmap`), started_by, started_at, cancelled.
+- `scan_hosts` — a scan's devices with IP, hostname and MAC at that time. `answered` is 0 for inventory devices in the range that did not answer.
 - `company_profile` — single row (`id = 1`): name, address, contact, notes, logo_file, updated_at. Logo bytes live next to the SQLite file as `company-logo.png` or `.jpg`.
 - `adhics_domains` / `adhics_families` / `adhics_controls` — ADHICS V2 catalog (domains 1–11) is seeded on first launch (`app_meta.adhics_catalog_version`). Admin can edit or delete afterward. Delete blocked if children exist. Controls also store category, technical, needs_evidence, requirement and the Not applicable reason, who and when.
 - `assessment_scripts` — FK to dotted control only. name, description, runner (`winrm`|`nmap`|`manual`), severity, body.
@@ -261,7 +272,7 @@ React  →  window.netxscan  →  preload invoke/on  →  ipcMain  →  SQLite /
 - `assessment_results` — one row per check and device, created empty when the assessment starts, with a copy of the control, check name and severity. result is `pass`|`fail`|`error`, or null for not assessed.
 - `findings` — one row per check and device. status open/acknowledged/closed.
 
-IPC: `adhics:tree`, `adhics:save-domain`, `adhics:delete-domain`, `adhics:save-family`, `adhics:delete-family`, `adhics:save-control`, `adhics:delete-control`, `adhics:leaf-list`, `adhics:get-level`, `adhics:set-level`, `adhics:save-control-settings`, `adhics:set-not-applicable`, `document:list`, `document:list-all`, `document:add`, `document:replace`, `document:set-controls`, `document:remove`, `document:open`, `review:get`, `review:save`, `script:list`, `script:save`, `script:delete`, `assessment:list`, `assessment:get`, `assessment:start-overview`, `assessment:start`, `assessment:record-result`, `assessment:set-not-checked-reason`, `assessment:finish`, `assessment:discard`, `assessment:current-results`, `assessment:result-history`, `compliance:summary`, `finding:list`, `finding:update-status`, `report:preview`, `report:save-pdf`.
+IPC: `adhics:tree`, `adhics:save-domain`, `adhics:delete-domain`, `adhics:save-family`, `adhics:delete-family`, `adhics:save-control`, `adhics:delete-control`, `adhics:leaf-list`, `adhics:get-level`, `adhics:set-level`, `adhics:save-control-settings`, `adhics:set-not-applicable`, `document:list`, `document:list-all`, `document:add`, `document:replace`, `document:set-controls`, `document:remove`, `document:open`, `review:get`, `review:save`, `script:list`, `script:save`, `script:delete`, `assessment:list`, `assessment:get`, `assessment:start-overview`, `assessment:start`, `assessment:record-result`, `assessment:set-not-checked-reason`, `assessment:finish`, `assessment:discard`, `assessment:current-results`, `assessment:result-history`, `compliance:summary`, `compliance:device`, `finding:list`, `finding:update-status`, `report:preview`, `report:save-pdf`.
 
 ## Later (do not build now)
 
@@ -273,7 +284,7 @@ Every screen shows data from SQLite. When there is none, it says so. Do not add 
 
 - **Inventory** (live): former Asset Manager — assign device and location, Check accessibility. Scanning **Add to Inventory**.
 - **Dashboard** — device count, open and critical findings, technical and non-technical scores, controls by overall result, recent open findings, devices with open findings.
-- **Asset detail** (opened from Dashboard or Findings) — the device's inventory details and its findings, with a link to each script. No ports until port scanning exists.
+- **Asset detail** (opened from Dashboard, Findings or a scan) — the device's inventory details, its score and newest check results, its findings with a link to each script, and the finished assessments that covered it, each with a PDF. No ports until port scanning exists.
 - **Findings** — live ADHICS gaps from SQLite (control ID, script title, asset, status). One finding per check and device. Only administrators acknowledge or close. No CVE/CVSS.
 - **ADHICS** — live tree seeded with ADHICS V2 (Domain 1–11). Search, filter and open a control for its requirement, settings, documents, compliance result and checks. **Edit the list** shows add/edit/delete at each level. Delete refused if children still use that id.
 - **Checks** — what to verify for each technical control, on which device types. The app adds a set of basic checks once (see Basic checks). Sample scripts from earlier versions are removed on start unless edited; the database is backed up first if they have results. Add/edit/delete. Bodies are not executed.

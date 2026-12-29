@@ -8,14 +8,14 @@ import { deviceTypeFromMac } from './device-type-from-mac';
 import { addScanHosts, listAssets, listCategories, updateAsset, updateWinrm } from './repository';
 
 const DAHUA_CAMERA = '3C:EF:8C:00:00:01';
+const SEEN_AT = '2026-12-29T08:00:00.000Z';
 const CANON_PRINTER = '00:00:85:00:00:01';
 
 let db: AppDatabase;
 let cleanUp: () => void;
 
 function addHost(ipv4: string, macAddress?: string): Asset {
-  const macAddresses = new Map(macAddress ? [[ipv4, macAddress]] : []);
-  addScanHosts([{ ipv4, hostname: null, winrmOk: false, osVersion: null }], macAddresses);
+  addScanHosts([{ ipv4, hostname: null, macAddress: macAddress ?? null }], SEEN_AT);
   return findAsset(ipv4);
 }
 

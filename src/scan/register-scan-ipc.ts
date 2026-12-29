@@ -1,120 +1,130 @@
-import { ipcMain } from 'electron';
-import { ipcChannels } from '../shared/ipc-channels';
+import { ipcMain, type IpcMainInvokeEvent } from 'electron';
 import { requireAppSession } from '../auth/session';
 import { errorMessage } from '../ipc/error-message';
-import { expandScanTarget } from './expand-targets';
-import { getHostSubnet } from './host-subnet';
-import { pingHost } from './ping-host';
-import { readArpTable } from './arp-table';
-import { mapPool } from './pool';
-import { discoverHostsWithNmap, nmapTargetSpec } from './nmap-discover';
-import { runTask } from '../tasks/task-runner';
+import { asBody, asNumber, asString } from '../ipc/payload';
+import { ipcChannels } from '../shared/ipc-channels';
+import {
+  SCAN_MODE_LABELS,
+  type FoundHost,
+  type ScanHost,
+  type ScanMode,
+} from '../shared/scan-types';
 import { sendTaskStatus } from '../tasks/send-task-status';
-import { addScanHosts } from '../assets/repository';
-import type { ScanHost } from '../shared/asset-types';
+import { runTask, type TaskContext } from '../tasks/task-runner';
+import { readArpTable } from './arp-table';
+import { expandScanTarget, type ScanTarget } from './expand-targets';
+import { getHostSubnet } from './host-subnet';
+import { discoverHostsWithNmap, nmapTargetSpec } from './nmap-discover';
+import { pingHost } from './ping-host';
+import { mapPool } from './pool';
+import { addScannedDevices, getScan, listScans, saveScan } from './repository';
+
+const PINGS_AT_ONCE = 32;
+
+function requireScanId(value: unknown): number {
+  const id = asNumber(value);
+  if (!id) {
+    throw new Error('Scan not found.');
+  }
+  return id;
+}
+
+async function pingAll(
+  addresses: ScanTarget,
+  { signal, advance }: TaskContext,
+  onHost: (host: FoundHost) => void,
+): Promise<void> {
+  const targets = addresses.kind === 'ipv4' ? addresses.ips : [addresses.host];
+  await mapPool(targets, PINGS_AT_ONCE, async (target) => {
+    const { live, ipv4, hostname } = await pingHost(target, signal);
+    if (live && ipv4) {
+      onHost({ ipv4, hostname });
+    }
+    advance();
+  });
+}
+
+/** Scans the target, saves the scan, and returns its id. Each host is sent when it answers. */
+async function runScan(
+  { sender }: IpcMainInvokeEvent,
+  target: string,
+  mode: ScanMode,
+  startedBy: string,
+): Promise<number> {
+  const addresses = expandScanTarget(target);
+  if ('error' in addresses) {
+    throw new Error(addresses.error);
+  }
+  const startedAt = new Date().toISOString();
+  const found = new Map<string, FoundHost>();
+  const onHost = (host: FoundHost) => {
+    found.set(host.ipv4, host);
+    sender.send(ipcChannels.scanHostFound, host);
+  };
+
+  const { cancelled } = await runTask(
+    {
+      kind: 'scan',
+      label: `${SCAN_MODE_LABELS[mode]} of ${target}`,
+      // nmap checks the whole target in one go and doesn't report how far it is.
+      total: mode === 'nmap' ? null : addresses.kind === 'ipv4' ? addresses.ips.length : 1,
+      onStatus: sendTaskStatus(sender),
+    },
+    (task) =>
+      mode === 'nmap'
+        ? discoverHostsWithNmap(nmapTargetSpec(target), task.signal, onHost)
+        : pingAll(addresses, task, onHost),
+  );
+
+  // Read right after the scan, while this computer still remembers who answered.
+  const macAddresses = await readArpTable();
+  const hosts = [...found.values()].map((host): ScanHost => ({
+    ...host,
+    macAddress: macAddresses.get(host.ipv4) ?? null,
+  }));
+  return saveScan({ target, addresses, mode, startedBy, startedAt, cancelled, hosts });
+}
+
+/** Registers a handler that returns `{ ok: true, ... }`, or `{ ok: false, error }` if it throws. */
+function handle(
+  channel: string,
+  action: (payload: Record<string, unknown>, event: IpcMainInvokeEvent) => object | Promise<object>,
+): void {
+  ipcMain.handle(channel, async (event, payload: unknown) => {
+    try {
+      return { ok: true, ...(await action(asBody(payload), event)) };
+    } catch (error) {
+      return { ok: false, error: errorMessage(error) };
+    }
+  });
+}
 
 export function registerScanIpc(): void {
-  ipcMain.handle(ipcChannels.scanHostSubnet, async () => {
-    try {
-      requireAppSession();
-      return { ok: true, subnet: await getHostSubnet() };
-    } catch (error) {
-      return { ok: false, error: errorMessage(error) };
-    }
+  handle(ipcChannels.scanHostSubnet, async () => {
+    requireAppSession();
+    return { subnet: await getHostSubnet() };
   });
 
-  ipcMain.handle(ipcChannels.scanRun, async (event, payload: unknown) => {
-    try {
-      requireAppSession();
-    } catch (error) {
-      return { ok: false, error: errorMessage(error) };
-    }
-    const target =
-      payload && typeof payload === 'object'
-        ? String((payload as { target?: unknown }).target ?? '')
-        : '';
-    const modeRaw =
-      payload && typeof payload === 'object'
-        ? (payload as { mode?: unknown }).mode
-        : 'ping';
-    const mode = modeRaw === 'nmap' ? 'nmap' : 'ping';
-    const expanded = expandScanTarget(target);
-    if ('error' in expanded) {
-      return { ok: false, error: expanded.error };
-    }
-
-    const targets = expanded.kind === 'ipv4' ? expanded.ips : [expanded.host];
-    let live = 0;
-    const addHost = (ipv4: string, hostname: string | null) => {
-      live += 1;
-      const host: ScanHost = { ipv4, hostname, winrmOk: false, osVersion: null };
-      event.sender.send(ipcChannels.scanHostFound, host);
-    };
-
-    try {
-      const { cancelled } = await runTask(
-        {
-          kind: 'scan',
-          label: `${mode === 'nmap' ? 'Deep' : 'Quick'} scan of ${target.trim()}`,
-          // nmap checks the whole target in one go and doesn't report how far it is.
-          total: mode === 'nmap' ? null : targets.length,
-          onStatus: sendTaskStatus(event.sender),
-        },
-        async ({ signal, advance }) => {
-          if (mode === 'nmap') {
-            await discoverHostsWithNmap(nmapTargetSpec(target), signal, (host) =>
-              addHost(host.ipv4, host.hostname),
-            );
-            return;
-          }
-          await mapPool(targets, 32, async (item) => {
-            const ping = await pingHost(item, signal);
-            if (ping.live && ping.ipv4) {
-              addHost(ping.ipv4, ping.hostname);
-            }
-            advance();
-          });
-        },
-      );
-      return { ok: true, scanned: targets.length, live, cancelled };
-    } catch (error) {
-      return { ok: false, error: errorMessage(error) };
-    }
+  handle(ipcChannels.scanRun, async (input, event) => {
+    const { username } = requireAppSession();
+    const mode = input.mode === 'nmap' ? 'nmap' : 'ping';
+    const scanId = await runScan(event, asString(input.target).trim(), mode, username);
+    return { scan: getScan(scanId) };
   });
 
-  ipcMain.handle(ipcChannels.scanAddToAssets, async (_event, payload: unknown) => {
-    try {
-      requireAppSession();
-    } catch (error) {
-      return { ok: false, error: errorMessage(error) };
-    }
-    if (!payload || typeof payload !== 'object' || !Array.isArray((payload as { hosts?: unknown }).hosts)) {
-      return { ok: false, error: 'Select at least one host.' };
-    }
+  handle(ipcChannels.scanList, () => {
+    requireAppSession();
+    return { scans: listScans() };
+  });
 
-    const hosts: ScanHost[] = [];
-    for (const item of (payload as { hosts: unknown[] }).hosts) {
-      if (!item || typeof item !== 'object') {
-        continue;
-      }
-      const row = item as Partial<ScanHost>;
-      const ipv4 = String(row.ipv4 ?? '');
-      if (!/^\d{1,3}(?:\.\d{1,3}){3}$/.test(ipv4)) {
-        continue;
-      }
-      hosts.push({
-        ipv4,
-        hostname: row.hostname ? String(row.hostname) : null,
-        winrmOk: false,
-        osVersion: null,
-      });
-    }
+  handle(ipcChannels.scanGet, (input) => {
+    requireAppSession();
+    return { scan: getScan(requireScanId(input.id), asNumber(input.compareWithId)) };
+  });
 
-    if (hosts.length === 0) {
-      return { ok: false, error: 'Select at least one host.' };
-    }
-
-    const result = addScanHosts(hosts, await readArpTable());
-    return { ok: true, ...result };
+  handle(ipcChannels.scanAddToAssets, (input) => {
+    requireAppSession();
+    const ipv4s = Array.isArray(input.ipv4s) ? input.ipv4s.map(asString) : [];
+    return addScannedDevices(requireScanId(input.scanId), ipv4s);
   });
 }

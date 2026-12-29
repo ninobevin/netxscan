@@ -2,7 +2,9 @@ import { requireAssetNotInProgress } from '../assessment/repository';
 import { getDb } from '../db/client';
 import { deviceTypeFromMac } from './device-type-from-mac';
 import { CATEGORY_ICON_ALLOWLIST } from '../shared/asset-types';
-import type { Asset, Category, ScanHost } from '../shared/asset-types';
+import type { Asset, Category } from '../shared/asset-types';
+import { isDifferentMac, isSameName } from '../scan/compare-scans';
+import type { ScanHost } from '../shared/scan-types';
 
 type AssetRow = {
   id: number;
@@ -18,6 +20,7 @@ type AssetRow = {
   winrm_ok: number;
   os_version: string | null;
   mac_address: string | null;
+  last_seen_at: string | null;
   created_at: string;
   updated_at: string;
 };
@@ -37,6 +40,7 @@ function mapAsset(row: AssetRow): Asset {
     winrmOk: Boolean(row.winrm_ok),
     osVersion: row.os_version,
     macAddress: row.mac_address,
+    lastSeenAt: row.last_seen_at,
     createdAt: row.created_at,
     updatedAt: row.updated_at,
   };
@@ -46,7 +50,7 @@ const ASSET_SELECT = `
   SELECT a.id, a.ipv4, a.hostname, a.category_id, c.name AS category_name,
          c.icon AS category_icon, a.category_from_mac,
          a.location_id, l.full_name AS location_name, l.branch_id,
-         a.winrm_ok, a.os_version, a.mac_address, a.created_at, a.updated_at
+         a.winrm_ok, a.os_version, a.mac_address, a.last_seen_at, a.created_at, a.updated_at
   FROM assets a
   LEFT JOIN categories c ON c.id = a.category_id
   LEFT JOIN location_names l ON l.id = a.location_id
@@ -90,15 +94,16 @@ export function fillMissingDeviceTypes(): void {
     .forEach((row) => fillDeviceType(Number(row.id), String(row.mac_address)));
 }
 
+/** Adds devices that answered a scan. An IP address that is already saved is skipped. */
 export function addScanHosts(
   hosts: ScanHost[],
-  macAddresses: Map<string, string>,
+  seenAt: string,
 ): { added: number; skipped: number } {
   const db = getDb();
   const exists = db.prepare('SELECT 1 FROM assets WHERE ipv4 = ?');
   const insert = db.prepare(`
-    INSERT INTO assets (ipv4, hostname, category_id, location_id, winrm_ok, os_version, mac_address, created_at, updated_at)
-    VALUES (?, ?, NULL, NULL, 0, NULL, ?, ?, ?)
+    INSERT INTO assets (ipv4, hostname, category_id, location_id, winrm_ok, os_version, mac_address, last_seen_at, created_at, updated_at)
+    VALUES (?, ?, NULL, NULL, 0, NULL, ?, ?, ?, ?)
   `);
   const now = new Date().toISOString();
   let added = 0;
@@ -109,15 +114,43 @@ export function addScanHosts(
       skipped += 1;
       continue;
     }
-    const macAddress = macAddresses.get(host.ipv4) ?? null;
-    const { lastInsertRowid } = insert.run(host.ipv4, host.hostname, macAddress, now, now);
-    if (macAddress) {
-      fillDeviceType(lastInsertRowid, macAddress);
+    const { lastInsertRowid } = insert.run(
+      host.ipv4,
+      host.hostname,
+      host.macAddress,
+      seenAt,
+      now,
+      now,
+    );
+    if (host.macAddress) {
+      fillDeviceType(lastInsertRowid, host.macAddress);
     }
     added += 1;
   }
 
   return { added, skipped };
+}
+
+/**
+ * Updates the hostname and last seen date of saved devices that answered a scan. A device with
+ * another MAC address is a different one that now uses the IP address, so nothing is changed.
+ */
+export function recordSeen(hosts: ScanHost[], seenAt: string): void {
+  const db = getDb();
+  const assets = new Map(listAssets().map((asset) => [asset.ipv4, asset]));
+  const setSeen = db.prepare('UPDATE assets SET last_seen_at = ? WHERE id = ?');
+  const setHostname = db.prepare('UPDATE assets SET hostname = ?, updated_at = ? WHERE id = ?');
+  for (const { ipv4, hostname, macAddress } of hosts) {
+    const asset = assets.get(ipv4);
+    if (!asset || isDifferentMac(asset.macAddress, macAddress)) {
+      continue;
+    }
+    setSeen.run(seenAt, asset.id);
+    // Keep the saved name when it is the same computer, because Check accessibility uses it.
+    if (hostname && !isSameName(hostname, asset.hostname ?? '')) {
+      setHostname.run(hostname, seenAt, asset.id);
+    }
+  }
 }
 
 export function updateAsset(

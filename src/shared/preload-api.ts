@@ -1,4 +1,4 @@
-import type { ComplianceSummaryResult } from './compliance-types';
+import type { ComplianceSummaryResult, DeviceComplianceResult } from './compliance-types';
 import type {
   ControlReviewResult,
   DocumentChangeResult,
@@ -16,15 +16,19 @@ import type {
 } from './auth-types';
 import type {
   AccessibilityResult,
-  AddToAssetsResult,
   AssetListResult,
   CategoryListResult,
   HostSubnetResult,
   OkError,
-  ScanHost,
-  ScanRunResult,
   WinrmProgress,
 } from './asset-types';
+import type {
+  AddToAssetsResult,
+  FoundHost,
+  ScanDetailResult,
+  ScanListResult,
+  ScanMode,
+} from './scan-types';
 import type { RunningTask } from './task-types';
 import type { LocationListResult } from './location-types';
 import type {
@@ -85,9 +89,13 @@ export type NetXScanApi = {
   cancelRunningTask: () => Promise<OkError>;
   onTaskStatus: (listener: (task: RunningTask | null) => void) => () => void;
   getHostSubnet: () => Promise<HostSubnetResult>;
-  runScan: (target: string, mode: 'ping' | 'nmap') => Promise<ScanRunResult>;
-  onScanHostFound: (listener: (host: ScanHost) => void) => () => void;
-  addScanToAssets: (hosts: ScanHost[]) => Promise<AddToAssetsResult>;
+  /** Runs a scan and saves it. */
+  runScan: (target: string, mode: ScanMode) => Promise<ScanDetailResult>;
+  onScanHostFound: (listener: (host: FoundHost) => void) => () => void;
+  listScans: () => Promise<ScanListResult>;
+  /** Compares it with the newest similar scan unless `compareWithId` is given. */
+  getScan: (id: number, compareWithId?: number) => Promise<ScanDetailResult>;
+  addScanToAssets: (scanId: number, ipv4s: string[]) => Promise<AddToAssetsResult>;
   listAssets: () => Promise<AssetListResult>;
   updateAsset: (id: number, input: { categoryId: number | null }) => Promise<AssetListResult>;
   setAssetsLocation: (ids: number[], locationId: number | null) => Promise<AssetListResult>;
@@ -181,6 +189,8 @@ export type NetXScanApi = {
   ) => Promise<ControlReviewResult>;
   /** The current scores, and how many controls have each result. */
   getComplianceSummary: () => Promise<ComplianceSummaryResult>;
+  /** The current results of one device, and the assessments it was in. */
+  getDeviceCompliance: (assetId: number) => Promise<DeviceComplianceResult>;
   listCurrentResults: () => Promise<CurrentResultListResult>;
   listResultHistory: (assetId: number, scriptId: number) => Promise<ResultHistoryResult>;
   listFindings: () => Promise<AdhicsFindingListResult>;

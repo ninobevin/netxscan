@@ -1,5 +1,11 @@
 import type { ControlCategory, FindingSeverity, ScriptRunner } from './adhics-types';
-import type { CheckResult, NotApplicableControl, NotCheckedReason } from './assessment-types';
+import type {
+  AssessmentType,
+  CheckResult,
+  NotApplicableControl,
+  NotCheckedReason,
+  ResultCounts,
+} from './assessment-types';
 
 /** The overall result of a control, from its checks, its documents or both. */
 export type ControlStatus = 'not_compliant' | 'partial' | 'incomplete' | 'compliant';
@@ -74,3 +80,26 @@ export function scorePercent({ achieved, total }: Score): number {
 export function formatScore(score: Score): string {
   return score.total === 0 ? '—' : `${scorePercent(score)}%`;
 }
+
+/** A finished assessment that covered a device, with only that device's results. */
+export type DeviceAssessment = {
+  id: number;
+  /** The device's row in the assessment, which its PDF report needs. */
+  deviceId: number;
+  seriesNumber: string;
+  type: AssessmentType;
+  finishedAt: string;
+  notCheckedReason: NotCheckedReason | null;
+  counts: ResultCounts;
+};
+
+export type DeviceCompliance = {
+  /** The newest result of each check that applies to the device. */
+  current: ResultCounts;
+  /** Newest first. */
+  assessments: DeviceAssessment[];
+};
+
+export type DeviceComplianceResult =
+  | { ok: true; device: DeviceCompliance }
+  | { ok: false; error: string };

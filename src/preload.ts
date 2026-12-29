@@ -1,7 +1,7 @@
 import { contextBridge, ipcRenderer } from 'electron';
 import { ipcChannels } from './shared/ipc-channels';
 import type { NetXScanApi } from './shared/preload-api';
-import type { ScanHost } from './shared/asset-types';
+import type { FoundHost } from './shared/scan-types';
 import type { WinrmProgress } from './shared/asset-types';
 import type { RunningTask } from './shared/task-types';
 
@@ -44,7 +44,7 @@ const api: NetXScanApi = Object.freeze({
   runScan: (target, mode) =>
     ipcRenderer.invoke(ipcChannels.scanRun, { target, mode }),
   onScanHostFound: (listener) => {
-    const wrapped = (_event: unknown, host: ScanHost) => {
+    const wrapped = (_event: unknown, host: FoundHost) => {
       listener(host);
     };
     ipcRenderer.on(ipcChannels.scanHostFound, wrapped);
@@ -52,8 +52,10 @@ const api: NetXScanApi = Object.freeze({
       ipcRenderer.removeListener(ipcChannels.scanHostFound, wrapped);
     };
   },
-  addScanToAssets: (hosts) =>
-    ipcRenderer.invoke(ipcChannels.scanAddToAssets, { hosts }),
+  listScans: () => ipcRenderer.invoke(ipcChannels.scanList),
+  getScan: (id, compareWithId) => ipcRenderer.invoke(ipcChannels.scanGet, { id, compareWithId }),
+  addScanToAssets: (scanId, ipv4s) =>
+    ipcRenderer.invoke(ipcChannels.scanAddToAssets, { scanId, ipv4s }),
   listAssets: () => ipcRenderer.invoke(ipcChannels.assetList),
   updateAsset: (id, input) =>
     ipcRenderer.invoke(ipcChannels.assetUpdate, { id, ...input }),
@@ -116,6 +118,8 @@ const api: NetXScanApi = Object.freeze({
   saveControlReview: (controlId, input) =>
     ipcRenderer.invoke(ipcChannels.reviewSave, { controlId, ...input }),
   getComplianceSummary: () => ipcRenderer.invoke(ipcChannels.complianceSummary),
+  getDeviceCompliance: (assetId) =>
+    ipcRenderer.invoke(ipcChannels.complianceDevice, { assetId }),
   listCurrentResults: () => ipcRenderer.invoke(ipcChannels.assessmentCurrentResults),
   listResultHistory: (assetId, scriptId) =>
     ipcRenderer.invoke(ipcChannels.assessmentResultHistory, { assetId, scriptId }),
