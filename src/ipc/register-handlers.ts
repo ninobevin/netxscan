@@ -5,6 +5,7 @@ import { runMigrations } from '../db/migrate';
 import { registerAuthIpc } from '../auth/register-auth-ipc';
 import { registerScanIpc } from '../scan/register-scan-ipc';
 import { registerAssetIpc } from '../assets/register-asset-ipc';
+import { registerLocationIpc } from '../locations/register-location-ipc';
 import { registerCompanyIpc } from '../company/register-company-ipc';
 import { registerAdhicsIpc } from '../adhics/register-adhics-ipc';
 import { registerAssessmentIpc } from '../assessment/register-assessment-ipc';
@@ -17,6 +18,7 @@ export async function registerIpcHandlers(): Promise<void> {
   registerAuthIpc();
   registerScanIpc();
   registerAssetIpc();
+  registerLocationIpc();
   registerCompanyIpc();
   registerAdhicsIpc();
   registerAssessmentIpc();

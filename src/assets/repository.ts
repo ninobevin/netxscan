@@ -2,7 +2,7 @@ import { requireAssetNotInProgress } from '../assessment/repository';
 import { getDb } from '../db/client';
 import { deviceTypeFromMac } from './device-type-from-mac';
 import { CATEGORY_ICON_ALLOWLIST } from '../shared/asset-types';
-import type { Asset, Category, Location, ScanHost } from '../shared/asset-types';
+import type { Asset, Category, ScanHost } from '../shared/asset-types';
 
 type AssetRow = {
   id: number;
@@ -14,6 +14,7 @@ type AssetRow = {
   category_from_mac: number;
   location_id: number | null;
   location_name: string | null;
+  branch_id: number | null;
   winrm_ok: number;
   os_version: string | null;
   mac_address: string | null;
@@ -32,6 +33,7 @@ function mapAsset(row: AssetRow): Asset {
     categoryFromMac: Boolean(row.category_from_mac),
     locationId: row.location_id,
     locationName: row.location_name,
+    branchId: row.branch_id,
     winrmOk: Boolean(row.winrm_ok),
     osVersion: row.os_version,
     macAddress: row.mac_address,
@@ -43,11 +45,11 @@ function mapAsset(row: AssetRow): Asset {
 const ASSET_SELECT = `
   SELECT a.id, a.ipv4, a.hostname, a.category_id, c.name AS category_name,
          c.icon AS category_icon, a.category_from_mac,
-         a.location_id, l.name AS location_name,
+         a.location_id, l.full_name AS location_name, l.branch_id,
          a.winrm_ok, a.os_version, a.mac_address, a.created_at, a.updated_at
   FROM assets a
   LEFT JOIN categories c ON c.id = a.category_id
-  LEFT JOIN locations l ON l.id = a.location_id
+  LEFT JOIN location_names l ON l.id = a.location_id
 `;
 
 export function listAssets(): Asset[] {
@@ -120,18 +122,13 @@ export function addScanHosts(
 
 export function updateAsset(
   id: number,
-  input: { categoryId?: number | null; locationId?: number | null },
+  input: { categoryId?: number | null },
 ): Asset | null {
   const now = new Date().toISOString();
   if ('categoryId' in input) {
     getDb()
       .prepare('UPDATE assets SET category_id = ?, category_from_mac = 0, updated_at = ? WHERE id = ?')
       .run(input.categoryId ?? null, now, id);
-  }
-  if ('locationId' in input) {
-    getDb()
-      .prepare('UPDATE assets SET location_id = ?, updated_at = ? WHERE id = ?')
-      .run(input.locationId ?? null, now, id);
   }
   return getAssetById(id);
 }
@@ -221,32 +218,6 @@ export function addCategory(name: string, icon: string): Category | { error: str
   }
 }
 
-export function listLocations(): Location[] {
-  const rows = getDb()
-    .prepare('SELECT id, name FROM locations ORDER BY name')
-    .all() as Array<{ id: number; name: string }>;
-  return rows.map((row) => ({ id: row.id, name: row.name }));
-}
-
-export function addLocation(name: string): Location | { error: string } {
-  const trimmed = name.trim();
-  if (!trimmed) {
-    return { error: 'Location name is required.' };
-  }
-  try {
-    const result = getDb()
-      .prepare('INSERT INTO locations (name) VALUES (?)')
-      .run(trimmed);
-    const created = listLocations().find((item) => item.id === Number(result.lastInsertRowid));
-    if (!created) {
-      return { error: 'Could not create location.' };
-    }
-    return created;
-  } catch {
-    return { error: 'A location with that name already exists.' };
-  }
-}
-
 function resolveIcon(icon: string): string {
   return CATEGORY_ICON_ALLOWLIST.includes(icon as (typeof CATEGORY_ICON_ALLOWLIST)[number])
     ? icon
@@ -292,38 +263,5 @@ export function deleteCategory(id: number): { error: string } | { ok: true } {
     id,
   );
   db.prepare('DELETE FROM categories WHERE id = ?').run(id);
-  return { ok: true };
-}
-
-export function updateLocation(id: number, name: string): Location | { error: string } {
-  const trimmed = name.trim();
-  if (!trimmed) {
-    return { error: 'Location name is required.' };
-  }
-  const existing = listLocations().find((item) => item.id === id);
-  if (!existing) {
-    return { error: 'Location not found.' };
-  }
-  try {
-    getDb().prepare('UPDATE locations SET name = ? WHERE id = ?').run(trimmed, id);
-  } catch {
-    return { error: 'A location with that name already exists.' };
-  }
-  const updated = listLocations().find((item) => item.id === id);
-  return updated ?? { error: 'Could not update location.' };
-}
-
-export function deleteLocation(id: number): { error: string } | { ok: true } {
-  const existing = listLocations().find((item) => item.id === id);
-  if (!existing) {
-    return { error: 'Location not found.' };
-  }
-  const db = getDb();
-  const now = new Date().toISOString();
-  db.prepare('UPDATE assets SET location_id = NULL, updated_at = ? WHERE location_id = ?').run(
-    now,
-    id,
-  );
-  db.prepare('DELETE FROM locations WHERE id = ?').run(id);
   return { ok: true };
 }

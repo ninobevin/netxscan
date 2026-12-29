@@ -35,6 +35,7 @@ export type ReportPreview = {
 
 export type ReportQuery = {
   kind: ReportKind;
+  branchId?: number | null;
   locationId?: number | null;
   categoryId?: number | null;
   columns?: AssetListColumn[];

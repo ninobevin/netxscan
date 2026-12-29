@@ -12,6 +12,7 @@ import {
   scriptsTableSql,
   setDefaultDeviceTypes,
 } from './control-setup';
+import { locationsTableSql, migrateLocationBranches } from './location-branches';
 import { removeSampleData } from './remove-sample-data';
 import { createViews, dropViews } from './views';
 
@@ -204,11 +205,12 @@ export function runMigrations(db: AppDatabase): void {
       builtin INTEGER NOT NULL DEFAULT 0
     );
 
-    CREATE TABLE IF NOT EXISTS locations (
+    CREATE TABLE IF NOT EXISTS branches (
       id INTEGER PRIMARY KEY AUTOINCREMENT,
       name TEXT NOT NULL UNIQUE
     );
 
+    ${locationsTableSql('locations')}
     CREATE TABLE IF NOT EXISTS assets (
       id INTEGER PRIMARY KEY AUTOINCREMENT,
       ipv4 TEXT NOT NULL UNIQUE,
@@ -336,6 +338,8 @@ export function runMigrations(db: AppDatabase): void {
   if (latestAssetColumns.includes('id') && !latestAssetColumns.includes('location_id')) {
     db.exec('ALTER TABLE assets ADD COLUMN location_id INTEGER REFERENCES locations(id);');
   }
+
+  migrateLocationBranches(db);
 
   const categoryColumns = columnNames(db, 'categories');
   if (categoryColumns.length > 0 && !categoryColumns.includes('icon')) {

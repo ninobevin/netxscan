@@ -3,18 +3,14 @@ import { ipcChannels } from '../shared/ipc-channels';
 import { requireRole, requireAppSession } from '../auth/session';
 import {
   addCategory,
-  addLocation,
   deleteAsset,
   deleteAssets,
   deleteCategory,
-  deleteLocation,
   getAssetById,
   listAssets,
   listCategories,
-  listLocations,
   updateAsset,
   updateCategory,
-  updateLocation,
   updateWinrm,
 } from './repository';
 import { errorMessage } from '../ipc/error-message';
@@ -58,23 +54,8 @@ export function registerAssetIpc(): void {
     ) {
       return { ok: false, error: 'Invalid device.' };
     }
-    const locationIdRaw = (payload as { locationId?: unknown }).locationId;
-    const locationId =
-      locationIdRaw === undefined
-        ? undefined
-        : locationIdRaw === null || locationIdRaw === ''
-          ? null
-          : Number(locationIdRaw);
-    if (
-      locationId !== undefined &&
-      locationId !== null &&
-      (!Number.isInteger(locationId) || locationId < 1)
-    ) {
-      return { ok: false, error: 'Invalid location.' };
-    }
     const asset = updateAsset(id, {
       ...(categoryId !== undefined ? { categoryId } : {}),
-      ...(locationId !== undefined ? { locationId } : {}),
     });
     if (!asset) {
       return { ok: false, error: 'Asset not found.' };
@@ -173,73 +154,6 @@ export function registerAssetIpc(): void {
         return { ok: false, error: result.error };
       }
       return { ok: true, categories: listCategories() };
-    } catch (error) {
-      return { ok: false, error: errorMessage(error) };
-    }
-  });
-
-  ipcMain.handle(ipcChannels.locationList, () => {
-    try {
-      requireAppSession();
-      return { ok: true, locations: listLocations() };
-    } catch (error) {
-      return { ok: false, error: errorMessage(error) };
-    }
-  });
-
-  ipcMain.handle(ipcChannels.locationAdd, (_event, payload: unknown) => {
-    try {
-      requireRole('administrator');
-      if (!payload || typeof payload !== 'object') {
-        return { ok: false, error: 'Invalid location.' };
-      }
-      const name = String((payload as { name?: unknown }).name ?? '');
-      const created = addLocation(name);
-      if ('error' in created) {
-        return { ok: false, error: created.error };
-      }
-      return { ok: true, locations: listLocations() };
-    } catch (error) {
-      return { ok: false, error: errorMessage(error) };
-    }
-  });
-
-  ipcMain.handle(ipcChannels.locationUpdate, (_event, payload: unknown) => {
-    try {
-      requireRole('administrator');
-      if (!payload || typeof payload !== 'object') {
-        return { ok: false, error: 'Invalid location.' };
-      }
-      const body = payload as { id?: unknown; name?: unknown };
-      const id = Number(body.id);
-      if (!Number.isInteger(id) || id <= 0) {
-        return { ok: false, error: 'Invalid location.' };
-      }
-      const updated = updateLocation(id, String(body.name ?? ''));
-      if ('error' in updated) {
-        return { ok: false, error: updated.error };
-      }
-      return { ok: true, locations: listLocations() };
-    } catch (error) {
-      return { ok: false, error: errorMessage(error) };
-    }
-  });
-
-  ipcMain.handle(ipcChannels.locationDelete, (_event, payload: unknown) => {
-    try {
-      requireRole('administrator');
-      if (!payload || typeof payload !== 'object') {
-        return { ok: false, error: 'Invalid location.' };
-      }
-      const id = Number((payload as { id?: unknown }).id);
-      if (!Number.isInteger(id) || id <= 0) {
-        return { ok: false, error: 'Invalid location.' };
-      }
-      const result = deleteLocation(id);
-      if ('error' in result) {
-        return { ok: false, error: result.error };
-      }
-      return { ok: true, locations: listLocations() };
     } catch (error) {
       return { ok: false, error: errorMessage(error) };
     }

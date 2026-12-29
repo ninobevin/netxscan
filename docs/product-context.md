@@ -37,7 +37,11 @@ Store `categories.icon` as the lucide export name (table name unchanged). Unknow
 
 ## Locations
 
-Administrators add, edit, and delete location names (clinic, floor, room) from an Inventory dialog. Each asset may have one `location_id`. Deleting a location clears it on assigned assets. User-level accounts can view but not add, edit, delete, or assign.
+A location has two levels: the **branch** first, then the **location** inside that branch (floor, room). It is shown as `Branch / Location`. Two branches may use the same location name.
+
+Administrators add, edit, and delete both from the **Branches and locations** dialog in Inventory. Each asset may have one `location_id`, and its branch comes from that location. A location can be moved to another branch and its assets follow. Deleting a location clears it on assigned assets. A branch can only be deleted when it has no locations. User-level accounts can view but not add, edit, delete, or assign.
+
+Locations saved before branches existed are placed in a branch named **Main branch**, which can be renamed.
 
 ## Roles
 
@@ -108,7 +112,8 @@ UI label **Inventory**. Same SQLite `assets` table and `asset:*` IPC. Administra
 ### Table UX
 
 - **Checkbox** per row. Header **select all** for the current page. Additional **Select all matching filter** so accessibility can run on the full filtered set, not only the visible page.
-- **Filter by device** and **location** (including none).
+- **Filter by device**, **branch** and **location** (including none).
+- **Set location** (admin) puts every selected asset in one branch and location, or clears it. A new branch or location can be added in the same dialog.
 - **Group by subnet** using IPv4 `/24` (first three octets). Groups are collapsible.
 - **Pagination** with a **variable page size** (10 / 25 / 50 / 100) so large inventories stay readable. Filter and grouping apply to the full list; the page is a window over that result.
 
@@ -131,7 +136,7 @@ For each selected asset:
 
 Progress: `assets:winrm-progress`.
 
-IPC: `asset:list`, `asset:update` (admin, device and location), `asset:delete` (admin), `category:list`, `category:add`, `category:update`, `category:delete`, `location:list`, `location:add`, `location:update`, `location:delete` (admin), `assets:check-accessibility`, `assets:winrm-progress`, `assets:windows-identity`.
+IPC: `asset:list`, `asset:update` (admin, device), `asset:set-location` (admin, one or more assets), `asset:delete` (admin), `category:list`, `category:add`, `category:update`, `category:delete`, `location:list` (branches and locations), `location:save`, `location:delete`, `branch:save`, `branch:delete` (admin), `assets:check-accessibility`, `assets:winrm-progress`, `assets:windows-identity`.
 
 ## Module 4 — Settings (company profile and users)
 
@@ -183,7 +188,8 @@ React  →  window.netxscan  →  preload invoke/on  →  ipcMain  →  SQLite /
 
 - `users` — username unique, password_hash, role (`administrator` | `user`), must_change_password, totp_secret, totp_enabled, full_name, address, contact, email, position
 - `categories` — name unique, icon (lucide name); nine seeds with the icons above (UI label: Device)
-- `locations` — name unique (user-defined)
+- `branches` — name unique (user-defined)
+- `locations` — branch_id FK, name unique within its branch (user-defined)
 - `assets` — ipv4 unique, hostname nullable, mac_address nullable, category_id nullable FK, location_id nullable FK, winrm_ok, os_version nullable, created_at, updated_at
 - `company_profile` — single row (`id = 1`): name, address, contact, notes, logo_file, updated_at. Logo bytes live next to the SQLite file as `company-logo.png` or `.jpg`.
 - `adhics_domains` / `adhics_families` / `adhics_controls` — ADHICS V2 catalog (domains 1–11) is seeded on first launch (`app_meta.adhics_catalog_version`). Admin can edit or delete afterward. Delete blocked if children exist. Controls also store category, technical, needs_evidence, requirement and the Not applicable reason, who and when.
@@ -211,6 +217,6 @@ Every screen shows data from SQLite. When there is none, it says so. Do not add 
 - **Findings** — live ADHICS gaps from SQLite (control ID, script title, asset, status). One finding per check and device. Only administrators acknowledge or close. No CVE/CVSS.
 - **ADHICS** — live tree seeded with ADHICS V2 (Domain 1–11). Search, filter and open a control for its requirement, settings and checks. **Edit the list** shows add/edit/delete at each level. Delete refused if children still use that id.
 - **Checks** — what to verify for each technical control, on which device types. A new database gets one working example, the TLS 1.0 check on CO 12.1. Sample scripts from earlier versions are removed on start unless edited; the database is backed up first if they have results. Add/edit/delete. Bodies are not executed.
-- **Report** — type picker: **Asset List** (hostname, MAC, device, IP, location; column order; filter location/type), **Findings** (a finished assessment, Failed or Passed, grouped by control, hostname/IP/location), **Compliance monitoring** (open / acknowledged / closed). Every PDF and preview shows **Prepared by** as the signed-in user’s full name (IT incharge) plus position and a signature/date line. Save PDF matches the preview. Missing hostname, IP, or location shows as —.
+- **Report** — type picker: **Asset List** (hostname, MAC, device, IP, location; column order; filter branch/location/type), **Findings** (a finished assessment, Failed or Passed, grouped by control, hostname/IP/location), **Compliance monitoring** (open / acknowledged / closed). Every PDF and preview shows **Prepared by** as the signed-in user’s full name (IT incharge) plus position and a signature/date line. Save PDF matches the preview. Missing hostname, IP, or location shows as —.
 
 Live later: scripts stored in main (`%APPDATA%\NetXScan\scripts\` + SQLite metadata); WinRM runs them. Do not add that until asked.
