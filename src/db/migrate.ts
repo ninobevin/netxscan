@@ -15,6 +15,7 @@ import {
 } from './control-setup';
 import { locationsTableSql, migrateLocationBranches } from './location-branches';
 import { migrateEvidence } from './evidence-tables';
+import { migrateReportColumns } from './report-columns';
 import { removeSampleData } from './remove-sample-data';
 import { createViews, dropViews } from './views';
 
@@ -445,6 +446,7 @@ export function runMigrations(db: AppDatabase): void {
   }
 
   migrateEvidence(db);
+  migrateReportColumns(db);
   createViews(db);
   recordControlsForOpenAssessments();
   removeSampleData(db);

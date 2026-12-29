@@ -42,6 +42,10 @@ const FILTERS: Record<string, { label: string; matches: (control: AdhicsControl)
   all: { label: 'All controls', matches: () => true },
   technical: { label: 'Technical', matches: (control) => control.technical },
   nonTechnical: { label: 'Non-technical', matches: (control) => !control.technical },
+  notCompliant: {
+    label: 'Not compliant',
+    matches: (control) => control.outcome?.status === 'not_compliant',
+  },
   noChecks: {
     label: 'Technical without checks',
     matches: (control) =>

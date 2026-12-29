@@ -115,6 +115,7 @@ const api: NetXScanApi = Object.freeze({
   getControlReview: (controlId) => ipcRenderer.invoke(ipcChannels.reviewGet, { controlId }),
   saveControlReview: (controlId, input) =>
     ipcRenderer.invoke(ipcChannels.reviewSave, { controlId, ...input }),
+  getComplianceSummary: () => ipcRenderer.invoke(ipcChannels.complianceSummary),
   listCurrentResults: () => ipcRenderer.invoke(ipcChannels.assessmentCurrentResults),
   listResultHistory: (assetId, scriptId) =>
     ipcRenderer.invoke(ipcChannels.assessmentResultHistory, { assetId, scriptId }),

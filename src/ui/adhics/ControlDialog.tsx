@@ -22,6 +22,7 @@ import type { AdhicsControl, AdhicsTreeResult } from '../../shared/adhics-types'
 import { CATEGORY_LABELS, METHOD_LABELS } from '../../shared/adhics-types';
 import type { Category } from '../../shared/asset-types';
 import { formatDateTime } from '../assessments/format';
+import { ControlStatusBadge } from '../ControlStatusBadge';
 import { SeverityBadge } from '../SeverityBadge';
 import { ControlEvidence } from '../evidence/ControlEvidence';
 import { NotApplicableDialog } from './NotApplicableDialog';
@@ -70,6 +71,12 @@ export function ControlDialog({
             {control.technical ? 'technical' : 'non-technical'}
             {control.dependsOn ? `. Depends on: ${control.dependsOn}` : ''}
           </DialogDescription>
+          {control.outcome ? (
+            <p className="flex flex-wrap items-center gap-2 text-sm">
+              <ControlStatusBadge status={control.outcome.status} />
+              {control.outcome.reason}
+            </p>
+          ) : null}
         </DialogHeader>
 
         <section className="space-y-2">

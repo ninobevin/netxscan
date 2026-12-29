@@ -11,13 +11,12 @@ import type { AssetListColumn, ReportKind, ReportQuery } from '../shared/report-
 import { buildReportPdf } from './build-pdf';
 import { buildReportPreview } from './queries';
 
+const REPORT_KINDS: ReportKind[] = ['overall', 'device', 'assets', 'findings', 'compliance'];
+
 function parseQuery(payload: unknown): ReportQuery {
   const body = asBody(payload);
   const kindRaw = asString(body.kind);
-  const kind: ReportKind =
-    kindRaw === 'assets' || kindRaw === 'findings' || kindRaw === 'compliance'
-      ? kindRaw
-      : 'findings';
+  const kind = REPORT_KINDS.find((item) => item === kindRaw) ?? 'findings';
   const columns = Array.isArray(body.columns)
     ? (body.columns.filter((item) => typeof item === 'string') as AssetListColumn[])
     : undefined;
@@ -34,6 +33,7 @@ function parseQuery(payload: unknown): ReportQuery {
     categoryId: asNumber(body.categoryId) ?? null,
     columns,
     assessmentId: asNumber(body.assessmentId) ?? null,
+    deviceId: asNumber(body.deviceId) ?? null,
     outcome,
     status,
   };

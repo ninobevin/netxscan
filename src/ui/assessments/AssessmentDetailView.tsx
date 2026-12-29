@@ -19,6 +19,7 @@ import {
   reviewedCount,
 } from '../../shared/assessment-types';
 import { NotApplicableDialog, type NotApplicableTarget } from '../adhics/NotApplicableDialog';
+import { SaveReportButton } from '../reports/SaveReportButton';
 import { ConfirmButton } from './ConfirmButton';
 import { DeviceChecks } from './DeviceChecks';
 import { deviceLabel, formatDateTime } from './format';
@@ -159,6 +160,12 @@ export function AssessmentDetailView({
               />
             </div>
           ) : null}
+          {assessment.finishedAt && assessment.type === 'full' ? (
+            <SaveReportButton
+              query={{ kind: 'overall', assessmentId: assessment.id }}
+              label="Save overall PDF"
+            />
+          ) : null}
         </CardHeader>
         <CardContent className="space-y-3">
           <div className="flex flex-wrap items-center justify-between gap-2 text-sm">
@@ -222,6 +229,7 @@ export function AssessmentDetailView({
             {selected ? (
               <DeviceChecks
                 device={selected}
+                assessmentId={assessment.finishedAt ? assessment.id : null}
                 limitedMethods={limitedMethods}
                 editable={editable}
                 onRecord={(resultId, result) =>

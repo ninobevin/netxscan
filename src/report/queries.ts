@@ -5,7 +5,6 @@ import {
   listNotApplicable,
 } from '../assessment/repository';
 import { getFacilityLevel } from '../adhics/control-settings';
-import { getActiveSession } from '../auth/session';
 import { getDb } from '../db/client';
 import { listAssessedControls } from '../evidence/control-reviews';
 import type {
@@ -15,50 +14,16 @@ import type {
   ReportQuery,
 } from '../shared/report-types';
 import { LEVEL_LABELS } from '../shared/adhics-types';
-import type { AssessedControl, NotApplicableControl } from '../shared/assessment-types';
-import { limitedMethodsLabel } from '../shared/assessment-types';
+import type { AssessedControl } from '../shared/assessment-types';
 import type { ReviewResult } from '../shared/evidence-types';
 import { REVIEW_RESULT_LABELS } from '../shared/evidence-types';
 import { ASSET_LIST_COLUMNS } from '../shared/report-types';
+import { buildDeviceReport } from './device-report';
+import { buildOverallReport } from './overall-report';
+import { coverageLabels, formatUtc, notApplicableSections, preparedBy } from './report-parts';
 
 function str(value: unknown): string {
   return typeof value === 'string' ? value : String(value ?? '');
-}
-
-function preparedBy() {
-  const session = getActiveSession();
-  return {
-    fullName: session?.fullName.trim() || session?.username || 'IT incharge',
-    position: session?.position.trim() || '',
-  };
-}
-
-function formatUtc(iso: string): string {
-  return iso.replace('T', ' ').replace(/\.\d+Z$/, ' UTC');
-}
-
-/** Lists the controls left out, because ADHICS asks for a justification for each one. */
-function notApplicableSections(controls: NotApplicableControl[]): ReportPreviewSection[] {
-  if (controls.length === 0) {
-    return [];
-  }
-  return [
-    {
-      heading: 'Not applicable controls',
-      columns: [
-        { key: 'control', label: 'Control' },
-        { key: 'reason', label: 'Reason' },
-        { key: 'markedBy', label: 'Marked by' },
-        { key: 'markedAt', label: 'Date' },
-      ],
-      rows: controls.map((item) => ({
-        control: `${item.code} ${item.title}`,
-        reason: item.reason,
-        markedBy: item.markedBy,
-        markedAt: formatUtc(item.markedAt),
-      })),
-    },
-  ];
 }
 
 /** Lists the controls with this compliance result from their documents. */
@@ -184,12 +149,10 @@ export function buildAssessmentFindingsPreview(query: ReportQuery): ReportPrevie
 
   const controls = listAssessedControls(assessment.id);
   const results: ReviewResult[] = outcome === 'pass' ? ['compliant'] : ['not_compliant', 'partial'];
-  const limitedMethods = limitedMethodsLabel(assessment.methods);
   const subtitle = [
     `Assessment ${assessment.seriesNumber}`,
     formatUtc(assessment.startedAt),
-    ...(assessment.level ? [`${LEVEL_LABELS[assessment.level]} controls`] : []),
-    ...(limitedMethods ? [limitedMethods] : []),
+    ...coverageLabels(assessment),
   ].join(' · ');
   return {
     kind: 'findings',
@@ -275,6 +238,12 @@ export function buildCompliancePreview(query: ReportQuery): ReportPreview {
 export function buildReportPreview(query: ReportQuery): ReportPreview {
   if (query.kind === 'assets') {
     return buildAssetListPreview(query);
+  }
+  if (query.kind === 'overall') {
+    return buildOverallReport(query.assessmentId ?? null);
+  }
+  if (query.kind === 'device') {
+    return buildDeviceReport(query.assessmentId ?? null, query.deviceId ?? null);
   }
   if (query.kind === 'findings') {
     return buildAssessmentFindingsPreview(query);

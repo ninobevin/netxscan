@@ -1,4 +1,4 @@
-export type ReportKind = 'assets' | 'findings' | 'compliance';
+export type ReportKind = 'overall' | 'device' | 'assets' | 'findings' | 'compliance';
 
 export type AssetListColumn = 'hostname' | 'macAddress' | 'device' | 'ipv4' | 'location';
 
@@ -13,6 +13,8 @@ export const ASSET_LIST_COLUMNS: Array<{ id: AssetListColumn; label: string }> =
 export type ReportTableColumn = {
   key: string;
   label: string;
+  /** How wide the column is in the PDF, compared with the others. 1 if not given. */
+  width?: number;
 };
 
 export type ReportPreviewSection = {
@@ -39,7 +41,13 @@ export type ReportQuery = {
   locationId?: number | null;
   categoryId?: number | null;
   columns?: AssetListColumn[];
+  /**
+   * A finished assessment. Without one, the overall and device reports show the current state,
+   * and the findings report uses the latest assessment.
+   */
   assessmentId?: number | null;
+  /** For a device report: an asset, or a device of the chosen assessment. */
+  deviceId?: number | null;
   outcome?: 'fail' | 'pass';
   status?: 'all' | 'open' | 'acknowledged' | 'closed';
 };

@@ -1,4 +1,5 @@
 import { requireScriptNotInProgress } from '../assessment/repository';
+import { getCurrentState } from '../compliance/state';
 import { requireNoEvidence } from '../evidence/documents';
 import { getDb } from '../db/client';
 import type { ReviewResult } from '../shared/evidence-types';
@@ -97,6 +98,9 @@ export function listAdhicsTree(): AdhicsDomain[] {
          ORDER BY c.family_id, c.code`,
     )
     .all();
+  const outcomes = new Map(
+    getCurrentState().controls.map(({ code, status, reason }) => [code, { status, reason }]),
+  );
   const scriptsByControl = new Map<number, AdhicsScript[]>();
   for (const script of listScripts()) {
     const list = scriptsByControl.get(script.controlId) ?? [];
@@ -131,6 +135,7 @@ export function listAdhicsTree(): AdhicsDomain[] {
             documentsChanged: num(row.documents_changed) === 1,
           }
         : null,
+      outcome: outcomes.get(str(row.code)) ?? null,
       scripts: scriptsByControl.get(id) ?? [],
     };
     const list = controlsByFamily.get(familyId) ?? [];

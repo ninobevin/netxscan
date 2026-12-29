@@ -1,7 +1,7 @@
 import { getDb } from '../db/client';
 import { serviceDependency } from '../adhics/control-details';
 import { getFacilityLevel, mapNotApplicable } from '../adhics/control-settings';
-import type { ControlCategory, ScriptRunner } from '../shared/adhics-types';
+import type { ControlCategory, FindingSeverity, ScriptRunner } from '../shared/adhics-types';
 import type {
   AssessmentCheck,
   AssessmentDetail,
@@ -20,7 +20,7 @@ import type {
 } from '../shared/assessment-types';
 import { ALL_METHODS, NOT_CHECKED_REASON_LABELS } from '../shared/assessment-types';
 import { countReviews, listAssessedControls, recordReviews } from '../evidence/control-reviews';
-import { addChecks, recordControls } from './coverage';
+import { addChecks, recordChecksLeftOut, recordControls } from './coverage';
 import { applyResultToFinding } from './findings';
 
 type Row = Record<string, unknown>;
@@ -91,6 +91,7 @@ function mapCheck(row: Row): AssessmentCheck {
     checkName: str(row.check_name),
     method: textOrNull(row.method) as ScriptRunner | null,
     instructions: str(row.instructions),
+    severity: textOrNull(row.severity) as FindingSeverity | null,
     result: textOrNull(row.result) as CheckResult | null,
     summary: str(row.summary),
     recordedAt: textOrNull(row.recorded_at),
@@ -388,6 +389,7 @@ export function finishAssessment(id: number): AssessmentDetail {
   const finish = db.transaction(() => {
     const now = new Date().toISOString();
     recordReviews(id);
+    recordChecksLeftOut(id);
     db.prepare('UPDATE assessments SET finished_at = ? WHERE id = ?').run(now, id);
     const changed = db
       .prepare(

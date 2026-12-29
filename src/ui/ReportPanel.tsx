@@ -16,7 +16,6 @@ import {
   TableHeader,
   TableRow,
 } from '@/components/ui/table';
-import { showSaveSuccess } from './show-save-success';
 import { CompanyLogo } from './CompanyLogo';
 import type { AssessmentSummary } from '../shared/assessment-types';
 import type { Category } from '../shared/asset-types';
@@ -31,6 +30,12 @@ import type {
   ReportQuery,
 } from '../shared/report-types';
 import { ASSET_LIST_COLUMNS } from '../shared/report-types';
+import {
+  assessmentLabel,
+  ReportSourceFilter,
+  type ReportSource,
+} from './reports/ReportSourceFilter';
+import { SaveReportButton } from './reports/SaveReportButton';
 
 export function ReportPanel() {
   const [company, setCompany] = useState<CompanyProfile>({
@@ -40,13 +45,14 @@ export function ReportPanel() {
     notes: '',
     logoDataUrl: null,
   });
-  const [kind, setKind] = useState<ReportKind>('assets');
+  const [kind, setKind] = useState<ReportKind>('overall');
   const [locationFilter, setLocationFilter] = useState<LocationFilterValue>(ALL_LOCATIONS);
   const [categoryId, setCategoryId] = useState<string>('all');
   const [columns, setColumns] = useState<AssetListColumn[]>(
     ASSET_LIST_COLUMNS.map((item) => item.id),
   );
   const [assessmentId, setAssessmentId] = useState<string>('');
+  const [source, setSource] = useState<ReportSource>({ assessmentId: null, deviceId: null });
   const [outcome, setOutcome] = useState<'fail' | 'pass'>('fail');
   const [status, setStatus] = useState<'all' | 'open' | 'acknowledged' | 'closed'>('all');
   const [branches, setBranches] = useState<Branch[]>([]);
@@ -55,7 +61,6 @@ export function ReportPanel() {
   const [assessments, setAssessments] = useState<AssessmentSummary[]>([]);
   const [preview, setPreview] = useState<ReportPreview | null>(null);
   const [message, setMessage] = useState<string | null>(null);
-  const [busy, setBusy] = useState(false);
 
   const query = useMemo((): ReportQuery => {
     return {
@@ -64,11 +69,16 @@ export function ReportPanel() {
       locationId: locationFilter.location === 'all' ? null : locationFilter.location,
       categoryId: categoryId === 'all' ? null : Number(categoryId),
       columns,
-      assessmentId: assessmentId ? Number(assessmentId) : null,
+      ...(kind === 'overall' || kind === 'device'
+        ? source
+        : { assessmentId: assessmentId ? Number(assessmentId) : null }),
       outcome,
       status,
     };
-  }, [kind, locationFilter, categoryId, columns, assessmentId, outcome, status]);
+  }, [kind, locationFilter, categoryId, columns, assessmentId, source, outcome, status]);
+
+  /** A device report needs a device, which is chosen after its list loads. */
+  const ready = kind !== 'device' || source.deviceId !== null;
 
   useEffect(() => {
     void (async () => {
@@ -100,16 +110,22 @@ export function ReportPanel() {
   }, []);
 
   useEffect(() => {
-    void (async () => {
-      const result = await window.netxscan.getReportPreview(query);
-      if (!result.ok) {
-        setMessage(result.error);
+    setPreview(null);
+    if (!ready) {
+      return;
+    }
+    let current = true;
+    void window.netxscan.getReportPreview(query).then((result) => {
+      if (!current) {
         return;
       }
-      setMessage(null);
-      setPreview(result.preview);
-    })();
-  }, [query]);
+      setMessage(result.ok ? null : result.error);
+      setPreview(result.ok ? result.preview : null);
+    });
+    return () => {
+      current = false;
+    };
+  }, [query, ready]);
 
   const headerSubtitle = useMemo(() => {
     if (!preview || preview.kind === 'assets') {
@@ -138,39 +154,35 @@ export function ReportPanel() {
     setColumns(next);
   };
 
-  const savePdf = async () => {
-    setBusy(true);
-    setMessage(null);
-    const result = await window.netxscan.saveComplianceReport(query);
-    setBusy(false);
-    if (!result.ok) {
-      setMessage(result.error);
-      return;
-    }
-    if ('cancelled' in result && result.cancelled) {
-      return;
-    }
-    if ('path' in result) {
-      showSaveSuccess();
-    }
-  };
-
   return (
     <div className="space-y-4">
       <div className="flex flex-wrap items-end gap-3">
         <div className="space-y-2">
           <Label>Type of report</Label>
-          <Select value={kind} onValueChange={(value) => setKind(value as ReportKind)}>
+          <Select value={kind} onValueChange={(value) => {
+              setKind(value as ReportKind);
+              setSource({ assessmentId: null, deviceId: null });
+            }}>
             <SelectTrigger className="w-[240px]">
               <SelectValue />
             </SelectTrigger>
             <SelectContent>
+              <SelectItem value="overall">Overall compliance</SelectItem>
+              <SelectItem value="device">One device</SelectItem>
               <SelectItem value="assets">Asset List</SelectItem>
               <SelectItem value="findings">Findings</SelectItem>
               <SelectItem value="compliance">Compliance monitoring</SelectItem>
             </SelectContent>
           </Select>
         </div>
+        {kind === 'overall' || kind === 'device' ? (
+          <ReportSourceFilter
+            kind={kind}
+            assessments={assessments}
+            value={source}
+            onChange={setSource}
+          />
+        ) : null}
         {kind === 'assets' ? (
           <>
             <LocationFilter
@@ -202,7 +214,7 @@ export function ReportPanel() {
             <div className="space-y-2">
               <Label>Assessment</Label>
               <Select value={assessmentId || 'none'} onValueChange={(value) => setAssessmentId(value === 'none' ? '' : value)}>
-                <SelectTrigger className="w-[240px]">
+                <SelectTrigger className="w-[340px]">
                   <SelectValue placeholder="Select assessment" />
                 </SelectTrigger>
                 <SelectContent>
@@ -211,7 +223,7 @@ export function ReportPanel() {
                   ) : (
                     assessments.map((item) => (
                       <SelectItem key={item.id} value={String(item.id)}>
-                        {item.seriesNumber}
+                        {assessmentLabel(item)}
                       </SelectItem>
                     ))
                   )}
@@ -255,9 +267,7 @@ export function ReportPanel() {
         ) : null}
         <div className="ml-auto flex items-center gap-3">
           {message ? <p className="text-sm text-destructive">{message}</p> : null}
-          <Button variant="secondary" disabled={busy} onClick={() => void savePdf()}>
-            {busy ? 'Saving…' : 'Save PDF'}
-          </Button>
+          <SaveReportButton query={query} label="Save PDF" disabled={!ready || !preview} />
         </div>
       </div>
       {kind === 'assets' ? (
