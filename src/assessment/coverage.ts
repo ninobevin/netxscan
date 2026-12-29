@@ -1,7 +1,8 @@
 import { getDb } from '../db/client';
 
 /**
- * Lists the checks to do: every enabled check that applies to each device in the assessment.
+ * Lists the checks to do: every enabled check that applies to each device in the assessment,
+ * if it is one of the check types chosen for that assessment.
  * A recheck of failed checks lists only those whose current result is Fail.
  */
 export function addChecks(assessmentId: number, controlId: number | null = null): void {
@@ -18,6 +19,7 @@ export function addChecks(assessmentId: number, controlId: number | null = null)
          JOIN adhics_controls c ON c.id = s.control_id
          LEFT JOIN current_results cur ON cur.script_id = s.id AND cur.asset_id = d.asset_id
         WHERE a.id = ?
+          AND INSTR(a.methods, s.runner) > 0
           AND (a.scope = 'all' OR cur.result = 'fail')
           AND (? IS NULL OR c.id = ?)`,
     )

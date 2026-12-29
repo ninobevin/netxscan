@@ -15,6 +15,7 @@ import type {
 } from '../shared/report-types';
 import { LEVEL_LABELS } from '../shared/adhics-types';
 import type { NotApplicableControl } from '../shared/assessment-types';
+import { limitedMethodsLabel } from '../shared/assessment-types';
 import { ASSET_LIST_COLUMNS } from '../shared/report-types';
 
 function str(value: unknown): string {
@@ -147,10 +148,12 @@ export function buildAssessmentFindingsPreview(query: ReportQuery): ReportPrevie
     });
   }
 
+  const limitedMethods = limitedMethodsLabel(assessment.methods);
   const subtitle = [
     `Assessment ${assessment.seriesNumber}`,
     formatUtc(assessment.startedAt),
     ...(assessment.level ? [`${LEVEL_LABELS[assessment.level]} controls`] : []),
+    ...(limitedMethods ? [limitedMethods] : []),
   ].join(' · ');
   return {
     kind: 'findings',

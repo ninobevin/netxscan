@@ -31,6 +31,7 @@ const NO_REASON = 'none';
 
 type DeviceChecksProps = {
   device: AssessmentDevice;
+  limitedMethods: string | null;
   editable: boolean;
   onRecord: (resultId: number, result: ManualResult | null) => void;
   onMarkNotApplicable: (check: AssessmentCheck) => void;
@@ -39,6 +40,7 @@ type DeviceChecksProps = {
 
 export function DeviceChecks({
   device,
+  limitedMethods,
   editable,
   onRecord,
   onMarkNotApplicable,
@@ -86,6 +88,7 @@ export function DeviceChecks({
                 <TableCell colSpan={3} className="py-8 text-center text-muted-foreground">
                   No checks apply to this device
                   {device.categoryName ? ' type.' : ', because its device type is not set.'}
+                  {limitedMethods ? ` ${limitedMethods}.` : ''}
                 </TableCell>
               </TableRow>
             ) : null}
