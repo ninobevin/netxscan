@@ -23,7 +23,7 @@ import { CATEGORY_LABELS, METHOD_LABELS } from '../../shared/adhics-types';
 import type { Category } from '../../shared/asset-types';
 import { formatDateTime } from '../assessments/format';
 import { SeverityBadge } from '../SeverityBadge';
-import { ControlDocuments } from '../evidence/ControlDocuments';
+import { ControlEvidence } from '../evidence/ControlEvidence';
 import { NotApplicableDialog } from './NotApplicableDialog';
 
 type ControlDialogProps = {
@@ -32,7 +32,7 @@ type ControlDialogProps = {
   isAdmin: boolean;
   onSave: (request: Promise<AdhicsTreeResult>, success: string) => void;
   onOpenChecks: (controlCode: string) => void;
-  onDocumentsChange: () => void;
+  onEvidenceChange: () => void;
   onClose: () => void;
 };
 
@@ -42,7 +42,7 @@ export function ControlDialog({
   isAdmin,
   onSave,
   onOpenChecks,
-  onDocumentsChange,
+  onEvidenceChange,
   onClose,
 }: ControlDialogProps) {
   const [marking, setMarking] = useState(false);
@@ -125,7 +125,7 @@ export function ControlDialog({
         </section>
 
         <Separator />
-        <ControlDocuments controlId={control.id} isAdmin={isAdmin} onChange={onDocumentsChange} />
+        <ControlEvidence control={control} isAdmin={isAdmin} onChange={onEvidenceChange} />
 
         {control.technical || control.scripts.length > 0 ? (
           <>

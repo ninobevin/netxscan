@@ -4,10 +4,10 @@ import {
   listCurrentNotApplicable,
   listNotApplicable,
 } from '../assessment/repository';
-import { listControlReviews } from '../assessment/control-reviews';
 import { getFacilityLevel } from '../adhics/control-settings';
 import { getActiveSession } from '../auth/session';
 import { getDb } from '../db/client';
+import { listAssessedControls } from '../evidence/control-reviews';
 import type {
   AssetListColumn,
   ReportPreview,
@@ -15,8 +15,10 @@ import type {
   ReportQuery,
 } from '../shared/report-types';
 import { LEVEL_LABELS } from '../shared/adhics-types';
-import type { NotApplicableControl, ReviewResult } from '../shared/assessment-types';
-import { limitedMethodsLabel, REVIEW_RESULT_LABELS } from '../shared/assessment-types';
+import type { AssessedControl, NotApplicableControl } from '../shared/assessment-types';
+import { limitedMethodsLabel } from '../shared/assessment-types';
+import type { ReviewResult } from '../shared/evidence-types';
+import { REVIEW_RESULT_LABELS } from '../shared/evidence-types';
 import { ASSET_LIST_COLUMNS } from '../shared/report-types';
 
 function str(value: unknown): string {
@@ -59,10 +61,21 @@ function notApplicableSections(controls: NotApplicableControl[]): ReportPreviewS
   ];
 }
 
-/** Lists the controls an administrator marked Met or Not met from their documents. */
-function reviewSections(assessmentId: number, result: ReviewResult): ReportPreviewSection[] {
-  const reviews = listControlReviews(assessmentId).filter((item) => item.result === result);
-  if (reviews.length === 0) {
+/** Lists the controls with this compliance result from their documents. */
+function reviewSections(controls: AssessedControl[], result: ReviewResult): ReportPreviewSection[] {
+  const rows = controls.flatMap(({ code, title, review }) =>
+    review?.result === result
+      ? [
+          {
+            control: `${code} ${title}`,
+            documents: review.documents.map((document) => document.title).join(', ') || '—',
+            note: review.note || '—',
+            reviewed: `${review.reviewedBy}, ${formatUtc(review.reviewedAt)}`,
+          },
+        ]
+      : [],
+  );
+  if (rows.length === 0) {
     return [];
   }
   return [
@@ -74,12 +87,7 @@ function reviewSections(assessmentId: number, result: ReviewResult): ReportPrevi
         { key: 'note', label: 'Note' },
         { key: 'reviewed', label: 'Reviewed' },
       ],
-      rows: reviews.map((item) => ({
-        control: `${item.code} ${item.title}`,
-        documents: item.documents.map((document) => document.title).join(', ') || '—',
-        note: item.note || '—',
-        reviewed: `${item.reviewedBy}, ${formatUtc(item.reviewedAt ?? '')}`,
-      })),
+      rows,
     },
   ];
 }
@@ -174,6 +182,8 @@ export function buildAssessmentFindingsPreview(query: ReportQuery): ReportPrevie
     });
   }
 
+  const controls = listAssessedControls(assessment.id);
+  const results: ReviewResult[] = outcome === 'pass' ? ['compliant'] : ['not_compliant', 'partial'];
   const limitedMethods = limitedMethodsLabel(assessment.methods);
   const subtitle = [
     `Assessment ${assessment.seriesNumber}`,
@@ -189,7 +199,7 @@ export function buildAssessmentFindingsPreview(query: ReportQuery): ReportPrevie
     preparedBy: preparedBy(),
     sections: [
       ...grouped.values(),
-      ...reviewSections(assessment.id, outcome === 'pass' ? 'met' : 'not_met'),
+      ...results.flatMap((result) => reviewSections(controls, result)),
       ...notApplicableSections(listNotApplicable(assessment.id)),
     ],
   };

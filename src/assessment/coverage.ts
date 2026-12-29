@@ -1,5 +1,4 @@
 import { getDb } from '../db/client';
-import { clearReview } from './control-reviews';
 
 /**
  * Lists the checks to do: every enabled check that applies to each device in the assessment,
@@ -59,13 +58,13 @@ export function recordControlsForOpenAssessments(): void {
 
 /**
  * Updates assessments in progress after a control is marked Not applicable, or unmarked.
- * Marking removes the control's checks and review from them, and unmarking adds them back empty.
+ * Marking removes the control's checks from them, and unmarking adds the checks back empty.
  */
 export function updateOpenAssessments(controlId: number, applies: boolean): void {
   const db = getDb();
   const open = db
     .prepare(
-      `SELECT a.id, c.id AS review_id FROM assessments a
+      `SELECT a.id FROM assessments a
          JOIN assessment_controls c ON c.assessment_id = a.id
         WHERE a.finished_at IS NULL AND c.control_id = ?`,
     )
@@ -82,7 +81,6 @@ export function updateOpenAssessments(controlId: number, applies: boolean): void
     if (applies) {
       addChecks(assessmentId, controlId);
     } else {
-      clearReview(Number(row.review_id));
       db.prepare(
         `DELETE FROM assessment_results
           WHERE assessment_device_id IN (SELECT id FROM assessment_devices WHERE assessment_id = ?)

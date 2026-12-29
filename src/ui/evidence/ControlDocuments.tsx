@@ -1,70 +1,71 @@
-import { useEffect, useState } from 'react';
+import { useState } from 'react';
 import { toast } from 'sonner';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
-import type { ControlDocument, DocumentListResult } from '../../shared/evidence-types';
+import type { ControlDocument, DocumentChangeResult } from '../../shared/evidence-types';
 import { DOCUMENT_TYPE_LABELS } from '../../shared/evidence-types';
 import { ConfirmButton } from '../assessments/ConfirmButton';
 import { AddDocumentDialog } from './AddDocumentDialog';
+import { DocumentControlsDialog } from './DocumentControlsDialog';
 import { DocumentVersionLine } from './DocumentVersionLine';
+import { ExistingDocumentDialog } from './ExistingDocumentDialog';
 
 type ControlDocumentsProps = {
   controlId: number;
+  documents: ControlDocument[];
   isAdmin: boolean;
-  /** Called after a document is added, replaced or removed. */
   onChange: () => void;
 };
 
-/** A control's current documents. Everyone can upload, and administrators can remove. */
-export function ControlDocuments({ controlId, isAdmin, onChange }: ControlDocumentsProps) {
-  const [documents, setDocuments] = useState<ControlDocument[] | null>(null);
-  const [adding, setAdding] = useState(false);
+function removeDescription(document: ControlDocument): string {
+  return document.controls.length > 1
+    ? 'It is removed from this control only. Its other controls keep it.'
+    : 'Its files are deleted, unless a compliance result was based on one of them.';
+}
 
-  useEffect(() => {
-    let current = true;
-    setDocuments(null);
-    void window.netxscan.listDocuments(controlId).then((result) => {
-      if (!current) {
-        return;
-      }
-      if (result.ok) {
-        setDocuments(result.documents);
-      } else {
-        toast.error(result.error);
-      }
-    });
-    return () => {
-      current = false;
-    };
-  }, [controlId]);
+/** Everyone can add and replace documents. Only administrators can remove them. */
+export function ControlDocuments({
+  controlId,
+  documents,
+  isAdmin,
+  onChange,
+}: ControlDocumentsProps) {
+  const [dialog, setDialog] = useState<'upload' | 'existing' | null>(null);
+  const [linking, setLinking] = useState<ControlDocument | null>(null);
 
-  const changed = (next: ControlDocument[]) => {
-    setDocuments(next);
-    onChange();
-  };
-
-  const apply = async (request: Promise<DocumentListResult>, success: string) => {
+  const apply = async (request: Promise<DocumentChangeResult>, success: string) => {
     const result = await request;
     if (!result.ok) {
       toast.error(result.error);
     } else if (!result.cancelled) {
       toast.success(success);
-      changed(result.documents);
+      onChange();
     }
+  };
+
+  const closeAfterChange = () => {
+    setDialog(null);
+    setLinking(null);
+    onChange();
   };
 
   return (
     <section className="space-y-3">
-      <div className="flex items-center justify-between gap-4">
+      <div className="flex flex-wrap items-center justify-between gap-2">
         <h3 className="text-sm font-semibold">Documents</h3>
-        <Button size="sm" variant="outline" onClick={() => setAdding(true)}>
-          Upload document
-        </Button>
+        <span className="flex gap-2">
+          <Button size="sm" variant="outline" onClick={() => setDialog('existing')}>
+            Use existing document
+          </Button>
+          <Button size="sm" onClick={() => setDialog('upload')}>
+            Upload document
+          </Button>
+        </span>
       </div>
-      {documents?.length === 0 ? (
+      {documents.length === 0 ? (
         <p className="text-sm text-muted-foreground">No documents yet.</p>
       ) : null}
-      {documents?.map((document) => {
+      {documents.map((document) => {
         const [latest, ...earlier] = document.versions;
         return (
           <div key={document.id} className="space-y-1 rounded-md border p-3">
@@ -74,6 +75,9 @@ export function ControlDocuments({ controlId, isAdmin, onChange }: ControlDocume
                 <Badge variant="secondary">{DOCUMENT_TYPE_LABELS[document.type]}</Badge>
               </span>
               <span className="flex gap-2">
+                <Button size="sm" variant="outline" onClick={() => setLinking(document)}>
+                  Controls
+                </Button>
                 <Button
                   size="sm"
                   variant="outline"
@@ -93,11 +97,11 @@ export function ControlDocuments({ controlId, isAdmin, onChange }: ControlDocume
                     variant="outline"
                     destructive
                     title={`Remove ${document.title}?`}
-                    description="Its files are deleted. If an assessment used one of them, they are kept so that assessment can still open them."
+                    description={removeDescription(document)}
                     confirmLabel="Remove"
                     onConfirm={() =>
                       void apply(
-                        window.netxscan.removeDocument(document.id),
+                        window.netxscan.removeDocument(document.id, controlId),
                         `${document.title} removed.`,
                       )
                     }
@@ -106,6 +110,9 @@ export function ControlDocuments({ controlId, isAdmin, onChange }: ControlDocume
               </span>
             </div>
             <DocumentVersionLine version={latest} />
+            <p className="text-xs text-muted-foreground">
+              Used for {document.controls.map((control) => control.code).join(', ')}
+            </p>
             {earlier.length > 0 ? (
               <details className="text-xs text-muted-foreground">
                 <summary className="cursor-pointer">Earlier versions ({earlier.length})</summary>
@@ -119,14 +126,26 @@ export function ControlDocuments({ controlId, isAdmin, onChange }: ControlDocume
           </div>
         );
       })}
-      {adding ? (
+      {dialog === 'upload' ? (
         <AddDocumentDialog
           controlId={controlId}
-          onClose={() => setAdding(false)}
-          onAdded={(next) => {
-            setAdding(false);
-            changed(next);
-          }}
+          onClose={() => setDialog(null)}
+          onAdded={closeAfterChange}
+        />
+      ) : null}
+      {dialog === 'existing' ? (
+        <ExistingDocumentDialog
+          controlId={controlId}
+          onClose={() => setDialog(null)}
+          onAdded={closeAfterChange}
+        />
+      ) : null}
+      {linking ? (
+        <DocumentControlsDialog
+          document={linking}
+          isAdmin={isAdmin}
+          onClose={() => setLinking(null)}
+          onSaved={closeAfterChange}
         />
       ) : null}
     </section>

@@ -1,6 +1,6 @@
-import type { RecordedDocument } from './evidence-types';
 import type { ControlCategory, NotApplicable, ScriptRunner } from './adhics-types';
 import { METHOD_LABELS } from './adhics-types';
+import type { ControlReview } from './evidence-types';
 
 export type AssessmentType = 'full' | 'device';
 export type RecheckScope = 'all' | 'failed';
@@ -31,19 +31,17 @@ export type ResultCounts = {
   notAssessed: number;
 };
 
-/** An administrator's decision after reading a control's documents. */
-export type ReviewResult = 'met' | 'not_met';
-
-export const REVIEW_RESULT_LABELS: Record<ReviewResult, string> = {
-  met: 'Met',
-  not_met: 'Not met',
-};
-
 export type ReviewCounts = {
-  met: number;
-  notMet: number;
+  compliant: number;
+  partial: number;
+  notCompliant: number;
   notReviewed: number;
 };
+
+/** How many controls have a result, whatever it is. */
+export function reviewedCount(counts: ReviewCounts): number {
+  return counts.compliant + counts.partial + counts.notCompliant;
+}
 
 export type AssessmentSummary = {
   id: number;
@@ -97,33 +95,23 @@ export type NotApplicableControl = NotApplicable & {
   title: string;
 };
 
-/** The supporting documents are recorded when the assessment finishes. */
-export type AssessedNotApplicable = NotApplicableControl & { documents: RecordedDocument[] };
-
-export type ControlReview = {
-  id: number;
+/** A control that is proven with documents, with its result on the ADHICS page. */
+export type AssessedControl = {
   controlId: number;
   code: string;
   title: string;
   requirement: string;
-  /** A service the control depends on, such as Telehealth. */
-  dependsOn: string | null;
   /** A technical control has checks too. Its review covers only the documents. */
   technical: boolean;
-  result: ReviewResult | null;
-  note: string;
-  reviewedBy: string | null;
-  reviewedAt: string | null;
-  /** The documents as they were when the control was reviewed, or the assessment finished. */
-  documents: RecordedDocument[];
-  /** True when documents were added, replaced or removed after the review. */
-  documentsChanged: boolean;
+  /** Null when it was not reviewed. */
+  review: ControlReview | null;
 };
 
 export type AssessmentDetail = AssessmentSummary & {
   devices: AssessmentDevice[];
-  reviews: ControlReview[];
-  notApplicable: AssessedNotApplicable[];
+  /** Empty for a one-device recheck. */
+  controls: AssessedControl[];
+  notApplicable: NotApplicableControl[];
 };
 
 export type StartOverview = {

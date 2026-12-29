@@ -6,6 +6,7 @@ const VIEWS = [
   'applicable_controls',
   'scoped_controls',
   'location_names',
+  'current_reviews',
   'current_documents',
 ];
 
@@ -17,7 +18,9 @@ export function dropViews(db: AppDatabase): void {
 /**
  * The rules for what counts, each written once:
  * - location_names: each location with its branch, and the full name shown to people.
- * - current_documents: the newest version of each document that has not been removed.
+ * - current_documents: the newest version of each document, for each control it belongs to.
+ * - current_reviews: the newest compliance result of each control, and whether its documents
+ *   changed since.
  * - scoped_controls: controls in the ADHICS categories the facility uses.
  * - applicable_controls: the same, without those marked Not applicable.
  * - applicable_checks: each check paired with each device whose type it applies to.
@@ -33,11 +36,22 @@ export function createViews(db: AppDatabase): void {
         JOIN branches b ON b.id = l.branch_id;
 
     CREATE VIEW current_documents AS
-      SELECT d.id AS document_id, d.control_id, MAX(v.id) AS version_id
-        FROM control_documents d
-        JOIN document_versions v ON v.document_id = d.id
-       WHERE d.removed_at IS NULL
-       GROUP BY d.id;
+      SELECT dc.document_id, dc.control_id, MAX(v.id) AS version_id
+        FROM document_controls dc
+        JOIN document_versions v ON v.document_id = dc.document_id
+       GROUP BY dc.document_id, dc.control_id;
+
+    CREATE VIEW current_reviews AS
+      SELECT r.*,
+             EXISTS (
+               SELECT version_id FROM current_documents WHERE control_id = r.control_id
+               EXCEPT SELECT version_id FROM review_documents WHERE review_id = r.id
+             ) OR EXISTS (
+               SELECT version_id FROM review_documents WHERE review_id = r.id
+               EXCEPT SELECT version_id FROM current_documents WHERE control_id = r.control_id
+             ) AS documents_changed
+        FROM control_reviews r
+       WHERE r.id = (SELECT MAX(id) FROM control_reviews WHERE control_id = r.control_id);
 
     CREATE VIEW scoped_controls AS
       SELECT * FROM adhics_controls

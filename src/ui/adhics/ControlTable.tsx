@@ -10,6 +10,7 @@ import {
 } from '@/components/ui/table';
 import type { AdhicsControl } from '../../shared/adhics-types';
 import { CATEGORY_LABELS } from '../../shared/adhics-types';
+import { ReviewBadge } from '../evidence/ReviewBadge';
 import { ConfirmButton } from '../assessments/ConfirmButton';
 
 type ControlTableProps = {
@@ -64,7 +65,17 @@ export function ControlTable({ controls, editing, onOpen, onEdit, onDelete }: Co
                 {control.technical ? 'Technical' : 'Non-technical'}
               </Badge>
             </TableCell>
-            <TableCell>{proof(control)}</TableCell>
+            <TableCell>
+              {proof(control)}
+              {control.review && !control.notApplicable ? (
+                <div className="mt-1 space-y-1">
+                  <ReviewBadge result={control.review.result} />
+                  {control.review.documentsChanged ? (
+                    <p className="text-xs text-amber-900">Documents changed since</p>
+                  ) : null}
+                </div>
+              ) : null}
+            </TableCell>
             <TableCell>{control.findingCount || 'None'}</TableCell>
             <TableCell>
               <div className="flex justify-end gap-2">

@@ -56,6 +56,14 @@ const FILTERS: Record<string, { label: string; matches: (control: AdhicsControl)
       !control.notApplicable &&
       control.documentCount === 0,
   },
+  notReviewed: {
+    label: 'Documents to review',
+    matches: (control) =>
+      (!control.technical || control.needsEvidence) &&
+      !control.notApplicable &&
+      control.documentCount > 0 &&
+      (control.review === null || control.review.documentsChanged),
+  },
   notApplicable: {
     label: 'Not applicable',
     matches: (control) => control.notApplicable !== null,
@@ -320,7 +328,7 @@ export function AdhicsPanel({ session, onOpenScripts }: AdhicsPanelProps) {
           isAdmin={isAdmin}
           onSave={(request, success) => void save(request, success)}
           onOpenChecks={onOpenScripts}
-          onDocumentsChange={() => void load()}
+          onEvidenceChange={() => void load()}
           onClose={() => setOpenedId(null)}
         />
       ) : null}

@@ -2,15 +2,16 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { deleteControl } from '../adhics/repository';
-import { finishAssessment, reviewControl, startAssessment } from '../assessment/repository';
 import { getDb } from '../db/client';
 import { openTestDatabase } from '../db/test-database';
+import { saveControlReview } from './control-reviews';
 import {
   addDocument,
   documentFilePath,
   listDocuments,
   removeDocument,
   replaceDocument,
+  setDocumentControls,
 } from './documents';
 
 let cleanUp: () => void;
@@ -23,8 +24,13 @@ function sourceFile(name: string, content: string | Buffer = '%PDF-1.7 policy'):
   return filePath;
 }
 
+function idOf(code: string): number {
+  return Number(getDb().prepare('SELECT id FROM adhics_controls WHERE code = ?').get(code)?.id);
+}
+
 function upload(name = 'leave policy.pdf', title = '') {
-  return addDocument({ controlId, title, type: 'policy', sourcePath: sourceFile(name) }, 'support');
+  addDocument({ controlId, title, type: 'policy', sourcePath: sourceFile(name) }, 'support');
+  return listDocuments(controlId);
 }
 
 function storedFiles(): string[] {
@@ -34,9 +40,7 @@ function storedFiles(): string[] {
 
 beforeEach(async () => {
   ({ cleanUp } = await openTestDatabase());
-  getDb().exec(`INSERT INTO assets (ipv4, created_at, updated_at) VALUES ('10.0.0.1', '', '')`);
-  const control = getDb().prepare(`SELECT id FROM adhics_controls WHERE code = 'HR 1.1'`).get();
-  controlId = Number(control?.id);
+  controlId = idOf('HR 1.1');
 });
 
 afterEach(() => cleanUp());
@@ -54,7 +58,8 @@ describe('uploading', () => {
 
   it('keeps earlier versions when a document is replaced', () => {
     const [document] = upload('v1.pdf', 'HR policy');
-    const [replaced] = replaceDocument(document.id, sourceFile('v2.pdf', '%PDF second'), 'admin');
+    replaceDocument(document.id, sourceFile('v2.pdf', '%PDF second'), 'admin');
+    const [replaced] = listDocuments(controlId);
 
     expect(replaced.title).toBe('HR policy');
     expect(replaced.versions.map((version) => version.fileName)).toEqual(['v2.pdf', 'v1.pdf']);
@@ -85,28 +90,64 @@ describe('uploading', () => {
   });
 });
 
+describe('one document for several controls', () => {
+  it('shows it, and each new version, on every control', () => {
+    const [document] = upload();
+    const other = idOf('HR 2.1');
+    setDocumentControls(document.id, [controlId, other], false);
+    replaceDocument(document.id, sourceFile('v2.pdf'), 'admin');
+
+    const [shared] = listDocuments(other);
+    expect(shared.controls.map((control) => control.code)).toEqual(['HR 1.1', 'HR 2.1']);
+    expect(shared.versions[0].fileName).toBe('v2.pdf');
+    expect(listDocuments(controlId)).toEqual([shared]);
+  });
+
+  it('lets only administrators take a control away', () => {
+    const [document] = upload();
+    const other = idOf('HR 2.1');
+    expect(() => setDocumentControls(document.id, [other], false)).toThrow(/administrator/);
+    expect(listDocuments(other)).toEqual([]);
+    setDocumentControls(document.id, [other], true);
+    expect(listDocuments(controlId)).toEqual([]);
+    expect(() => setDocumentControls(document.id, [], true)).toThrow(/at least one/);
+  });
+
+  it('stays on the other controls when removed from one', () => {
+    const [document] = upload();
+    const other = idOf('HR 2.1');
+    setDocumentControls(document.id, [controlId, other], false);
+    removeDocument(document.id, controlId);
+    expect(listDocuments(controlId)).toEqual([]);
+    expect(listDocuments(other)).toHaveLength(1);
+    expect(storedFiles()).toHaveLength(1);
+  });
+});
+
 describe('removing', () => {
-  it('deletes the files of a document no assessment used', () => {
+  it('deletes the files of a document no review used', () => {
     const [document] = upload();
     replaceDocument(document.id, sourceFile('v2.pdf'), 'admin');
     expect(storedFiles()).toHaveLength(2);
-    expect(removeDocument(document.id)).toEqual([]);
+    removeDocument(document.id, controlId);
+    expect(listDocuments(controlId)).toEqual([]);
     expect(storedFiles()).toEqual([]);
   });
 
-  it('keeps the files of a document an assessment used', () => {
+  it('keeps the files of a document a review used', () => {
     const [document] = upload();
-    const assessment = startAssessment({ type: 'full' }, 'admin');
-    const review = assessment.reviews.find((item) => item.controlId === controlId);
-    reviewControl(review?.id ?? 0, { result: 'met', note: '' }, 'admin');
-    finishAssessment(assessment.id);
-
-    expect(removeDocument(document.id)).toEqual([]);
+    saveControlReview(controlId, { result: 'compliant', note: '' }, 'admin');
+    removeDocument(document.id, controlId);
+    expect(listDocuments(controlId)).toEqual([]);
     expect(fs.existsSync(documentFilePath(document.versions[0].id))).toBe(true);
+    expect(() => replaceDocument(document.id, sourceFile('v2.pdf'), 'admin')).toThrow(/not found/);
   });
 
-  it('refuses to delete a control that has documents', () => {
+  it('refuses to delete a control that has documents or a result', () => {
     upload();
-    expect(() => deleteControl(controlId)).toThrow(/documents were uploaded/);
+    expect(() => deleteControl(controlId)).toThrow(/documents or a result/);
+    const other = idOf('HR 2.1');
+    saveControlReview(other, { result: 'not_compliant', note: '' }, 'admin');
+    expect(() => deleteControl(other)).toThrow(/documents or a result/);
   });
 });

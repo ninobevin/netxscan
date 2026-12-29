@@ -18,13 +18,13 @@ import {
   SelectTrigger,
   SelectValue,
 } from '@/components/ui/select';
-import type { ControlDocument, DocumentType } from '../../shared/evidence-types';
+import type { DocumentType } from '../../shared/evidence-types';
 import { DOCUMENT_TYPE_LABELS } from '../../shared/evidence-types';
 
 type AddDocumentDialogProps = {
   controlId: number;
   onClose: () => void;
-  onAdded: (documents: ControlDocument[]) => void;
+  onAdded: () => void;
 };
 
 export function AddDocumentDialog({ controlId, onClose, onAdded }: AddDocumentDialogProps) {
@@ -42,7 +42,7 @@ export function AddDocumentDialog({ controlId, onClose, onAdded }: AddDocumentDi
     }
     if (!result.cancelled) {
       toast.success('Document uploaded.');
-      onAdded(result.documents);
+      onAdded();
     }
   };
 

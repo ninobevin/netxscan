@@ -16,31 +16,55 @@ export function mapVersion(row: Row): DocumentVersion {
   };
 }
 
-/** A control's documents with every version. Removed documents are left out. */
-export function listDocuments(controlId: number): ControlDocument[] {
+function controlsByDocument(): Map<number, ControlDocument['controls']> {
+  const controls = new Map<number, ControlDocument['controls']>();
+  const rows = getDb()
+    .prepare(
+      `SELECT dc.document_id, c.id, c.code FROM document_controls dc
+         JOIN adhics_controls c ON c.id = dc.control_id
+        ORDER BY c.id`,
+    )
+    .all();
+  for (const row of rows) {
+    const id = Number(row.document_id);
+    const control = { id: Number(row.id), code: String(row.code) };
+    controls.set(id, [...(controls.get(id) ?? []), control]);
+  }
+  return controls;
+}
+
+/** Every document that belongs to a control, with every version. */
+export function listAllDocuments(): ControlDocument[] {
+  const controls = controlsByDocument();
   const documents = new Map<number, ControlDocument>();
   const rows = getDb()
     .prepare(
       `SELECT d.id, d.title, d.type, v.id AS version_id, v.file_name, v.size_bytes, v.added_by,
               v.added_at
-         FROM control_documents d
+         FROM documents d
          JOIN document_versions v ON v.document_id = d.id
-        WHERE d.control_id = ? AND d.removed_at IS NULL
         ORDER BY d.title, d.id, v.id DESC`,
     )
-    .all(controlId);
+    .all();
   for (const row of rows) {
     const id = Number(row.id);
     const document = documents.get(id) ?? {
       id,
       title: String(row.title),
       type: row.type as DocumentType,
+      controls: controls.get(id) ?? [],
       versions: [],
     };
     document.versions.push(mapVersion(row));
     documents.set(id, document);
   }
-  return [...documents.values()];
+  return [...documents.values()].filter((document) => document.controls.length > 0);
+}
+
+export function listDocuments(controlId: number): ControlDocument[] {
+  return listAllDocuments().filter((document) =>
+    document.controls.some((control) => control.id === controlId),
+  );
 }
 
 function insertVersion(documentId: number, file: StoredFile, username: string): void {
@@ -71,11 +95,11 @@ function saveWithFile(sourcePath: string, save: (file: StoredFile) => void): voi
   }
 }
 
-/** Adds a document to a control. Without a title, the file name is used. */
+/** Adds a document to a control and returns its id. Without a title, the file name is used. */
 export function addDocument(
   input: { controlId: number; title: string; type: DocumentType; sourcePath: string },
   username: string,
-): ControlDocument[] {
+): number {
   if (!(input.type in DOCUMENT_TYPE_LABELS)) {
     throw new Error('Choose what kind of document this is.');
   }
@@ -83,64 +107,95 @@ export function addDocument(
     throw new Error('Control not found.');
   }
   const title = input.title.trim() || path.parse(input.sourcePath).name;
+  let documentId = 0;
   saveWithFile(input.sourcePath, (file) => {
-    const { lastInsertRowid } = getDb()
-      .prepare('INSERT INTO control_documents (control_id, title, type) VALUES (?, ?, ?)')
-      .run(input.controlId, title, input.type);
-    insertVersion(lastInsertRowid, file, username);
+    documentId = getDb()
+      .prepare('INSERT INTO documents (title, type) VALUES (?, ?)')
+      .run(title, input.type).lastInsertRowid;
+    linkControl(documentId, input.controlId);
+    insertVersion(documentId, file, username);
   });
-  return listDocuments(input.controlId);
+  return documentId;
 }
 
-function requireDocument(documentId: number): { controlId: number } {
-  const row = getDb()
-    .prepare('SELECT control_id FROM control_documents WHERE id = ? AND removed_at IS NULL')
-    .get(documentId);
-  if (!row) {
+function linkControl(documentId: number, controlId: number): void {
+  getDb()
+    .prepare('INSERT OR IGNORE INTO document_controls (document_id, control_id) VALUES (?, ?)')
+    .run(documentId, controlId);
+}
+
+function unlinkControl(documentId: number, controlId: number): void {
+  getDb()
+    .prepare('DELETE FROM document_controls WHERE document_id = ? AND control_id = ?')
+    .run(documentId, controlId);
+}
+
+/** The controls a document belongs to. Throws if there are none, because it was removed. */
+function requireControlIds(documentId: number): number[] {
+  const rows = getDb()
+    .prepare('SELECT control_id FROM document_controls WHERE document_id = ?')
+    .all(documentId);
+  if (rows.length === 0) {
     throw new Error('Document not found.');
   }
-  return { controlId: Number(row.control_id) };
+  return rows.map((row) => Number(row.control_id));
 }
 
-/** Adds a new version of a document. Earlier versions are kept. */
-export function replaceDocument(
-  documentId: number,
-  sourcePath: string,
-  username: string,
-): ControlDocument[] {
-  const { controlId } = requireDocument(documentId);
+/** Adds a new version of a document, for every control it belongs to. */
+export function replaceDocument(documentId: number, sourcePath: string, username: string): void {
+  requireControlIds(documentId);
   saveWithFile(sourcePath, (file) => insertVersion(documentId, file, username));
-  return listDocuments(controlId);
+}
+
+/** Sets which controls a document is evidence for. Users can add controls but not take them away. */
+export function setDocumentControls(
+  documentId: number,
+  controlIds: number[],
+  canRemove: boolean,
+): void {
+  if (controlIds.length === 0) {
+    throw new Error('Choose at least one control.');
+  }
+  const removed = requireControlIds(documentId).filter((id) => !controlIds.includes(id));
+  if (removed.length > 0 && !canRemove) {
+    throw new Error('Only an administrator can remove a document from a control.');
+  }
+  const save = getDb().transaction(() => {
+    controlIds.forEach((id) => linkControl(documentId, id));
+    removed.forEach((id) => unlinkControl(documentId, id));
+  });
+  save(undefined);
 }
 
 /**
- * Removes a document from its control. Its files are deleted too, unless an assessment used one
- * of them. In that case it is only hidden, so the assessment can still open it.
+ * Removes a document from one control. After the last control, its files are deleted too, unless
+ * a review used one of them. Then they are kept, so assessments can still open them.
  */
-export function removeDocument(documentId: number): ControlDocument[] {
-  const { controlId } = requireDocument(documentId);
-  const db = getDb();
-  const usedInAssessment = db
+export function removeDocument(documentId: number, controlId: number): void {
+  const isLast = requireControlIds(documentId).every((id) => id === controlId);
+  unlinkControl(documentId, controlId);
+  if (isLast && !isUsedInReview(documentId)) {
+    deleteWithFiles(documentId);
+  }
+}
+
+function isUsedInReview(documentId: number): boolean {
+  const row = getDb()
     .prepare(
-      `SELECT 1 FROM assessment_documents a
-         JOIN document_versions v ON v.id = a.version_id
+      `SELECT 1 FROM review_documents r
+         JOIN document_versions v ON v.id = r.version_id
         WHERE v.document_id = ? LIMIT 1`,
     )
     .get(documentId);
-  if (usedInAssessment) {
-    db.prepare('UPDATE control_documents SET removed_at = ? WHERE id = ?').run(
-      new Date().toISOString(),
-      documentId,
-    );
-  } else {
-    const storedNames = db
-      .prepare('SELECT stored_name FROM document_versions WHERE document_id = ?')
-      .all(documentId)
-      .map((row) => String(row.stored_name));
-    storedNames.forEach(deleteStoredFile);
-    db.prepare('DELETE FROM control_documents WHERE id = ?').run(documentId);
-  }
-  return listDocuments(controlId);
+  return row !== undefined;
+}
+
+function deleteWithFiles(documentId: number): void {
+  const db = getDb();
+  db.prepare('SELECT stored_name FROM document_versions WHERE document_id = ?')
+    .all(documentId)
+    .forEach((row) => deleteStoredFile(String(row.stored_name)));
+  db.prepare('DELETE FROM documents WHERE id = ?').run(documentId);
 }
 
 /** Full path of an uploaded file, for opening it. */
@@ -154,12 +209,15 @@ export function documentFilePath(versionId: number): string {
   return storedFilePath(String(row.stored_name));
 }
 
-/** Call before deleting a control, so its documents are not lost. */
-export function requireNoDocuments(controlId: number): void {
+/** Call before deleting a control, so its documents and results are not lost. */
+export function requireNoEvidence(controlId: number): void {
   const row = getDb()
-    .prepare('SELECT 1 FROM control_documents WHERE control_id = ? LIMIT 1')
-    .get(controlId);
+    .prepare(
+      `SELECT 1 FROM document_controls WHERE control_id = ?
+        UNION ALL SELECT 1 FROM control_reviews WHERE control_id = ? LIMIT 1`,
+    )
+    .get(controlId, controlId);
   if (row) {
-    throw new Error('Cannot delete this control, because documents were uploaded for it.');
+    throw new Error('Cannot delete this control, because it has documents or a result.');
   }
 }

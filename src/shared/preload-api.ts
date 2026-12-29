@@ -1,4 +1,10 @@
-import type { DocumentListResult, DocumentType } from './evidence-types';
+import type {
+  ControlReviewResult,
+  DocumentChangeResult,
+  DocumentListResult,
+  DocumentType,
+  ReviewResult,
+} from './evidence-types';
 import type {
   LoginResult,
   PublicSession,
@@ -45,7 +51,6 @@ import type {
   ManualResult,
   NotCheckedReason,
   ResultHistoryResult,
-  ReviewResult,
   StartAssessmentInput,
   StartOverviewResult,
 } from './assessment-types';
@@ -151,23 +156,28 @@ export type NetXScanApi = {
     deviceId: number,
     reason: NotCheckedReason | null,
   ) => Promise<AssessmentDetailResult>;
-  reviewControl: (
-    reviewId: number,
-    input: { result: ReviewResult | null; note: string },
-  ) => Promise<AssessmentDetailResult>;
   finishAssessment: (id: number) => Promise<AssessmentDetailResult>;
   discardAssessment: (id: number) => Promise<AssessmentListResult>;
   listDocuments: (controlId: number) => Promise<DocumentListResult>;
+  listAllDocuments: () => Promise<DocumentListResult>;
   /** Asks for a file, then adds it to the control. */
   addDocument: (input: {
     controlId: number;
     title: string;
     type: DocumentType;
-  }) => Promise<DocumentListResult>;
+  }) => Promise<DocumentChangeResult>;
   /** Asks for a file, then adds it as a new version. */
-  replaceDocument: (id: number) => Promise<DocumentListResult>;
-  removeDocument: (id: number) => Promise<DocumentListResult>;
+  replaceDocument: (id: number) => Promise<DocumentChangeResult>;
+  /** Sets which controls a document is evidence for. Only an administrator can take one away. */
+  setDocumentControls: (id: number, controlIds: number[]) => Promise<DocumentChangeResult>;
+  /** Removes a document from one control. */
+  removeDocument: (id: number, controlId: number) => Promise<DocumentChangeResult>;
   openDocument: (versionId: number) => Promise<OkError>;
+  getControlReview: (controlId: number) => Promise<ControlReviewResult>;
+  saveControlReview: (
+    controlId: number,
+    input: { result: ReviewResult; note: string },
+  ) => Promise<ControlReviewResult>;
   listCurrentResults: () => Promise<CurrentResultListResult>;
   listResultHistory: (assetId: number, scriptId: number) => Promise<ResultHistoryResult>;
   listFindings: () => Promise<AdhicsFindingListResult>;

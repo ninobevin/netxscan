@@ -1,10 +1,11 @@
 import { Badge } from '@/components/ui/badge';
-import type { ReviewResult } from '../../shared/assessment-types';
-import { REVIEW_RESULT_LABELS } from '../../shared/assessment-types';
+import type { ReviewResult } from '../../shared/evidence-types';
+import { REVIEW_RESULT_LABELS } from '../../shared/evidence-types';
 
 const COLORS: Record<ReviewResult, string> = {
-  met: 'bg-emerald-100 text-emerald-900',
-  not_met: 'bg-red-100 text-red-900',
+  compliant: 'bg-emerald-100 text-emerald-900',
+  partial: 'bg-amber-100 text-amber-900',
+  not_compliant: 'bg-red-100 text-red-900',
 };
 
 type ReviewBadgeProps = {

@@ -2,14 +2,17 @@ import { BrowserWindow, dialog, ipcMain, shell } from 'electron';
 import { requireAppSession, requireRole } from '../auth/session';
 import { errorMessage } from '../ipc/error-message';
 import { asBody, asNumber, asString } from '../ipc/payload';
-import type { ControlDocument, DocumentType } from '../shared/evidence-types';
+import type { DocumentType, ReviewResult } from '../shared/evidence-types';
 import { ipcChannels } from '../shared/ipc-channels';
+import { getControlReview, saveControlReview } from './control-reviews';
 import {
   addDocument,
   documentFilePath,
+  listAllDocuments,
   listDocuments,
   removeDocument,
   replaceDocument,
+  setDocumentControls,
 } from './documents';
 import { ALLOWED_EXTENSIONS } from './file-store';
 
@@ -40,15 +43,24 @@ async function chooseFile(): Promise<string | null> {
   return chosen.canceled ? null : (chosen.filePaths[0] ?? null);
 }
 
-async function upload(save: (sourcePath: string) => ControlDocument[]): Promise<object> {
+async function upload(save: (sourcePath: string) => void): Promise<object> {
   const sourcePath = await chooseFile();
-  return sourcePath ? { documents: save(sourcePath) } : { documents: [], cancelled: true };
+  if (!sourcePath) {
+    return { cancelled: true };
+  }
+  save(sourcePath);
+  return {};
 }
 
 export function registerEvidenceIpc(): void {
   handle(ipcChannels.documentList, (payload) => {
     requireAppSession();
     return { documents: listDocuments(asNumber(payload.controlId) ?? 0) };
+  });
+
+  handle(ipcChannels.documentListAll, () => {
+    requireAppSession();
+    return { documents: listAllDocuments() };
   });
 
   handle(ipcChannels.documentAdd, (payload) => {
@@ -73,9 +85,34 @@ export function registerEvidenceIpc(): void {
     );
   });
 
+  handle(ipcChannels.documentSetControls, (payload) => {
+    const { role } = requireAppSession();
+    const ids = Array.isArray(payload.controlIds) ? payload.controlIds : [];
+    setDocumentControls(
+      asNumber(payload.id) ?? 0,
+      ids.map((id) => asNumber(id) ?? 0),
+      role === 'administrator',
+    );
+    return {};
+  });
+
   handle(ipcChannels.documentRemove, (payload) => {
     requireRole('administrator');
-    return { documents: removeDocument(asNumber(payload.id) ?? 0) };
+    removeDocument(asNumber(payload.id) ?? 0, asNumber(payload.controlId) ?? 0);
+    return {};
+  });
+
+  handle(ipcChannels.reviewGet, (payload) => {
+    requireAppSession();
+    return { review: getControlReview(asNumber(payload.controlId) ?? 0) };
+  });
+
+  handle(ipcChannels.reviewSave, (payload) => {
+    const { username } = requireRole('administrator');
+    const controlId = asNumber(payload.controlId) ?? 0;
+    const input = { result: asString(payload.result) as ReviewResult, note: asString(payload.note) };
+    saveControlReview(controlId, input, username);
+    return { review: getControlReview(controlId) };
   });
 
   handle(ipcChannels.documentOpen, async (payload) => {

@@ -13,13 +13,17 @@ import type {
   AssessmentDevice,
 } from '../../shared/assessment-types';
 import { LEVEL_LABELS } from '../../shared/adhics-types';
-import { limitedMethodsLabel, NOT_CHECKED_REASON_LABELS } from '../../shared/assessment-types';
+import {
+  limitedMethodsLabel,
+  NOT_CHECKED_REASON_LABELS,
+  reviewedCount,
+} from '../../shared/assessment-types';
 import { NotApplicableDialog, type NotApplicableTarget } from '../adhics/NotApplicableDialog';
 import { ConfirmButton } from './ConfirmButton';
-import { ControlReviews } from './ControlReviews';
 import { DeviceChecks } from './DeviceChecks';
 import { deviceLabel, formatDateTime } from './format';
 import { NotApplicableCard } from './NotApplicableCard';
+import { PoliciesAndEvidence } from './PoliciesAndEvidence';
 import { ReviewCountBadges } from './ReviewCountBadges';
 import { ResultCountBadges } from './ResultCountBadges';
 
@@ -63,8 +67,8 @@ export function AssessmentDetailView({
   const { pass, fail, error, notAssessed } = assessment.counts;
   const done = pass + fail + error;
   const total = done + notAssessed;
-  const { met, notMet, notReviewed } = assessment.reviewCounts;
-  const reviewed = met + notMet;
+  const { notReviewed } = assessment.reviewCounts;
+  const reviewed = reviewedCount(assessment.reviewCounts);
   const reviewTotal = reviewed + notReviewed;
 
   const apply = async (request: Promise<AssessmentDetailResult>, success?: string) => {
@@ -100,7 +104,7 @@ export function AssessmentDetailView({
 
   const missing = [
     ...(notAssessed > 0 ? [`${notAssessed} of ${total} checks have no result.`] : []),
-    ...(notReviewed > 0 ? [`${notReviewed} of ${reviewTotal} controls are not reviewed.`] : []),
+    ...(notReviewed > 0 ? [`${notReviewed} of ${reviewTotal} controls have no compliance result.`] : []),
   ];
   const finishDescription = [
     ...missing,
@@ -142,7 +146,7 @@ export function AssessmentDetailView({
               />
               <ConfirmButton
                 label="Finish"
-                disabled={done + reviewed === 0}
+                disabled={done === 0}
                 title={`Finish ${assessment.seriesNumber}?`}
                 description={finishDescription}
                 confirmLabel="Finish assessment"
@@ -168,17 +172,17 @@ export function AssessmentDetailView({
             <>
               <div className="flex flex-wrap items-center justify-between gap-2 pt-2 text-sm">
                 <span>
-                  {reviewed} of {reviewTotal} controls reviewed
+                  {reviewed} of {reviewTotal} controls have a compliance result
                 </span>
                 <ReviewCountBadges counts={assessment.reviewCounts} />
               </div>
-              <Progress value={(reviewed / reviewTotal) * 100} aria-label="Controls reviewed" />
+              <Progress value={(reviewed / reviewTotal) * 100} aria-label="Controls with a result" />
             </>
           ) : null}
         </CardContent>
       </Card>
       <Tabs defaultValue="devices">
-        {assessment.reviews.length > 0 ? (
+        {assessment.controls.length > 0 ? (
           <TabsList>
             <TabsTrigger value="devices">Devices</TabsTrigger>
             <TabsTrigger value="documents">Policies and evidence</TabsTrigger>
@@ -239,22 +243,9 @@ export function AssessmentDetailView({
           </div>
         </TabsContent>
         <TabsContent value="documents">
-          <ControlReviews
-            reviews={assessment.reviews}
+          <PoliciesAndEvidence
+            controls={assessment.controls}
             finished={assessment.finishedAt !== null}
-            isAdmin={canEdit}
-            onReview={(reviewId, result, note) =>
-              void apply(window.netxscan.reviewControl(reviewId, { result, note }))
-            }
-            onMarkNotApplicable={(review) =>
-              setMarking({
-                id: review.controlId,
-                code: review.code,
-                title: review.title,
-                dependsOn: review.dependsOn,
-              })
-            }
-            onDocumentsChange={() => void apply(window.netxscan.getAssessment(assessment.id))}
           />
         </TabsContent>
       </Tabs>

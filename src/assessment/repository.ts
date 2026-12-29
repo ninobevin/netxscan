@@ -3,7 +3,6 @@ import { serviceDependency } from '../adhics/control-details';
 import { getFacilityLevel, mapNotApplicable } from '../adhics/control-settings';
 import type { ControlCategory, ScriptRunner } from '../shared/adhics-types';
 import type {
-  AssessedNotApplicable,
   AssessmentCheck,
   AssessmentDetail,
   AssessmentDevice,
@@ -16,19 +15,11 @@ import type {
   NotCheckedReason,
   RecheckScope,
   ResultHistoryEntry,
-  ReviewResult,
   StartAssessmentInput,
   StartOverview,
 } from '../shared/assessment-types';
 import { ALL_METHODS, NOT_CHECKED_REASON_LABELS } from '../shared/assessment-types';
-import {
-  countReviews,
-  documentsByControl,
-  findReviewAssessment,
-  listControlReviews,
-  recordUnreviewedDocuments,
-  saveReview,
-} from './control-reviews';
+import { countReviews, listAssessedControls, recordReviews } from '../evidence/control-reviews';
 import { addChecks, recordControls } from './coverage';
 import { applyResultToFinding } from './findings';
 
@@ -116,15 +107,12 @@ function mapNotApplicableControls(rows: Row[]): NotApplicableControl[] {
 }
 
 /** The controls marked Not applicable in an assessment, as they were when it was finished. */
-export function listNotApplicable(assessmentId: number): AssessedNotApplicable[] {
-  const documents = documentsByControl(assessmentId);
-  const rows = getDb()
-    .prepare('SELECT * FROM assessment_controls WHERE assessment_id = ? ORDER BY code')
-    .all(assessmentId);
-  return mapNotApplicableControls(rows).map((control) => ({
-    ...control,
-    documents: documents.get(control.code) ?? [],
-  }));
+export function listNotApplicable(assessmentId: number): NotApplicableControl[] {
+  return mapNotApplicableControls(
+    getDb()
+      .prepare('SELECT * FROM assessment_controls WHERE assessment_id = ? ORDER BY code')
+      .all(assessmentId),
+  );
 }
 
 /** The controls marked Not applicable now. */
@@ -187,7 +175,7 @@ export function getAssessment(id: number): AssessmentDetail {
   return {
     ...mapSummary(summary),
     devices,
-    reviews: listControlReviews(id),
+    controls: listAssessedControls(id),
     notApplicable: listNotApplicable(id),
   };
 }
@@ -264,7 +252,10 @@ function noChecksMessage(input: StartAssessmentInput, methods: ScriptRunner[]): 
   if (methods.length < ALL_METHODS.length) {
     return 'There are no checks of the chosen types to do. Choose more types of checks.';
   }
-  if (input.type === 'device' && input.scope === 'failed') {
+  if (input.type === 'full') {
+    return 'No checks apply to your devices. Set their device types, then add checks on the Checks page.';
+  }
+  if (input.scope === 'failed') {
     return 'This device has no failed checks to recheck.';
   }
   return 'No checks apply to this device. Set its device type, then add checks on the Checks page.';
@@ -308,9 +299,7 @@ export function startAssessment(input: StartAssessmentInput, startedBy: string):
     assetIds.forEach((assetId) => addDevice.run(assessmentId, assetId));
     recordControls(assessmentId);
     addChecks(assessmentId);
-    // A full assessment of every type can still review documents when no device has checks.
-    const checksRequired = input.type === 'device' || methods.length < ALL_METHODS.length;
-    if (checksRequired && countChecks(assessmentId) === 0) {
+    if (countChecks(assessmentId) === 0) {
       throw new Error(noChecksMessage(input, methods));
     }
     return assessmentId;
@@ -356,17 +345,6 @@ export function recordManualResult(
   return getAssessment(assessmentId);
 }
 
-/** Records an administrator's Met or Not met decision for a control. Null clears it. */
-export function reviewControl(
-  reviewId: number,
-  input: { result: ReviewResult | null; note: string },
-  username: string,
-): AssessmentDetail {
-  const assessmentId = requireInProgress(findReviewAssessment(reviewId), 'Control not found.');
-  saveReview(reviewId, input, username);
-  return getAssessment(assessmentId);
-}
-
 /** Says why the remaining checks on a device could not be done. */
 export function setNotCheckedReason(
   deviceId: number,
@@ -402,14 +380,14 @@ function requireAssessmentInProgress(id: number): void {
 /** Locks the assessment, then updates the findings its results changed. */
 export function finishAssessment(id: number): AssessmentDetail {
   requireAssessmentInProgress(id);
-  const { counts, reviewCounts } = getAssessment(id);
-  if (counts.pass + counts.fail + counts.error + reviewCounts.met + reviewCounts.notMet === 0) {
-    throw new Error('Mark at least one check or control before finishing.');
+  const { counts } = getAssessment(id);
+  if (counts.pass + counts.fail + counts.error === 0) {
+    throw new Error('Mark at least one check before finishing.');
   }
   const db = getDb();
   const finish = db.transaction(() => {
     const now = new Date().toISOString();
-    recordUnreviewedDocuments(id);
+    recordReviews(id);
     db.prepare('UPDATE assessments SET finished_at = ? WHERE id = ?').run(now, id);
     const changed = db
       .prepare(

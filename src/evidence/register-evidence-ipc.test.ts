@@ -5,8 +5,9 @@ import { clearSession, setSession } from '../auth/session';
 import { getDb } from '../db/client';
 import { openTestDatabase } from '../db/test-database';
 import type { UserRole } from '../shared/auth-types';
-import type { DocumentListResult } from '../shared/evidence-types';
+import type { DocumentChangeResult } from '../shared/evidence-types';
 import { ipcChannels } from '../shared/ipc-channels';
+import { listDocuments } from './documents';
 import { registerEvidenceIpc } from './register-evidence-ipc';
 
 const mocks = vi.hoisted(() => ({
@@ -26,8 +27,8 @@ vi.mock('electron', () => ({
 let cleanUp: () => void;
 let controlId: number;
 
-function call(channel: string, payload: unknown = {}): Promise<DocumentListResult> {
-  return mocks.handlers.get(channel)?.(null, payload) as Promise<DocumentListResult>;
+function call(channel: string, payload: unknown = {}): Promise<DocumentChangeResult> {
+  return mocks.handlers.get(channel)?.(null, payload) as Promise<DocumentChangeResult>;
 }
 
 function signIn(role: UserRole): void {
@@ -62,29 +63,44 @@ afterEach(() => {
 });
 
 describe('evidence permissions', () => {
-  it('lets the user role upload, replace and open, but not remove', async () => {
+  it('lets the user role upload, replace, share and open', async () => {
     signIn('user');
-    const added = await call(ipcChannels.documentAdd, { controlId, title: '', type: 'form' });
-    if (!added.ok) {
-      throw new Error(added.error);
-    }
-    const [document] = added.documents;
+    expect(await call(ipcChannels.documentAdd, { controlId, title: '', type: 'form' })).toEqual({
+      ok: true,
+    });
+    const [document] = listDocuments(controlId);
     expect(document.versions[0].addedBy).toBe('user');
-    expect((await call(ipcChannels.documentReplace, { id: document.id })).ok).toBe(true);
+    const { id } = document;
+    expect((await call(ipcChannels.documentReplace, { id })).ok).toBe(true);
+    const controlIds = [controlId, controlId + 1];
+    expect((await call(ipcChannels.documentSetControls, { id, controlIds })).ok).toBe(true);
     const versionId = document.versions[0].id;
     expect((await call(ipcChannels.documentOpen, { versionId })).ok).toBe(true);
     expect(mocks.openPath).toHaveBeenCalledOnce();
-    expect(await call(ipcChannels.documentRemove, { id: document.id })).toEqual({
-      ok: false,
-      error: 'Not allowed.',
-    });
+  });
+
+  it('lets only administrators remove documents and set results', async () => {
+    signIn('user');
+    await call(ipcChannels.documentAdd, { controlId, title: '', type: 'form' });
+    const [{ id }] = listDocuments(controlId);
+    const refused = { ok: false, error: 'Not allowed.' };
+    const result = { controlId, result: 'compliant', note: '' };
+    expect(await call(ipcChannels.documentRemove, { id, controlId })).toEqual(refused);
+    expect(await call(ipcChannels.reviewSave, result)).toEqual(refused);
+    const moved = await call(ipcChannels.documentSetControls, { id, controlIds: [controlId + 1] });
+    expect(moved.ok).toBe(false);
 
     signIn('administrator');
-    expect((await call(ipcChannels.documentRemove, { id: document.id })).ok).toBe(true);
+    expect((await call(ipcChannels.reviewSave, result)).ok).toBe(true);
+    expect((await call(ipcChannels.documentRemove, { id, controlId })).ok).toBe(true);
   });
 
   it.each([
     ipcChannels.documentList,
+    ipcChannels.documentListAll,
+    ipcChannels.documentSetControls,
+    ipcChannels.reviewGet,
+    ipcChannels.reviewSave,
     ipcChannels.documentAdd,
     ipcChannels.documentReplace,
     ipcChannels.documentRemove,
@@ -97,7 +113,7 @@ describe('evidence permissions', () => {
     signIn('user');
     mocks.showOpenDialog.mockResolvedValue({ canceled: true, filePaths: [] });
     const result = await call(ipcChannels.documentAdd, { controlId, title: '', type: 'form' });
-    expect(result).toEqual({ ok: true, documents: [], cancelled: true });
+    expect(result).toEqual({ ok: true, cancelled: true });
     expect(await call(ipcChannels.documentList, { controlId })).toEqual({ ok: true, documents: [] });
   });
 });

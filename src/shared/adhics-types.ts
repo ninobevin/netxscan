@@ -1,3 +1,4 @@
+import type { ControlReview } from './evidence-types';
 export type ControlStatus = 'mapped' | 'gap' | 'not_assessed';
 /** Each ADHICS category includes the ones before it. */
 export type ControlCategory = 'basic' | 'transitional' | 'advanced';
@@ -63,6 +64,8 @@ export type AdhicsControl = {
   scriptCount: number;
   findingCount: number;
   documentCount: number;
+  /** The result based on its documents. Null when it was not reviewed. */
+  review: Pick<ControlReview, 'result' | 'documentsChanged'> | null;
   scripts: AdhicsScript[];
 };
 

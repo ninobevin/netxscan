@@ -49,7 +49,6 @@ const CHANGES = [
   ipcChannels.assessmentStart,
   ipcChannels.assessmentRecordResult,
   ipcChannels.assessmentSetNotCheckedReason,
-  ipcChannels.assessmentReviewControl,
   ipcChannels.assessmentFinish,
   ipcChannels.assessmentDiscard,
   ipcChannels.findingUpdateStatus,
