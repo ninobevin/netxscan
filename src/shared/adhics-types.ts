@@ -2,7 +2,6 @@ import type { ReportDomainSection } from './report-types';
 
 export type ControlStatus = 'mapped' | 'gap' | 'not_assessed';
 export type ScriptRunner = 'winrm' | 'nmap';
-export type ScriptResult = 'pass' | 'fail';
 export type FindingStatus = 'open' | 'acknowledged' | 'closed';
 export type FindingSeverity = 'critical' | 'high' | 'medium' | 'low';
 
@@ -15,7 +14,6 @@ export type AdhicsScript = {
   enabled: boolean;
   timeoutSec: number;
   body: string;
-  lastResult: ScriptResult | null;
 };
 
 export type AdhicsControl = {
@@ -55,9 +53,10 @@ export type AdhicsFinding = {
   title: string;
   severity: FindingSeverity;
   status: FindingStatus;
-  assetId: number | null;
+  assetId: number;
   hostname: string | null;
-  ipv4: string | null;
+  ipv4: string;
+  openedAt: string;
   description: string;
 };
 

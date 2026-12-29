@@ -10,12 +10,6 @@ export const ASSET_LIST_COLUMNS: Array<{ id: AssetListColumn; label: string }> =
   { id: 'location', label: 'Location' },
 ];
 
-export type AssessmentBatch = {
-  id: number;
-  code: string;
-  startedAt: string;
-};
-
 export type ReportTableColumn = {
   key: string;
   label: string;
@@ -44,17 +38,13 @@ export type ReportQuery = {
   locationId?: number | null;
   categoryId?: number | null;
   columns?: AssetListColumn[];
-  batchId?: number | null;
+  assessmentId?: number | null;
   outcome?: 'fail' | 'pass';
   status?: 'all' | 'open' | 'acknowledged' | 'closed';
 };
 
 export type ReportPreviewResult =
   | { ok: true; preview: ReportPreview }
-  | { ok: false; error: string };
-
-export type BatchListResult =
-  | { ok: true; batches: AssessmentBatch[] }
   | { ok: false; error: string };
 
 export type ReportSaveResult =

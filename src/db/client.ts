@@ -61,7 +61,7 @@ export class AppDatabase {
 
   constructor(
     private readonly engine: SqlJsDatabase,
-    private readonly filePath: string,
+    readonly filePath: string,
   ) {}
 
   exec(sql: string): void {
@@ -99,9 +99,20 @@ export class AppDatabase {
     if (this.inTransaction) {
       return;
     }
-    const data = this.engine.export();
     fs.mkdirSync(path.dirname(this.filePath), { recursive: true });
-    fs.writeFileSync(this.filePath, Buffer.from(data));
+    fs.writeFileSync(this.filePath, this.exportData());
+  }
+
+  /** Saves a copy of the database. Throws if the copy cannot be written or already exists. */
+  backup(backupPath: string): void {
+    fs.writeFileSync(backupPath, this.exportData(), { flag: 'wx' });
+  }
+
+  private exportData(): Buffer {
+    const data = Buffer.from(this.engine.export());
+    // sql.js reopens the database on export, which switches foreign key checks off.
+    this.engine.run('PRAGMA foreign_keys = ON');
+    return data;
   }
 
   close(): void {

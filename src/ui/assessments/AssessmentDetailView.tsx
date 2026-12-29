@@ -1,0 +1,184 @@
+import { useState } from 'react';
+import { ArrowLeft } from 'lucide-react';
+import { toast } from 'sonner';
+import { Badge } from '@/components/ui/badge';
+import { Button } from '@/components/ui/button';
+import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
+import { Input } from '@/components/ui/input';
+import { Progress } from '@/components/ui/progress';
+import type {
+  AssessmentDetail,
+  AssessmentDetailResult,
+  AssessmentDevice,
+} from '../../shared/assessment-types';
+import { NOT_CHECKED_REASON_LABELS } from '../../shared/assessment-types';
+import { ConfirmButton } from './ConfirmButton';
+import { DeviceChecks } from './DeviceChecks';
+import { deviceLabel, formatDateTime } from './format';
+import { ResultCountBadges } from './ResultCountBadges';
+
+type AssessmentDetailViewProps = {
+  assessment: AssessmentDetail;
+  canEdit: boolean;
+  onChange: (assessment: AssessmentDetail) => void;
+  onBack: () => void;
+};
+
+function deviceProgress(device: AssessmentDevice): string {
+  const done = device.checks.filter((check) => check.result !== null).length;
+  const reason = device.notCheckedReason
+    ? `, ${NOT_CHECKED_REASON_LABELS[device.notCheckedReason].toLowerCase()}`
+    : '';
+  return `${done} of ${device.checks.length} checked${reason}`;
+}
+
+export function AssessmentDetailView({
+  assessment,
+  canEdit,
+  onChange,
+  onBack,
+}: AssessmentDetailViewProps) {
+  const [query, setQuery] = useState('');
+  const [deviceId, setDeviceId] = useState(assessment.devices[0]?.id);
+
+  const editable = canEdit && !assessment.finishedAt;
+  const selected = assessment.devices.find((device) => device.id === deviceId);
+  const search = query.trim().toLowerCase();
+  const devices = assessment.devices.filter((device) =>
+    `${device.hostname ?? ''} ${device.ipv4}`.toLowerCase().includes(search),
+  );
+
+  const { pass, fail, error, notAssessed } = assessment.counts;
+  const done = pass + fail + error;
+  const total = done + notAssessed;
+
+  const apply = async (request: Promise<AssessmentDetailResult>, success?: string) => {
+    const result = await request;
+    if (!result.ok) {
+      toast.error(result.error);
+      return;
+    }
+    onChange(result.assessment);
+    if (success) {
+      toast.success(success);
+    }
+  };
+
+  const discard = async () => {
+    const result = await window.netxscan.discardAssessment(assessment.id);
+    if (!result.ok) {
+      toast.error(result.error);
+      return;
+    }
+    toast.success(`${assessment.seriesNumber} discarded.`);
+    onBack();
+  };
+
+  const finishDescription =
+    notAssessed > 0
+      ? `${notAssessed} of ${total} checks have no result and will be reported as not assessed. A finished assessment cannot be changed.`
+      : 'A finished assessment cannot be changed. Failed checks will open findings.';
+
+  return (
+    <div className="space-y-4">
+      <Button variant="ghost" size="sm" onClick={onBack}>
+        <ArrowLeft /> All assessments
+      </Button>
+      <Card>
+        <CardHeader className="flex-row flex-wrap items-start justify-between gap-4 space-y-0">
+          <div className="space-y-1.5">
+            <CardTitle className="flex items-center gap-2 text-lg">
+              {assessment.seriesNumber}
+              <Badge variant={assessment.finishedAt ? 'secondary' : 'default'}>
+                {assessment.finishedAt ? 'Finished' : 'In progress'}
+              </Badge>
+            </CardTitle>
+            <CardDescription>
+              {assessment.type === 'full' ? 'Full assessment' : 'Device recheck'} started{' '}
+              {formatDateTime(assessment.startedAt)} by {assessment.startedBy}
+              {assessment.finishedAt ? `, finished ${formatDateTime(assessment.finishedAt)}` : ''}
+            </CardDescription>
+          </div>
+          {editable ? (
+            <div className="flex gap-2">
+              <ConfirmButton
+                label="Discard"
+                variant="outline"
+                destructive
+                title={`Discard ${assessment.seriesNumber}?`}
+                description="Its results will be deleted. This cannot be undone."
+                confirmLabel="Discard assessment"
+                onConfirm={() => void discard()}
+              />
+              <ConfirmButton
+                label="Finish"
+                disabled={done === 0}
+                title={`Finish ${assessment.seriesNumber}?`}
+                description={finishDescription}
+                confirmLabel="Finish assessment"
+                onConfirm={() =>
+                  void apply(
+                    window.netxscan.finishAssessment(assessment.id),
+                    `${assessment.seriesNumber} finished.`,
+                  )
+                }
+              />
+            </div>
+          ) : null}
+        </CardHeader>
+        <CardContent className="space-y-3">
+          <div className="flex flex-wrap items-center justify-between gap-2 text-sm">
+            <span>
+              {done} of {total} checks done
+            </span>
+            <ResultCountBadges counts={assessment.counts} />
+          </div>
+          <Progress value={total > 0 ? (done / total) * 100 : 0} aria-label="Checks done" />
+        </CardContent>
+      </Card>
+      <div className="grid items-start gap-4 lg:grid-cols-[18rem_1fr]">
+        <Card>
+          <CardContent className="space-y-2 p-3">
+            <Input
+              aria-label="Search devices"
+              placeholder="Search devices"
+              value={query}
+              onChange={(event) => setQuery(event.target.value)}
+            />
+            <div className="max-h-[32rem] space-y-1 overflow-auto">
+              {devices.map((device) => (
+                <Button
+                  key={device.id}
+                  variant={device.id === deviceId ? 'secondary' : 'ghost'}
+                  className="h-auto w-full flex-col items-start gap-0.5 py-2"
+                  aria-current={device.id === deviceId}
+                  onClick={() => setDeviceId(device.id)}
+                >
+                  <span>{deviceLabel(device)}</span>
+                  <span className="text-xs font-normal text-muted-foreground">
+                    {deviceProgress(device)}
+                  </span>
+                </Button>
+              ))}
+              {devices.length === 0 ? (
+                <p className="p-2 text-sm text-muted-foreground">No device matches.</p>
+              ) : null}
+            </div>
+          </CardContent>
+        </Card>
+        {selected ? (
+          <DeviceChecks
+            device={selected}
+            editable={editable}
+            onRecord={(resultId, result) =>
+              void apply(window.netxscan.recordResult(resultId, result))
+            }
+            onReasonChange={(id, reason) =>
+              void apply(window.netxscan.setNotCheckedReason(id, reason))
+            }
+          />
+        ) : null}
+      </div>
+    </div>
+  );
+}

@@ -18,10 +18,10 @@ import {
 } from '@/components/ui/table';
 import { showSaveSuccess } from './show-save-success';
 import { CompanyLogo } from './CompanyLogo';
+import type { AssessmentSummary } from '../shared/assessment-types';
 import type { Category, Location } from '../shared/asset-types';
 import type { CompanyProfile } from '../shared/company-types';
 import type {
-  AssessmentBatch,
   AssetListColumn,
   ReportKind,
   ReportPreview,
@@ -43,12 +43,12 @@ export function ReportPanel() {
   const [columns, setColumns] = useState<AssetListColumn[]>(
     ASSET_LIST_COLUMNS.map((item) => item.id),
   );
-  const [batchId, setBatchId] = useState<string>('');
+  const [assessmentId, setAssessmentId] = useState<string>('');
   const [outcome, setOutcome] = useState<'fail' | 'pass'>('fail');
   const [status, setStatus] = useState<'all' | 'open' | 'acknowledged' | 'closed'>('all');
   const [locations, setLocations] = useState<Location[]>([]);
   const [categories, setCategories] = useState<Category[]>([]);
-  const [batches, setBatches] = useState<AssessmentBatch[]>([]);
+  const [assessments, setAssessments] = useState<AssessmentSummary[]>([]);
   const [preview, setPreview] = useState<ReportPreview | null>(null);
   const [message, setMessage] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
@@ -59,19 +59,19 @@ export function ReportPanel() {
       locationId: locationId === 'all' ? null : Number(locationId),
       categoryId: categoryId === 'all' ? null : Number(categoryId),
       columns,
-      batchId: batchId ? Number(batchId) : null,
+      assessmentId: assessmentId ? Number(assessmentId) : null,
       outcome,
       status,
     };
-  }, [kind, locationId, categoryId, columns, batchId, outcome, status]);
+  }, [kind, locationId, categoryId, columns, assessmentId, outcome, status]);
 
   useEffect(() => {
     void (async () => {
-      const [profile, loc, cat, batchList] = await Promise.all([
+      const [profile, loc, cat, assessmentList] = await Promise.all([
         window.netxscan.getCompany(),
         window.netxscan.listLocations(),
         window.netxscan.listCategories(),
-        window.netxscan.listReportBatches(),
+        window.netxscan.listAssessments(),
       ]);
       if (profile.ok) {
         setCompany(profile.profile);
@@ -82,10 +82,11 @@ export function ReportPanel() {
       if (cat.ok) {
         setCategories(cat.categories);
       }
-      if (batchList.ok) {
-        setBatches(batchList.batches);
-        if (!batchId && batchList.batches[0]) {
-          setBatchId(String(batchList.batches[0].id));
+      if (assessmentList.ok) {
+        const finished = assessmentList.assessments.filter((item) => item.finishedAt !== null);
+        setAssessments(finished);
+        if (finished[0]) {
+          setAssessmentId(String(finished[0].id));
         }
       }
     })();
@@ -203,18 +204,18 @@ export function ReportPanel() {
         {kind === 'findings' ? (
           <>
             <div className="space-y-2">
-              <Label>Batch</Label>
-              <Select value={batchId || 'none'} onValueChange={(value) => setBatchId(value === 'none' ? '' : value)}>
+              <Label>Assessment</Label>
+              <Select value={assessmentId || 'none'} onValueChange={(value) => setAssessmentId(value === 'none' ? '' : value)}>
                 <SelectTrigger className="w-[240px]">
-                  <SelectValue placeholder="Select batch" />
+                  <SelectValue placeholder="Select assessment" />
                 </SelectTrigger>
                 <SelectContent>
-                  {batches.length === 0 ? (
-                    <SelectItem value="none">No batches yet</SelectItem>
+                  {assessments.length === 0 ? (
+                    <SelectItem value="none">No finished assessments yet</SelectItem>
                   ) : (
-                    batches.map((item) => (
+                    assessments.map((item) => (
                       <SelectItem key={item.id} value={String(item.id)}>
-                        {item.code}
+                        {item.seriesNumber}
                       </SelectItem>
                     ))
                   )}

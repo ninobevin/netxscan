@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import type { PublicSession } from '../shared/auth-types';
 import { AdhicsPanel } from './AdhicsPanel';
+import { AssessmentsPanel } from './AssessmentsPanel';
 import { AssetDetailPanel } from './AssetDetailPanel';
 import { AssetManagerPanel } from './AssetManagerPanel';
 import { DashboardPanel } from './DashboardPanel';
@@ -20,6 +21,7 @@ type NavId =
   | 'scanning'
   | 'assets'
   | 'dashboard'
+  | 'assessments'
   | 'findings'
   | 'adhics'
   | 'scripts'
@@ -34,6 +36,7 @@ const NAV: Array<{ id: NavId; label: string }> = [
   { id: 'scanning', label: 'Scanning' },
   { id: 'assets', label: 'Inventory' },
   { id: 'dashboard', label: 'Dashboard' },
+  { id: 'assessments', label: 'Assessments' },
   { id: 'findings', label: 'Findings' },
   { id: 'adhics', label: 'ADHICS' },
   { id: 'scripts', label: 'Scripts' },
@@ -219,8 +222,10 @@ export function App() {
             onBack={() => changeNav(detailOrigin)}
             onOpenScripts={openScripts}
           />
+        ) : view === 'assessments' ? (
+          <AssessmentsPanel session={session} />
         ) : view === 'findings' ? (
-          <FindingsPanel onOpenAsset={(id) => openAsset(id, 'findings')} />
+          <FindingsPanel session={session} onOpenAsset={(id) => openAsset(id, 'findings')} />
         ) : view === 'adhics' ? (
           <AdhicsPanel
             session={session}

@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useState } from 'react';
 import { Button } from '@/components/ui/button';
+import { Card } from '@/components/ui/card';
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from '@/components/ui/dialog';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
@@ -20,13 +21,16 @@ import {
 } from '@/components/ui/table';
 import { showSaveSuccess } from './show-save-success';
 import { SeverityBadge } from './prototype/SeverityBadge';
+import type { PublicSession } from '../shared/auth-types';
 import type { AdhicsFinding, FindingSeverity, FindingStatus } from '../shared/adhics-types';
 
 type FindingsPanelProps = {
+  session: PublicSession;
   onOpenAsset: (id: number) => void;
 };
 
-export function FindingsPanel({ onOpenAsset }: FindingsPanelProps) {
+export function FindingsPanel({ session, onOpenAsset }: FindingsPanelProps) {
+  const canEdit = session.role === 'administrator';
   const [findings, setFindings] = useState<AdhicsFinding[]>([]);
   const [severity, setSeverity] = useState('all');
   const [status, setStatus] = useState('all');
@@ -126,11 +130,11 @@ export function FindingsPanel({ onOpenAsset }: FindingsPanelProps) {
           />
         </div>
       </div>
-      <div className="rounded-xl border bg-card p-4">
+      <Card className="p-4">
         <p className="text-sm font-medium">Compliance {percent}%</p>
         <p className="mt-1 text-xs text-muted-foreground">{openCount} open findings</p>
-      </div>
-      <div className="rounded-xl border bg-card">
+      </Card>
+      <Card>
         <Table>
           <TableHeader>
             <TableRow>
@@ -154,14 +158,14 @@ export function FindingsPanel({ onOpenAsset }: FindingsPanelProps) {
                 <TableCell className="font-mono text-xs">{finding.controlCode}</TableCell>
                 <TableCell>{finding.title}</TableCell>
                 <TableCell className="font-mono text-xs">
-                  {finding.hostname ?? finding.ipv4 ?? '—'}
+                  {finding.hostname ?? finding.ipv4}
                 </TableCell>
                 <TableCell>{finding.status}</TableCell>
               </TableRow>
             ))}
           </TableBody>
         </Table>
-      </div>
+      </Card>
       <Dialog open={selected !== null} onOpenChange={(open) => !open && setOpenId(null)}>
         <DialogContent>
           {selected ? (
@@ -175,32 +179,34 @@ export function FindingsPanel({ onOpenAsset }: FindingsPanelProps) {
                 <p>{selected.description}</p>
                 <p className="text-xs text-muted-foreground">{selected.domainLabel}</p>
                 <div className="flex flex-wrap gap-2 pt-2">
-                  {selected.assetId ? (
-                    <Button
-                      size="sm"
-                      variant="secondary"
-                      onClick={() => {
-                        onOpenAsset(selected.assetId as number);
-                        setOpenId(null);
-                      }}
-                    >
-                      Open asset
-                    </Button>
+                  <Button
+                    size="sm"
+                    variant="secondary"
+                    onClick={() => {
+                      onOpenAsset(selected.assetId);
+                      setOpenId(null);
+                    }}
+                  >
+                    Open asset
+                  </Button>
+                  {canEdit ? (
+                    <>
+                      <Button
+                        size="sm"
+                        variant="secondary"
+                        onClick={() => void setFindingStatus(selected.id, 'acknowledged')}
+                      >
+                        Acknowledge
+                      </Button>
+                      <Button
+                        size="sm"
+                        variant="secondary"
+                        onClick={() => void setFindingStatus(selected.id, 'closed')}
+                      >
+                        Close
+                      </Button>
+                    </>
                   ) : null}
-                  <Button
-                    size="sm"
-                    variant="secondary"
-                    onClick={() => void setFindingStatus(selected.id, 'acknowledged')}
-                  >
-                    Acknowledge
-                  </Button>
-                  <Button
-                    size="sm"
-                    variant="secondary"
-                    onClick={() => void setFindingStatus(selected.id, 'closed')}
-                  >
-                    Close
-                  </Button>
                 </div>
               </div>
             </>

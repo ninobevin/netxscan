@@ -72,12 +72,21 @@ const api: NetXScanApi = Object.freeze({
   listAssessmentScripts: () => ipcRenderer.invoke(ipcChannels.scriptList),
   saveAssessmentScript: (input) => ipcRenderer.invoke(ipcChannels.scriptSave, input),
   deleteAssessmentScript: (id) => ipcRenderer.invoke(ipcChannels.scriptDelete, { id }),
-  setScriptResult: (id, result) =>
-    ipcRenderer.invoke(ipcChannels.scriptSetResult, { id, result }),
+  listAssessments: () => ipcRenderer.invoke(ipcChannels.assessmentList),
+  getAssessment: (id) => ipcRenderer.invoke(ipcChannels.assessmentGet, { id }),
+  startAssessment: (input) => ipcRenderer.invoke(ipcChannels.assessmentStart, input),
+  recordResult: (resultId, result) =>
+    ipcRenderer.invoke(ipcChannels.assessmentRecordResult, { resultId, result }),
+  setNotCheckedReason: (deviceId, reason) =>
+    ipcRenderer.invoke(ipcChannels.assessmentSetNotCheckedReason, { deviceId, reason }),
+  finishAssessment: (id) => ipcRenderer.invoke(ipcChannels.assessmentFinish, { id }),
+  discardAssessment: (id) => ipcRenderer.invoke(ipcChannels.assessmentDiscard, { id }),
+  listCurrentResults: () => ipcRenderer.invoke(ipcChannels.assessmentCurrentResults),
+  listResultHistory: (assetId, scriptId) =>
+    ipcRenderer.invoke(ipcChannels.assessmentResultHistory, { assetId, scriptId }),
   listFindings: () => ipcRenderer.invoke(ipcChannels.findingList),
   updateFindingStatus: (id, status) =>
     ipcRenderer.invoke(ipcChannels.findingUpdateStatus, { id, status }),
-  listReportBatches: () => ipcRenderer.invoke(ipcChannels.reportBatches),
   getReportPreview: (query) => ipcRenderer.invoke(ipcChannels.reportPreview, query),
   saveComplianceReport: (query) => ipcRenderer.invoke(ipcChannels.reportSavePdf, query),
   checkAccessibility: (ids, username, password) =>

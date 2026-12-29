@@ -3,7 +3,6 @@ import { Button } from '@/components/ui/button';
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from '@/components/ui/dialog';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
-import { Badge } from '@/components/ui/badge';
 import {
   Select,
   SelectContent,
@@ -17,9 +16,7 @@ import type {
   AdhicsControl,
   AdhicsDomain,
   AdhicsFamily,
-  AdhicsScript,
   ControlStatus,
-  ScriptResult,
 } from '../shared/adhics-types';
 import { defaultWinrmBody } from './prototype/dummy-data';
 
@@ -185,15 +182,6 @@ export function AdhicsPanel({ session, onOpenScripts }: AdhicsPanelProps) {
     showSaveSuccess();
   };
 
-  const setResult = async (script: AdhicsScript, result: ScriptResult) => {
-    const next = await window.netxscan.setScriptResult(script.id, result);
-    if (!next.ok) {
-      setMessage(next.error);
-      return;
-    }
-    await load();
-  };
-
   return (
     <div className="space-y-4">
       {message ? <p className="text-sm text-destructive">{message}</p> : null}
@@ -296,35 +284,16 @@ export function AdhicsPanel({ session, onOpenScripts }: AdhicsPanelProps) {
                         key={script.id}
                         className="flex flex-wrap items-center justify-between gap-2 text-sm"
                       >
-                        <span>
-                          {script.name}{' '}
-                          <Badge variant="secondary">{script.lastResult ?? 'unset'}</Badge>
-                        </span>
-                        <span className="flex flex-wrap gap-1">
+                        <span>{script.name}</span>
+                        {isAdmin ? (
                           <Button
                             size="sm"
                             variant="secondary"
-                            onClick={() => void setResult(script, 'pass')}
+                            onClick={() => void removeScript(script.id)}
                           >
-                            Pass
+                            Delete
                           </Button>
-                          <Button
-                            size="sm"
-                            variant="secondary"
-                            onClick={() => void setResult(script, 'fail')}
-                          >
-                            Fail
-                          </Button>
-                          {isAdmin ? (
-                            <Button
-                              size="sm"
-                              variant="secondary"
-                              onClick={() => void removeScript(script.id)}
-                            >
-                              Delete
-                            </Button>
-                          ) : null}
-                        </span>
+                        ) : null}
                       </li>
                     ))}
                   </ul>

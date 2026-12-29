@@ -1,5 +1,5 @@
 import { listAssets } from '../assets/repository';
-import { listAssessmentBatches } from '../adhics/repository';
+import { listAssessments } from '../assessment/repository';
 import { getActiveSession } from '../auth/session';
 import { getDb } from '../db/client';
 import type {
@@ -57,14 +57,13 @@ export function buildAssetListPreview(query: ReportQuery): ReportPreview {
   };
 }
 
-export function buildBatchFindingsPreview(query: ReportQuery): ReportPreview {
+export function buildAssessmentFindingsPreview(query: ReportQuery): ReportPreview {
   const outcome = query.outcome === 'pass' ? 'pass' : 'fail';
-  const batches = listAssessmentBatches();
-  const batch =
-    (query.batchId
-      ? batches.find((item) => item.id === query.batchId)
-      : batches[0]) ?? null;
-  if (!batch) {
+  const finished = listAssessments().filter((item) => item.finishedAt !== null);
+  const assessment = query.assessmentId
+    ? finished.find((item) => item.id === query.assessmentId)
+    : finished[0];
+  if (!assessment) {
     return {
       kind: 'findings',
       title: outcome === 'fail' ? 'Findings (failed)' : 'Findings (passed)',
@@ -76,19 +75,14 @@ export function buildBatchFindingsPreview(query: ReportQuery): ReportPreview {
   }
   const rows = getDb()
     .prepare(
-      `SELECT r.id, c.code AS control_code, c.title AS control_title,
-              COALESCE(a.hostname, '') AS hostname,
-              COALESCE(a.ipv4, '') AS ipv4,
-              COALESCE(loc.name, '') AS location
+      `SELECT r.control_code, r.control_title, r.check_name,
+              d.hostname, d.ipv4, d.location_name AS location
          FROM assessment_results r
-         JOIN assessment_scripts s ON s.id = r.script_id
-         JOIN adhics_controls c ON c.id = s.control_id
-         LEFT JOIN assets a ON a.id = r.asset_id
-         LEFT JOIN locations loc ON loc.id = a.location_id
-        WHERE r.batch_id = ? AND r.result = ?
-        ORDER BY c.code, r.id`,
+         JOIN assessment_devices d ON d.id = r.assessment_device_id
+        WHERE d.assessment_id = ? AND r.result = ?
+        ORDER BY r.control_code, r.check_name, d.hostname, d.ipv4`,
     )
-    .all(batch.id, outcome);
+    .all(assessment.id, outcome);
 
   const grouped = new Map<string, ReportPreviewSection>();
   for (const row of rows) {
@@ -99,6 +93,7 @@ export function buildBatchFindingsPreview(query: ReportQuery): ReportPreview {
       grouped.set(key, {
         heading: key,
         columns: [
+          { key: 'check', label: 'Check' },
           { key: 'hostname', label: 'Hostname' },
           { key: 'ipv4', label: 'IP' },
           { key: 'location', label: 'Location' },
@@ -107,17 +102,18 @@ export function buildBatchFindingsPreview(query: ReportQuery): ReportPreview {
       });
     }
     grouped.get(key)?.rows.push({
+      check: str(row.check_name),
       hostname: str(row.hostname) || '—',
       ipv4: str(row.ipv4) || '—',
       location: str(row.location) || '—',
     });
   }
 
-  const started = batch.startedAt.replace('T', ' ').replace(/\.\d+Z$/, ' UTC');
+  const started = assessment.startedAt.replace('T', ' ').replace(/\.\d+Z$/, ' UTC');
   return {
     kind: 'findings',
     title: outcome === 'fail' ? 'Findings (failed)' : 'Findings (passed)',
-    subtitle: `Batch ${batch.code} · ${started}`,
+    subtitle: `Assessment ${assessment.seriesNumber} · ${started}`,
     showSignature: true,
     preparedBy: preparedBy(),
     sections: [...grouped.values()],
@@ -133,7 +129,7 @@ export function buildCompliancePreview(query: ReportQuery): ReportPreview {
          FROM findings f
          JOIN assessment_scripts s ON s.id = f.script_id
          JOIN adhics_controls c ON c.id = s.control_id
-         LEFT JOIN assets a ON a.id = f.asset_id
+         JOIN assets a ON a.id = f.asset_id
          LEFT JOIN locations loc ON loc.id = a.location_id
         WHERE f.status = ?
         ORDER BY c.code, f.id`
@@ -143,7 +139,7 @@ export function buildCompliancePreview(query: ReportQuery): ReportPreview {
          FROM findings f
          JOIN assessment_scripts s ON s.id = f.script_id
          JOIN adhics_controls c ON c.id = s.control_id
-         LEFT JOIN assets a ON a.id = f.asset_id
+         JOIN assets a ON a.id = f.asset_id
          LEFT JOIN locations loc ON loc.id = a.location_id
         ORDER BY c.code, f.id`;
   const rows = status ? getDb().prepare(sql).all(status) : getDb().prepare(sql).all();
@@ -194,7 +190,7 @@ export function buildReportPreview(query: ReportQuery): ReportPreview {
     return buildAssetListPreview(query);
   }
   if (query.kind === 'findings') {
-    return buildBatchFindingsPreview(query);
+    return buildAssessmentFindingsPreview(query);
   }
   return buildCompliancePreview(query);
 }
