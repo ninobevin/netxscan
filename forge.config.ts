@@ -1,3 +1,5 @@
+import fs from 'node:fs/promises';
+import path from 'node:path';
 import type { ForgeConfig } from '@electron-forge/shared-types';
 import { MakerSquirrel } from '@electron-forge/maker-squirrel';
 import { MakerZIP } from '@electron-forge/maker-zip';
@@ -14,6 +16,14 @@ const config: ForgeConfig = {
     extraResource: ['logo/icon.ico', 'logo/icon.png', 'logo/splash.html'],
   },
   rebuildConfig: {},
+  hooks: {
+    // The Vite plugin packages only its own output. sql.js cannot be bundled (it is external in
+    // vite.main.config.ts), so copy it in or the installed app fails to start.
+    packageAfterCopy: async (_config, buildPath) => {
+      const sqlJs = path.join('node_modules', 'sql.js');
+      await fs.cp(path.join(__dirname, sqlJs), path.join(buildPath, sqlJs), { recursive: true });
+    },
+  },
   makers: [
     new MakerSquirrel({
       setupIcon: 'logo/icon.ico',
