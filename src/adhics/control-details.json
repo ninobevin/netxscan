@@ -1,0 +1,938 @@
+[
+  {
+    "code": "HR 1.1",
+    "category": "basic",
+    "technical": false,
+    "needsEvidence": true,
+    "requirement": "The entity shall develop, enforce, and maintain a human resources security policy covering the security aspects of recruitment, employment and termination of employees, contractors and third-party users The policy shall:\n1. Define management requirements on.\n  a) Background verification for employees, contractors, and third-party users\n  b) Roles and responsibilities\n  c) Compliance with acceptable usage and other organizational security policies\n  d) Training and awareness needs\n  e) Return of assets during exit\n2. Mandate the requirements of non-disclosure and confidentiality during and after employment.\n3. Include reference to organizational disciplinary process"
+  },
+  {
+    "code": "HR 2.1",
+    "category": "basic",
+    "technical": false,
+    "needsEvidence": true,
+    "requirement": "The entity shall ensure background verification checks are conducted for all candidates for employment, contractors and third-party users.\nThe entity shall:\n1. Define background verification process addressing provisions of government mandates and entity demands\n2. Establish criteria for background verification checks based on:\n  a) Role of the individual\n  b) Levels of information access needed\n  c) Access to critical areas\n  d) Risks identified for the role\n3. Conduct background verification of its candidates for employment (Permanent employees)\n4. Ensure that it receives background verification reports for contractors and third-party users from responsible government bodies/agencies, through their respective company\n5. Thoroughly validate the background verification report provided by the third-party prior to granting them access to entity resources or environment\n6. Define information security requirements in the Job Descriptions, as required"
+  },
+  {
+    "code": "HR 2.2",
+    "category": "basic",
+    "technical": false,
+    "needsEvidence": true,
+    "requirement": "The entity shall establish specific terms and condition of employment as part of the employment contract\nThe entity shall:\n1. Include control requirement specific to employees, contractors and third parties, relevant to their roles and risk profiles.\n2. Include information security responsibilities of the entity and of the employees, contractors and third parties.\n3. Ensure employees sign a Non-disclosure Agreement (NDA) with the entity, as required.\n4. Ensure the contract includes disciplinary action in case of violation or non-compliance with the information security requirements of the entity.\n5. Ensure the Terms and conditions are read, understood, agreed and signed by employees, contractors and third parties.\n6. Conduct mandatory briefing sessions to employees, contractors and third parties on standard and specific information and cyber security requirements of the terms and condition.\n7. Maintain adequate records on employee, contractor and third-party briefing(s)\n8. Maintain Terms and Conditions, Non-disclosure Agreement (NDA) signed by employee, contractor and third-party resources in-line with entity retention requirements\n9. Review and update any existing contract with employees, contractors and third-party users, as required"
+  },
+  {
+    "code": "HR 3.1",
+    "category": "basic",
+    "technical": false,
+    "needsEvidence": true,
+    "requirement": "The entity management shall ensure employees, contractors and third-party users adopt and apply security in accordance with established entity policies and procedures.\nThe entity shall:\n1. Ensure that employees, contractors, and third-party users are aware of security threats and concerns, their information and cyber security responsibilities and compliance requirements.\n2. Ensure users read, accept and sign the acceptable usage policy prior to the provision of access to system, application and/or information.\n3. Consider segregation of duties to avoid potential misuse of position or conflict of interest"
+  },
+  {
+    "code": "HR 3.2",
+    "category": "basic",
+    "technical": false,
+    "needsEvidence": true,
+    "requirement": "The healthcare entity shall conduct periodic security awareness campaigns, based on established schedules\nThe entity shall:\n1. Conduct awareness campaign for general and targeted user groups\n2. Identify and establish method of delivery\n3. Include information security and privacy education as part of the campaign\n4. Ensure all the licensed healthcare professionals complete the mandatory training courses assigned to them by DoH\n5. Ensure active participation and tracking of training and awareness sessions"
+  },
+  {
+    "code": "HR 3.3",
+    "category": "transitional",
+    "technical": false,
+    "needsEvidence": true,
+    "requirement": "The entity shall develop new or modify existing information security and privacy education and training program to include requirements of governmental and organizational information security and privacy demands The entity shall:\n1. Ensure all employees, and where relevant contractors and third-party users, receive information security and privacy training as part of their onboarding process\n2. Ensure that an awareness and training program is formally launched and effectively managed\n3. Review and update the training content, as required\n4. Assess and identify skill and competency gaps on information and cyber security, data privacy compliance demands\n5. Implement skill and competency development programs\n6. Periodically review training records to ensure that all participants have received the required instruction"
+  },
+  {
+    "code": "HR 3.4",
+    "category": "advanced",
+    "technical": false,
+    "needsEvidence": true,
+    "requirement": "The entity shall provide appropriate role-based trainings to employees, contractors and third-party users with relevant roles and responsibilities.\nThe entity shall:\n1. Ensure to provide information security and privacy training:\n  a) Prior to authorizing access to system, network, applications, medical devices and/or cloud environment\n  b) In case of any new role that require specific training\n2. As needed by awareness and training program Periodically evaluate effectiveness of the awareness program"
+  },
+  {
+    "code": "HR 3.5",
+    "category": "transitional",
+    "technical": false,
+    "needsEvidence": true,
+    "requirement": "The entity shall establish and enforce a disciplinary procedure for employees, where relevant contractors and third parties, who have committed security breaches.\nThe entity shall:\n1. Ensure employees, contractors and third-party resources are aware of the entity’s disciplinary processes\n2. Enforce disciplinary processes and maintain necessary records on the breaches and on management’s actions"
+  },
+  {
+    "code": "HR 4.1",
+    "category": "basic",
+    "technical": false,
+    "needsEvidence": true,
+    "requirement": "The entity shall define responsibilities concerning information security for performing employment termination and/or change of employment The entity shall:\n1. Establish internal and external communication protocol on employment exit.\n2. Ensure adequate knowledge transfers and responsibility handovers.\n3. Ensure employee handover of entity data prior to their exit.\n4. Define an employee exit clearance form and ensure it is filled and signed by relevant function/department SPOCs before employee exit"
+  },
+  {
+    "code": "HR 4.2",
+    "category": "basic",
+    "technical": false,
+    "needsEvidence": true,
+    "requirement": "The entity shall ensure recovery of all organizational assets upon termination of employment, contract or agreement.\nThe entity shall:\n1. Ensure all organizational assets are recovered and necessary acknowledgement and clearance is obtained from appropriate stakeholders\n2. Ensure all information, with special focus on health information, has been recovered and cannot be misused anywhere, anytime\n3. Ensure resources leaving the entity formally acknowledges and conforms that no information is under their direct or indirect possession or use"
+  },
+  {
+    "code": "HR 4.3",
+    "category": "basic",
+    "technical": false,
+    "needsEvidence": true,
+    "requirement": "The entity shall remove physical and logical access rights and revoke privileges of individuals upon exit, termination of employment, contract or agreement.\nThe entity shall remove access to systems, applications, information, secure areas, and work areas.\nThe entity shall:\n1. Ensure access to systems, application, information, secure areas, work areas and identified critical areas are revoked in a timely manner within 24 hours upon exit termination.\n2. Communicate with DoH and the entity being served to revoke any relevant system and application access upon termination"
+  },
+  {
+    "code": "HR 4.4",
+    "category": "basic",
+    "technical": false,
+    "needsEvidence": true,
+    "requirement": "The entity shall develop internal process to manage internal transfers and change of role.\nThe entity shall:\n1. Ensure communication to all necessary internal and external stakeholders on change of role or internal transfers.\n2. Revoke access and privileges associated with previous role and reassign privileges on system, application and information access and utilization consistent with their new role based on necessary authorization.\n3. Ensure adequate knowledge transfers and responsibility handovers"
+  },
+  {
+    "code": "AM 1.1",
+    "category": "basic",
+    "technical": false,
+    "needsEvidence": true,
+    "requirement": "The entity shall develop, implement, and maintain an asset management policy to:\n1. Be relevant and appropriate for entities operational and risk environment.\n2. Establish framework to effectively manage the entity’s information assets through ownership assignment, accountability & responsibility definition, recording and maintaining of all/relevant properties of asset.\n3. Define roles and responsibilities for actions expected out of asset management policy, and shall have functional KPI’s for business/function leaders.\n4. Define and enforce Asset classification scheme in line with section A.5 of this standard.\n5. Identify requirements of data retention, handling, and disposal"
+  },
+  {
+    "code": "AM 1.2",
+    "category": "basic",
+    "technical": false,
+    "needsEvidence": true,
+    "dependsOn": "Medical devices",
+    "requirement": "The entity shall pay specific attention to medical devices and equipment’s while defining policy, and shall categorically address the following demands:\n1. Maintain an inventory of medical devices and equipment, and link them to patients while ensuring that sensitive patient information is redacted and not visible\n2. Roles that will be allowed to access, use and maintain medical devices and equipment shall be established\n3. To the extent possible, medical devices and equipment to authenticate users, based on entity’s authentication and authorization process\n4. The need for handling procedures for each medical device and equipment in use shall be defined and updated as required to stay current\n5. The need to establish and maintain risk log concerning medical devices and equipment\n6. Decommissioning and/or secure disposal of medical devices and equipment"
+  },
+  {
+    "code": "AM 2.1",
+    "category": "basic",
+    "technical": true,
+    "needsEvidence": true,
+    "requirement": "The entity shall have all their information assets (connected/not connected) identified, recorded, and maintained through an information asset inventory.\nThe inventory shall:\n1. Capture all information assets (Laptops/ Computers, Mobile devices, Servers, Network devices, Applications, Software, Medical devices, equipment’s etc.) and necessary asset details in the asset inventory be reviewed and updated periodically , or during change in the environment, and shall be accurate and reliable\n2. Be accessed and updated by an authorized individual.\n3. Be centralized or distributed (function/line-of-business/service wise) based on the entity’s internal structures"
+  },
+  {
+    "code": "AM 2.2",
+    "category": "advanced",
+    "technical": false,
+    "needsEvidence": true,
+    "requirement": "The entity shall ensure asset inventory establishes the relations between various types of information assets, in support of care delivery"
+  },
+  {
+    "code": "AM 2.3",
+    "category": "basic",
+    "technical": false,
+    "needsEvidence": true,
+    "requirement": "Ownership for each identified asset shall be assigned to a designated role:\n1. The owner of an information asset shall define/identify the control requirements to minimize the impact of risk, due to the compromise of assets under his ownership.\n2. The owner shall review the adequacy of implemented control measures periodically and amend/modify the control environment as necessary.\n3. The owner shall ensure effectiveness of the implemented controls, in addressing the risk environment.\n4. Access and/or use of information assets shall be authorized by the asset owner.\n5. The owner shall define and periodically review access restrictions and classifications, in line with the access control policy of the entity"
+  },
+  {
+    "code": "AM 2.4",
+    "category": "basic",
+    "technical": false,
+    "needsEvidence": true,
+    "requirement": "The entity shall establish and enforce policy on the acceptable use of information assets to which users have access:\n1. The policy shall be communicated to all employees, contractors and third-party users in support of care delivery, and shall be read and acknowledged by all.\n2. Entities shall maintain records of user acceptance on the acceptable use of information assets.\nThe policy shall consider general requirements and industry best practices and shall have management requirements to reduce probabilities of information leakage/loss/theft and system compromises."
+  },
+  {
+    "code": "AM 2.5",
+    "category": "basic",
+    "technical": false,
+    "needsEvidence": true,
+    "dependsOn": "Staff using personal devices for work",
+    "requirement": "The entity shall identify and implement “Bring Your Own Device (BYOD)” security controls, to ensure secure usage of employees personally owned electronic devices for official purposes.\nThe entity shall:\n1. Identify and address information security risk for the concept-in-practice “Bring Your Own Device (BYOD)”\n2. Ensure probabilities of compromise through the use of personal devices are addressed through suitable security controls and role-based usage agreements.\n3. Establish an authorization process on the use of personal devices to access/view/use/share/process/store health information.\n4. Ensure usage of BYOD is subject to user acknowledgement on the usage agreements.\n5. Ensure no healthcare and entity data/information is stored in employee/user’s personal devices and/or personal spaces within the devices"
+  },
+  {
+    "code": "AM 3.1",
+    "category": "basic",
+    "technical": false,
+    "needsEvidence": true,
+    "requirement": "The entity shall classify all information assets in line with the information asset classification scheme.\nThe entity shall:\n1. Determine classification considering the criticality of the information it holds and ensure it is more restrictive/deterrent based on the entity’s tolerance of financial and reputational impact due to compromise of the information considered.\n2. Ensure the classification scheme is uniform across the entity and well communicated.\n3. Establish process for information labelling in accordance with entity’s information asset classification scheme.\n4. Establish process to reassess and/or update information classification, based on the following:\n• Change in the value of information.\n• Changes to environment (location, access, storage, processing, usage, etc.)\n• Changes in protection levels\n• Changes in government demands"
+  },
+  {
+    "code": "AM 3.2",
+    "category": "transitional",
+    "technical": false,
+    "needsEvidence": true,
+    "requirement": "The entity shall establish process to interpret classification schemes, while receiving information from other entities/3rd parties and shall apply all essential control measures to safeguard/protect against compromise."
+  },
+  {
+    "code": "AM 3.3",
+    "category": "transitional",
+    "technical": false,
+    "needsEvidence": true,
+    "requirement": "The entity shall establish process to tag its information assets with unique tags prior to deployment/use in the entity environment. The asset tags can be used for tracking, inventory, and accountability purposes"
+  },
+  {
+    "code": "AM 4.1",
+    "category": "basic",
+    "technical": false,
+    "needsEvidence": true,
+    "requirement": "Handling procedures shall be defined for information, consistent with their classification.\n1. Handling procedures shall detail security requirements during:\n• Access granting and privilege allocation.\n• Processing\n• Storing\n• Communication/sharing\n• Printing\n• Removal and disposal\n2. Security requirements based on asset criticality shall be considered in the handling procedures"
+  },
+  {
+    "code": "AM 4.2",
+    "category": "basic",
+    "technical": false,
+    "needsEvidence": true,
+    "requirement": "The entity shall manage removable media in accordance with the classification scheme, handling procedures and acceptable use of assets.\nThe entity shall:\n1. Establish media management procedures to address lifecycle requirements (setup, distribution, utilization, and disposal)\n2. Implement controls for protecting removable media against unauthorized access or misuse. Limit the use of removable media to those with valid business justification.\n3. Accept all involved/inherent risk concerning the use of removable media, and shall bear all responsibilities and is held accountable for the risks inherent in authorizing the use of removable media"
+  },
+  {
+    "code": "AM 4.3",
+    "category": "basic",
+    "technical": false,
+    "needsEvidence": true,
+    "dependsOn": "Medical devices",
+    "requirement": "Access and privilege allocation for medical devices and equipment shall be provided to defined roles, with essential qualification and experience required to operate.\nThe entity shall:\n1. Secure and safe-guard medical devices and equipment with adequate security controls in accordance with its classification scheme and risk factors"
+  },
+  {
+    "code": "AM 4.4",
+    "category": "transitional",
+    "technical": true,
+    "needsEvidence": true,
+    "dependsOn": "Medical devices",
+    "requirement": "The entity shall prevent unauthorized disclosure, modification, destruction, or loss of patient health information stored on medical devices and equipment.\nThe entity shall ensure.\n1. Information stored within the medical devices and equipment are encrypted.\n2. Secure electronic communication between medical devices and other equipment’s\n3. To define minimum essential qualification required to operate and/or handle medical devices and equipment.\n4. Copies of valuable health information is moved to a secure storage/location to reduce the risks of its data damage or loss"
+  },
+  {
+    "code": "AM 4.5",
+    "category": "transitional",
+    "technical": false,
+    "needsEvidence": true,
+    "dependsOn": "Medical devices",
+    "requirement": "Healthcare facilities shall consider wired communication facility for medical devices and equipment. Usage of wireless communication facility with medical devices and equipment shall be considered only when the wired communication facility is not available with the medical device."
+  },
+  {
+    "code": "AM 4.6",
+    "category": "advanced",
+    "technical": true,
+    "needsEvidence": true,
+    "requirement": "Entity shall deploy technology solution to control and monitor removable media and shall be complemented by content encryption and biometric based access provisioning."
+  },
+  {
+    "code": "AM 4.7",
+    "category": "transitional",
+    "technical": false,
+    "needsEvidence": true,
+    "requirement": "The entity shall establish control procedures for the removal, movement, and transfer of information assets (information, equipment, medical devices, and information processing equipment/systems).\nThe entity shall:\n1. Authorize removal, movement and transfer of information assets.\n2. Maintain records of removal, movement and transfer"
+  },
+  {
+    "code": "AM 5.1",
+    "category": "basic",
+    "technical": false,
+    "needsEvidence": true,
+    "requirement": "The entity shall ensure assets, both digital and physical, when no longer required are disposed beyond recovery.\nThe entity shall\n1. Dispose information assets, when no longer required:\n• by the entity\n• on basis of legislative and regulatory demands\n• for legal proceedings\n2. Initiate disposal of information assets on authorization of entity management\n3. Verify and comply with the data retention policy, regulatory demands and requirements of data/information prior to disposal of any information asset.\n4. Establish control procedures for the secure disposal or reuse of media, equipment, devices and systems, containing classified information.\n5. Ensure removal of identifiable health information from assets prior to disposal\n6. Establish controls that ensure data once destroyed is not recovered"
+  },
+  {
+    "code": "AM 5.2",
+    "category": "transitional",
+    "technical": false,
+    "needsEvidence": true,
+    "requirement": "The entity shall maintain records, on asset disposal. The records shall have, but not be limited to, the following fields:\n• Information and/or asset owner\n• Type of media\n• Classification\n• Disposal type\n• Reason for disposal\n• Retention expiry date (if data)\n• Data removal confirmation and evidence\n• Disposal authorized by"
+  },
+  {
+    "code": "PE 1.1",
+    "category": "basic",
+    "technical": false,
+    "needsEvidence": true,
+    "requirement": "The entity shall develop, implement and maintain a physical and environmental security policy, to ensure adequate physical and environmental protection of entity’s information assets.\nThe policy shall:\n1. Be relevant and appropriate for entity’s operational and risk environment, concerning internal and external threats.\n2. Address requirements of secure storage of hazardous or combustible materials that ensure avoidance of:\n  a) human injuries or loss of life\n  b) damage to information and information systems\n3. Consider classification of information assets and their physical presence\n4. Consider medical devices and equipment’s with special focus on their:\n  a) Criticality of data handled and healthcare operations.\n5. Physical and environmental demands, as recommended by the manufacturer and applicable regulatory requirements define roles and responsibilities for actions expected out of physical and environmental security policy"
+  },
+  {
+    "code": "PE 2.1",
+    "category": "basic",
+    "technical": false,
+    "needsEvidence": true,
+    "requirement": "The entity shall define and use security perimeters to protect areas that contain information and information systems.\nThe entity shall:\n1. Identify secure areas and define security perimeters, based on information assets contained within or information being processed.\n2. Ensure adequate security countermeasures are applied to identified secure areas to protect information and information systems within\n3. Consider the impact of compromise of confidentiality, integrity and availability of information or information assets while applying security controls.\n4. Ensure secure areas are protected by appropriate control measures and only authorized personnel are provided access and authorized activities are being conducted.\n5. Control access of mobile, portable and surveillance devices/equipment/utilities to secure areas"
+  },
+  {
+    "code": "PE 2.2",
+    "category": "advanced",
+    "technical": false,
+    "needsEvidence": true,
+    "requirement": "The entity shall allocate secure private areas to discuss protected health information by authorized stakeholders"
+  },
+  {
+    "code": "PE 2.3",
+    "category": "basic",
+    "technical": false,
+    "needsEvidence": true,
+    "requirement": "Secure areas shall be protected by appropriate control measures to ensure only authorized personnel are granted access and authorized activities are being conducted.\nThe entity shall:\n1. Maintain List of authorised personnel having access to secure areas\n2. Authenticate all persons accessing secure areas.\n3. Maintain records for secure area access.\n4. Maintain visitor access logs for visitors to secure areas.\n5. Ensure that all employees, contractors and visitors wear distinguished form of visible identification within the premises of the entity\n6. Ensure the locking mechanisms on all access doors are adequate, and alarms configured to alert prolonged open state of doors\n7. Escort contractors or third parties while inside the secure areas\n8. Deploy closed circuit television (CCTV/surveillance camera) in identified vantage points of secure areas as required by Monitoring and Control Centre (MCC) Abu Dhabi\n9. Preserve CCTV footage for a period as required by Monitoring and Control Centre (MCC) Abu Dhabi"
+  },
+  {
+    "code": "PE 2.4",
+    "category": "transitional",
+    "technical": false,
+    "needsEvidence": true,
+    "requirement": "The entity shall nominate owners for each identified secure area. Nominated owners of secure areas shall:\n1. Review access records/logs and surveillance footage in accordance with entity policy or in case of any security incident, whichever is earlier.\n2. Reconcile list of authorized users, having access to secure areas\n3. Maintain a list of physical key inventory, as with whom the keys of secure areas are with\n4. Ensure to change the combinations and keys for any entity-defined secure zones, entry/exit points, and cabinets, when compromised"
+  },
+  {
+    "code": "PE 2.5",
+    "category": "basic",
+    "technical": false,
+    "needsEvidence": true,
+    "requirement": "The entity shall design and apply physical protection against natural disasters, environmental threats, external attacks and/or accidents.\nThe entity shall:\n1. Implement and maintain environmental control systems for data center’s, that monitor, maintain, and test the consistency of temperature and humidity conditions in accordance with regulatoryrequirements.s\n2. Ensure appropriate fire suppression systems (e.g., sprinklers, fire extinguishers) are located throughout the entity.\n3. Ensure fire detectors (e.g., smoke or heat activated) are installed on and/or in the ceilings and floors.\n4. Ensure that fallback equipment, device, system and backup media are protected from damage caused by natural or man-made disasters.\n5. Ensure availability of power backup to provide power to key information systems and critical data centre infrastructures"
+  },
+  {
+    "code": "PE 2.6",
+    "category": "basic",
+    "technical": false,
+    "needsEvidence": true,
+    "requirement": "The entity shall have segregated delivery, loading areas and shall establish control measures over entry and exit.\nThe entity shall:\n1. Establish access procedures to loading and unloading areas to restrict access to only authorized personnel.\n2. Inspect and register incoming and outgoing materials, in accordance with entity’s asset management procedures.\n3. Physically segregate incoming and outgoing materials, as applicable"
+  },
+  {
+    "code": "PE 3.1",
+    "category": "basic",
+    "technical": false,
+    "needsEvidence": true,
+    "requirement": "The entity shall site/position medical devices and equipment in a manner that they are always protected.\nThe entity shall:\n1. Consider environmental risk condition while positioning medical devices and equipment.\n2. Establish guidelines on physical protection and unauthorized access of equipment and medical devices.\n3. Implement controls to protect equipment, medical devices and information processing systems when left unattended"
+  },
+  {
+    "code": "PE 3.2",
+    "category": "advanced",
+    "technical": false,
+    "needsEvidence": true,
+    "requirement": "The entity shall maintain operating procedures to keep equipment in reliable working order.\nThe entity shall:\n1. Establish operating procedures for commissioning, maintenance and decommissioning of equipment activities.\n2. Maintain up-to date records for maintenance carried out."
+  },
+  {
+    "code": "PE 3.3",
+    "category": "basic",
+    "technical": false,
+    "needsEvidence": true,
+    "requirement": "Power, telecommunication, and cables carrying data shall be secured and protected.\nThe entity shall:\n1. Ensure that power, telecommunication and data cables are protected against physical tampering.\n2. Segregate power and telecommunication/data cables to avoid interference"
+  },
+  {
+    "code": "PE 3.4",
+    "category": "transitional",
+    "technical": false,
+    "needsEvidence": true,
+    "dependsOn": "Equipment taken off-site",
+    "requirement": "The entity shall identify and apply security measures to protect equipment, medical devices, and information processing systems while off-site.\nThe entity shall:\n1. Establish an authorization procedure for taking information assets off-site.\n2. Ensure manufacturer’s recommendation and instructions are followed, while equipment, medical devices and information processing systems are off-site.\n3. Ensure that movement and possession (chain of custody) logs for off-site equipment, medical devices and information processing systems maintained and verified.\n4. Ensure security measures are applied to protect off-site equipment, medical devices, and information processing systems from probabilities of information leakage, tampering and unauthorized activities"
+  },
+  {
+    "code": "PE 3.5",
+    "category": "basic",
+    "technical": false,
+    "needsEvidence": true,
+    "requirement": "The entity shall define and enforce a clear desk and clear screen policy for paper documents, removable storage media, and information processing systems.\nThe clear desk and clear screen policy shall:\n1. Define user responsibilities with respect to clear desk and clear screen requirements.\n2. Be appropriate to the purpose and objectives of the entity.\n3. Be read and acknowledged by all employees and contractors of the entity.\n4. Ensure that health information is not left unattended"
+  },
+  {
+    "code": "AC 1.1",
+    "category": "basic",
+    "technical": false,
+    "needsEvidence": true,
+    "requirement": "The entity shall develop, enforce, and maintain an access control policy to ensure access to information and information assets is adequately controlled and secured.\nThe policy shall:\n1. Be relevant and appropriate to control and secure access to information, application, technology, medical devices and equipment.\n2. Include management demands and directions, scope and specific applicability based on:\n  a) Type of service\n  b) Information\n  c) Application\n  d) Technology\n  e) Infrastructure devices\n  f) Medical devices and equipment\n3. Emphasize the requirement-of-need and role-based access principles.\n4. Establish requirements, with core focus on.\n  a) granting of access\n  b) access authorization\n  c) access revocation\n  d) access review\n5. Address the entity needs on secure password management and practices\n6. Mandate the usage of unique identity and complex password where relevant, define access control measures and provisions for portable/mobile devices, including user owned devices, that handle the entity’s data or host the entity application(s) to conduct business transactions.\n7. Include control requirements for the access and use of network services.\n8. Include management actions on violations and deviations.\n9. Define roles and responsibilities for actions expected"
+  },
+  {
+    "code": "AC 2.1",
+    "category": "basic",
+    "technical": false,
+    "needsEvidence": true,
+    "requirement": "The entity shall have a formal documented and implemented user registration and de-registration process the entity shall:\n1. Ensure request for user registration and de-registration are process driven, and are in compliance with established criteria for access.\n2. Ensure unique user accounts are created for each individual requiring access, and shall implement a suitable authentication mechanism.\n3. Ensure shared user account are not created or used without explicit approval from the Information System Owner, Business Processes Owner & shall have an owner assigned to ensure accountability.\n4. Ensure accounts are deactivated within defined duration of inactivity.\n5. Revoke user accounts upon exit, termination of employment, contract, or agreement\n6. Revalidate access requirements during role changes.\n7. Maintain records/list of persons authorized to use entity’s information systems, applications, medical devices, and equipment"
+  },
+  {
+    "code": "AC 2.2",
+    "category": "transitional",
+    "technical": true,
+    "needsEvidence": true,
+    "requirement": "The entity shall restrict and control allocation of privileges, based on principles of need to know.\nThe entity shall:\n1. Ensure normal user accounts are not used as service accounts or to conduct privileged application and system level activities.\n2. Control and restrict from sharing privilege user IDs to multiple users.\n3. Ensure users privileges are restrictive in nature, and are assigned based on needs to conduct business activities supported by necessary approvals.\n4. Ensure Privilege or administrative accounts are only used for system administrator activities and not for daily day to day operations.\n5. Ensure usage of service accounts are controlled, and are not hardcoded in application codes or scripts.\n6. Enforce multifactor authentication scheme for all privilege, administrative and remote access.\n7. Ensure remote access is controlled and monitored"
+  },
+  {
+    "code": "AC 2.3",
+    "category": "basic",
+    "technical": true,
+    "needsEvidence": true,
+    "requirement": "The entity shall establish a process for secure allocation, use and management of security credentials.\nThe entity shall:\n1. Ensure to change default credentials for all information assets before deployment to operational environment.\n2. Ensure that passwords are prohibited from being displayed when entered.\n3. Ensure passwords are always hashed and stored in encrypted format.\n4. Communicate details of user account and password in two different communication modalities\n5. Enforce complexity requirements on password characters, and shall have at least:\n  a) Twelve characters\n  b) One number, one upper-case and lower-case character, and a special character\n6. Ensure passwords, including that of service accounts and privileged accounts, are changed periodically.\n7. Ensure account lockout features are configured to block the users after at least 5 failed attempts.\n8. Ensure that password history is maintained, and shall restrict users from using immediately used previous passwords (at least 3 previous passwords)\n9. Ensure to change password post remote maintenance session which requires sharing of password.\n10. Educate users to adopt good practices while selecting and using passwords"
+  },
+  {
+    "code": "AC 3.1",
+    "category": "transitional",
+    "technical": true,
+    "needsEvidence": true,
+    "requirement": "The entity shall restrict access to removable media, portable devices, and medical equipment or devices.\nThe entity shall:\n1. Ensure access is provided on role-based need-to-know principles with appropriate authorization.\n2. Ensure media containing confidential and secret information is password protected and encrypted.\n3. Where relevant, control access to medical equipment and devices through password enforcement in compliance with the healthcare entity password complexity and usage requirements"
+  },
+  {
+    "code": "AC 3.2",
+    "category": "transitional",
+    "technical": false,
+    "needsEvidence": true,
+    "dependsOn": "Staff working remotely",
+    "requirement": "The entity shall control access to equipment, devices, system, and facilities at teleworking sites.\nThe entity shall:\n1. Ensure access to equipment, devices, system and facilities at teleworking sites are authenticated, and their access to entity resources are authorized based on need.\n2. Ensure confidentiality and protection of health information while providing/consuming services through teleworking principles.\n3. Maintain an inventory of assets in use at teleworking sites"
+  },
+  {
+    "code": "AC 3.3",
+    "category": "basic",
+    "technical": false,
+    "needsEvidence": true,
+    "dependsOn": "Telehealth",
+    "requirement": "The entity shall adhere to security and privacy requirements outlined in the DoH standard for Telemedicine, in addition to fulfilling the requirements set forth in this standard when delivering Telehealth services."
+  },
+  {
+    "code": "AC 4.1",
+    "category": "basic",
+    "technical": false,
+    "needsEvidence": true,
+    "requirement": "The entity shall review access and privileges granted to its user.\nThe entity shall:\n1. Establish process for the reviewing user access and associated privileges to various entity resources periodically.\n2. Define responsibility for access and privileges review, based on entity resources being accessed.\n3. Conduct user access review at least once a year or earlier, as required by the entity’s risk environment.\n4. Maintain an up-to-date inventory of access granted and privileges assigned"
+  },
+  {
+    "code": "AC 5.1",
+    "category": "basic",
+    "technical": true,
+    "needsEvidence": true,
+    "requirement": "Access to the entity’s network and network services shall be controlled, and shall be provided based on specific need for which the user is authorized for:\nThe entity shall:\n1. Provide access to entity network in accordance with access control rules and depending on necessity.\n2. Implement appropriate authentication methods to ensure secure remote access.\n3. Ensure all remote login and access are only through secure channels.\n4. Identify all equipment and devices connected to its network, and shall have mechanism to detect unauthorized equipment and devices"
+  },
+  {
+    "code": "AC 5.2",
+    "category": "advanced",
+    "technical": true,
+    "needsEvidence": true,
+    "requirement": "The entity shall have mechanism to identify all equipment and devices connected to its network, and shall have automated mechanism to detect unauthorized equipment and devices"
+  },
+  {
+    "code": "AC 5.3",
+    "category": "advanced",
+    "technical": true,
+    "needsEvidence": true,
+    "requirement": "The entity shall control access to all information assets for the purpose of diagnosis and configuration.\nThe entity shall:\n1. Identify and whitelist all ports, services and utilities that are used for troubleshooting, and for diagnostics and configuration purposes.\n2. Provide rationale or define security controls for the diagnostic and configuration services and utilities that are essential, and disable services and utilities that are not required.\n3. Restrict access for remote troubleshooting, diagnostic and configuration to authorized roles and shall be allowed from authorized workstations"
+  },
+  {
+    "code": "AC 5.4",
+    "category": "transitional",
+    "technical": true,
+    "needsEvidence": true,
+    "requirement": "The entity shall define and implement network routing controls to ensure information flow and system, medical devices and equipment connections are not compromised.\nThe entity shall:\n1. Establish processes for secure configuration and rules for network routing requirements.\n2. Always ensure source and destination address and services or ports are used while defining and applying routing rules.\n3. Enable routing protection countermeasures to avoid manipulation of routing systems and tables.\n4. Define and implement network architecture that segregates and isolates internal and externally accessible systems.\n5. Manage external connections to information systems and networks using interfaces made up of perimeter security devices (such as firewalls)\n6. Ensure that communications with external systems, networks and key internal systems are always monitored for malicious and suspicious payloads.\n7. Review and update the configured rules, as required.\n8. Periodically scan for any covert channel connections to public networks bypassing entity security defense"
+  },
+  {
+    "code": "AC 5.5",
+    "category": "transitional",
+    "technical": true,
+    "needsEvidence": true,
+    "dependsOn": "Wi-Fi",
+    "requirement": "The entity shall ensure wireless access within the entity is secured.\nThe entity shall:\n1. Ensure that internal wireless is not broadcasted.\n2. Establish authorization process for wireless access and usage.\n3. Ensure only trusted devices and users gain access to internal networks via wireless access"
+  },
+  {
+    "code": "AC 6.1",
+    "category": "basic",
+    "technical": true,
+    "needsEvidence": false,
+    "requirement": "The entity shall establish and enforce secure log-on and log-off procedures to control access to system, applications, services, medical devices and equipment.\nThe entity shall:\n1. Ensure that access to systems, applications, services, medical devices and equipment that process, use or store health information are authenticated.\n2. Enforce automated locking of workstation/system after a predefined period of inactivity.\n3. Automatically terminate inactive sessions after a predefined period of session inactivity\n4. 6. Display a logon banner that requires the user to acknowledge and accept security terms and their responsibilities before access to the system is granted"
+  },
+  {
+    "code": "AC 6.2",
+    "category": "basic",
+    "technical": true,
+    "needsEvidence": false,
+    "requirement": "The entity shall create unique identifier (user ID) for each user who requires access to entities systems, applications, or services, and shall implement a suitable authentication technique.\nThe entity shall:\n1. Grant each user with a unique identifier\n2. Ensure all user activities are logged with the associated identifier"
+  },
+  {
+    "code": "AC 6.3",
+    "category": "advanced",
+    "technical": true,
+    "needsEvidence": true,
+    "requirement": "The entity shall restrict and control the use of utility programs and tools that might be capable of overriding system and application controls.\nThe entity shall:\n1. Identify essential system utilities and tools and enforce appropriate controls for use.\n2. Provide access to system utilities and tools based on appropriate authorization.\n3. Maintain inventory of access to system utilities and tools\n4. Monitor use of system utilities and tools"
+  },
+  {
+    "code": "CO 1.1",
+    "category": "basic",
+    "technical": false,
+    "needsEvidence": true,
+    "requirement": "The entity shall develop, enforce and maintain a secure communication and operation management policy to ensure operational and communication activities concerning data, technology and application are controlled.\nThe policy shall:\n1. Be relevant and appropriate to the entity’s operational and risk environment concerning data, technology and application.\n2. Establish management demands on:\n  a) Segregation of duties\n  b) Configuration management\n  c) Change management\n  d) Baselines and minimum-security configurations\n  e) Standard operating procedures\n  f) Capacity management\n  g) System acceptance\n  h) Malware control\n  i) Backup management\n  j) Network Security Management\n  k) Secure exchange of Information\n  l) Electronic Commerce Services\n  m) Logging and monitoring\n  n) Patch management"
+  },
+  {
+    "code": "CO 2.1",
+    "category": "transitional",
+    "technical": true,
+    "needsEvidence": true,
+    "requirement": "The entity shall develop and enforce baseline and recommended configuration and system settings for hardening of information technology products, applications, virtual machines (VM), medical devices and equipment The entity shall:\n1. Consider the following while developing baseline and recommended configuration setting:\n  a) Requirements of this Standard\n  b) Manufacturer’s security recommendations\n  c) Industry best practices\n  d) Risk mitigation strategies\n  e) Resilience during any unforeseen events\n  f) Corrective and preventive actions (audit, assessment, and incident outcomes)\n2. Periodically review and update baseline and configuration requirements in line with evolving vulnerabilities and threats"
+  },
+  {
+    "code": "CO 2.2",
+    "category": "advanced",
+    "technical": false,
+    "needsEvidence": true,
+    "requirement": "The entity shall document and follow operating procedures for all administrative, support, operational and maintenance activities of information systems, applications, medical devices, equipment or Cloud based systems and solutions.\nThe entity shall:\n1. Disseminate operating procedures and ensure all relevant internal stakeholders are aware of their responsibilities as needed by their roles.\n2. Ensure all the involved third-party users (if any) are well aware of the entity’s operational procedures and they adhere to the same.\n3. Ensure operating procedures are relevant and are updated periodically or in case of any significant change, whichever is earlier\n4. Ensure system documentation includes up-to-date diagrams."
+  },
+  {
+    "code": "CO 2.3",
+    "category": "transitional",
+    "technical": false,
+    "needsEvidence": true,
+    "requirement": "The entity shall establish, document, approve, communicate, apply, evaluate, and maintain the policies and procedures for managing the risks associated with applying changes to entity assets including information systems, software’s, applications, medical devices, equipment, infrastructure and technology environment regardless of whether the assets are managed internally or externally.\nThe entity shall:\n1. Establish a Change Advisory Board to authorize changes.\n2. Define and enforce a process that addresses the following elements:\n  a) Identification and recording of significant changes.\n  b) Planning and testing of changes in test environment\n  c) Assessment of potential risks and impacts of changes\n  d) Formal approval procedure\n  e) Communication of change to all relevant stakeholders\n  f) Identification of stakeholders responsible for the “build, test, and implement” portion of the change.\n  g) Roll-back plan to be utilized during unsuccessful changes.\n  h) Post implementation assessment\n  i) Monitoring of changes\n  j) Maintenance of change records\n3. Maintenance of previous version of software, code, and configurations. Maintenance of CMDB with updated Configuration Items. Ensure that movement of system and applications from development or project state to operational or production state are managed through the Authorization and Change Process\n4. Identify and segregate roles of conflicting interests and assign responsibilities accordingly.\n5. Make sure the third party notifies the entity in advance of any changes to the manner services are provided, including but not limited to:\n  a) Relocation\n  b) Reconfiguration\n  c) Changes in hardware or software\n  d) Onboarding sub-contractor\n  e) Changes to operating environment"
+  },
+  {
+    "code": "CO 2.4",
+    "category": "transitional",
+    "technical": false,
+    "needsEvidence": true,
+    "dependsOn": "Its own software development or testing",
+    "requirement": "The entity shall identify and maintain separate environment for development, testing, staging and production.\nThe entity shall:\n1. Identify the appropriate level of segregation and protection between production, staging, test, and development environments.\n2. Document and apply clear processes for the transfer of data, information, code, configuration, software and systems between environments.\n3. Ensure as-is operational data, confidential data and/or PII and PHI is not used in test environment.\n4. Restrict usage/migration of test data into operational environment.\n5. Ensure to test the change in testing environment before rolling it out in production state.\n6. Prepare a rollback strategy"
+  },
+  {
+    "code": "CO 3.1",
+    "category": "advanced",
+    "technical": true,
+    "needsEvidence": true,
+    "requirement": "The entity shall identify and document current and future capacity requirements for information systems and applications.\nThe entity shall:\n1. Have the ability to monitor and measure the capacity of current systems and estimate future information systems and application demands.\n2. Ensure there is sufficient capacity with information systems to support good system performance and reliability.\n3. Run stress testing on systems and services to ensure system stability during peak hours.\n4. Identify capacity thresholds for all information systems and applications, cloud environment and services and define advance escalation matrix to ensure capacity demands are met.\n5. Establish process to:\n  a) decommission systems that are no longer needed.\n  b) optimize databases.\n  c) archive data that is not accessed regularly"
+  },
+  {
+    "code": "CO 3.2",
+    "category": "transitional",
+    "technical": false,
+    "needsEvidence": true,
+    "requirement": "The entity shall establish acceptance criteria for new information systems, applications, medical devices, equipment, and for changes, upgrades and releases, in addition to satisfactory test results.\nThe entity shall:\n1. Establish processes for system acceptance, and ensure system acceptance is acknowledged by the relevant authoritative individual.\n2. Develop test cases for each of the requirements and changes and ensure tests are carried out and test results documented prior to usage in an operational environment.\n3. Ensure testing is never performed on production systems.\n4. Ensure user (with permissions appropriate for the tasks) involved in testing are different from the ones involved in operational and development activities.\n5. Ensure development tools and/or editors are not installed on operational systems.\n6. Ensure test data and accounts are removed completely before the application is moved into production state"
+  },
+  {
+    "code": "CO 4.1",
+    "category": "transitional",
+    "technical": true,
+    "needsEvidence": true,
+    "requirement": "The entity shall implement security measures to prevent and detect malware in order to safeguard information assets.\nThe entity shall:\n1. Ensure minimum security configurations is maintained in all information assets, as applicable and as relevant.\n2. Implement anti-malware and anti-virus protection mechanisms for network and individual information systems (server, workstation, mobile/portable computing devices, virtual machine, cloud environment, hard drives, USB devices etc.\n3. Ensure anti-malware and anti-virus protections mechanisms are updated and current.\n4. Prevent access to malicious websites or sites.\n5. Enable real-time protection capabilities.\n6. Establish and enforce periodic scan schedules.\n7. Scan removable media for viruses and malware on all occasions when they are connected to information systems.\n8. Disable auto-run features for removable media on information systems.\n9. Disallow the use or installation of unauthorized software.\n10. Configure anti-malware and anti-virus protection systems to alert responsible stakeholders on event, incident or anomaly detection.\n11. Collect information about new threats and provide ongoing awareness for users on techniques, tactics, and procedure to avoid and minimize probabilities"
+  },
+  {
+    "code": "CO 4.2",
+    "category": "advanced",
+    "technical": true,
+    "needsEvidence": true,
+    "requirement": "The entity shall deploy gateway level protection mechanisms for web and email traffic to detect and defend against malware and viruses.\nThe entity shall:\n1. Implement Email Authentication Solution to block harmful or fraudulent uses of email such as phishing and spam.\n2. Check any attachments or downloads from email and instant messaging for malware, before use"
+  },
+  {
+    "code": "CO 5.1",
+    "category": "basic",
+    "technical": true,
+    "needsEvidence": true,
+    "requirement": "The entity shall maintain backup copies of essential information and software needed to support care delivery and its operations.\nThe entity shall:\n1. Establish backup management process that identifies.\n  a) Essential and critical information systems and applications in support of care delivery, business, and entity operations\n  b) Data owner\n  c) Data recovery point and time requirements\n  d) Backup frequencies, time of execution and methods\n  e) Security controls to prevent compromise of backup data\n2. Perform backup of all identified systems, applications and its critical data including the configuration\n3. Establish a data restoration process and ensure data restoration requirements for continuity and recovery are adequately met.\n4. Ensure data backups are tested for restoration in accordance with the entity’s defined recovery plan\n5. Ensure data backup of specific instances are not mixed, accidently or deliberately.\n6. Ensure backups are not stored on entity live environment"
+  },
+  {
+    "code": "CO 5.2",
+    "category": "advanced",
+    "technical": false,
+    "needsEvidence": true,
+    "requirement": "The entity shall establish data archival requirements that satisfies entities retention demands.\nThe entity shall:\n1. Establish formal processes for archival and destruction of data.\n2. Identify data-sets and establish retention requirements as needed by law, regulation, and entity demands\n3. Identify and enforce archival criteria (what and when to archive, how long to archive) and methods (physical/electronic) that satisfies established retention timelines.\n4. Preserve data during archival.\n5. Destroy data that has crossed retention timelines and are no longer required by the entity.\n6. Maintain adequate record on archival and destruction"
+  },
+  {
+    "code": "CO 6.1",
+    "category": "advanced",
+    "technical": true,
+    "needsEvidence": true,
+    "requirement": "The entity shall establish and enforce Logging and monitoring procedures for information systems application, cloud services, medical devices, equipment etc.\nThe entity shall:\n1. Ensure all critical technology (servers, database, network devices, applications, medical devices equipment etc.) are capable of generating logs and/or reports that can be referred for monitoring.\n2. Identify aspects system use, privilege activities, operator and user activities, logon attempts, network, system and application traffic, security events, changes, internal processing, Exemption, information exchange, integration, access, backup process etc.) to be monitored\n3. Establish minimum information gathering requirements for each monitoring activities.\n4. Conduct real time monitoring or in a defined periodic interval, subject to entity risk environment.\n5. Define minimum frequency requirements for reviewing each type of logs.\n6. Ensure procedures are in place to respond to alerts from the monitoring system, as required.\n7. Define criteria for alerting and escalation.\n8. Have defined criteria that quantifies specific outcomes of monitoring as incidents.\n9. Establish roles for monitoring activities and assign specific responsibilities.\n10. Communicate alerts to relevant stakeholders to address the issues and enhance monitoring capabilities.\n11. Ensure that logs and/or reports are protected and not tampered with or modified or destroyed"
+  },
+  {
+    "code": "CO 6.2",
+    "category": "advanced",
+    "technical": true,
+    "needsEvidence": true,
+    "requirement": "The entity shall preserve logs in a centralized log management system.\nThe entity shall:\n1. Control access to the centralized log management solution\n2. Ensure the centralized log management solution is managed by individuals who do not have operational role in implementing or maintaining information systems or application.\n3. Ensure logs are correlated to identify any security threats or malicious activity.\n4. Retain logs for a period commensurate with legal, regulatory and entity demands.\n5. Define use cases and dashboards based on the entity’s needs and industry recommendations, and shall consider:\n  a) System utilization and performance trends\n  b) Deviation from entity policy and procedures\n  c) Access control variances and violations\n  d) Any potential sign of security breach or attack"
+  },
+  {
+    "code": "CO 6.3",
+    "category": "basic",
+    "technical": true,
+    "needsEvidence": false,
+    "requirement": "The entity shall synchronize clock of all information systems and devices with an agreed time source.\nThe entity shall:\n1. Standardize date/time format and enforce the standard time to be used in all systems.\n2. Ensure clock of medical devices and equipment are synchronized with the connected systems.\n3. Regularly check that the clocks of all relevant information processing systems are synchronized."
+  },
+  {
+    "code": "CO 6.4",
+    "category": "transitional",
+    "technical": true,
+    "needsEvidence": false,
+    "requirement": "The entity shall implement solutions to prevent data leakage from systems, networks and any other devices that process, store or transmit health information.\n1. The entity shall implement Data Leakage Prevention measures to control loss of entity data"
+  },
+  {
+    "code": "CO 7.1",
+    "category": "advanced",
+    "technical": false,
+    "needsEvidence": true,
+    "requirement": "The entity shall conduct periodic independent (Internal/External) technical assessment to ensure critical information assets are secure and always protected.\nThe entity shall:\n1. Establish yearly schedules and conduct vulnerability assessment and penetration testing of:\n  a) Entity’s system, network, infrastructures and environment\n  b) Web and mobile applications accessible over internet\n  c) Connected medical devices.\n2. Establish processes to conduct security testing and authorization by authorized business and security stakeholders for all new deployment and changes to information assets prior to production roll-out and/or use Co-operate with DoH during DoH vulnerability assessment activity and ensure to provide all required information.\n3. Establish processes to mitigate and manage identified findings and vulnerabilities\n4. Share reports on identified findings and vulnerabilities and the status of mitigation with entity’s management\n5. Define timelines for tracking remediation of the identified technical vulnerabilities\n6. Periodically follow up on the progress and status of mitigation measures with the appropriate stakeholders\n7. Verify effectiveness and efficiency of mitigation measures by performing revalidation assessment"
+  },
+  {
+    "code": "CO 7.2",
+    "category": "advanced",
+    "technical": false,
+    "needsEvidence": true,
+    "requirement": "The entity shall ensure that assessment data is not available with third parties engaged to conduct assessments beyond the time of engagement\nThe entity shall:\n1. Ensure that system, network, applications, devices, equipment and security related information is shared with third parties when they are on-site\n2. Ensure that all information related to the entity’s system, network, applications, devices, equipment and security infrastructures and environment and assessment outcomes are erased from the involved third party’s assets and environment after the completion of the assessment activity\n3. Ensure that all shared reports are suitably protected and controlled"
+  },
+  {
+    "code": "CO 8.1",
+    "category": "basic",
+    "technical": true,
+    "needsEvidence": true,
+    "requirement": "The entity shall define and establish formal procedures for updating and patching of information system and application, medical devices and equipment\nThe entity shall:\n1. Restrict the usage of obsolete software/technology/medical devices/ equipment\n2. Ensure all systems and devices that process or communicate information are timely patched and protected\n3. Define criteria and process for application of standard, urgent and critical patches\n4. Ensure all critical security patches are applied as soon as practicable from the date of release.\n5. Ensure patches are deployed to a subset of systems or devices to allow testing before deployment to all.\n6. Ensure firmware on devices are kept updated\n7. Ensure security patches and updates are obtained from trusted sources and are periodically implemented\n8. Ensure third parties provide advance notification to entity prior to the release of any patches or updates to the offered product or service\n9. Periodically validate patch status of systems and devices in use"
+  },
+  {
+    "code": "CO 8.2",
+    "category": "advanced",
+    "technical": true,
+    "needsEvidence": true,
+    "requirement": "The entity shall have mechanisms in place to keep track of the patches and updates"
+  },
+  {
+    "code": "CO 9.1",
+    "category": "transitional",
+    "technical": false,
+    "needsEvidence": true,
+    "requirement": "The entity shall develop, enforce and maintain formal procedures on information exchange and transfer incorporating control measures that protect information during information exchange and transfer and ensure that such exchange/transfer is carried out in compliance with relevant legislation and agreements.\nThe procedures shall:\n1. Include control measures to protect information from interception, unauthorized access, copying, modification, misrouting, destruction and reduce probabilities of compromise during exchange and transfer taking into account:\n  a) Classification and criticality of information\n  b) Information exchange and processing environment\n  c) Stakeholders involved\n  d) Need for the exchange/transfer\n2. Identify minimum technical standards for secure packaging and transmission of health information\n3. Establish responsibilities and sanctions for actions and deviations\n4. Define actions to be taken during issues, incidents and deviations"
+  },
+  {
+    "code": "CO 9.2",
+    "category": "basic",
+    "technical": false,
+    "needsEvidence": true,
+    "requirement": "The entity shall follow secure practices and capabilities for health information exchange.\nThe entity shall:\n1. Ensure health information is not transacted through medium of mails., unless it is being shared with the data subject.\n2. Maintain chain of custody for information while in transit.\n3. Connectivity with DoH (AD Healthcare Net) and provide all required information.\n4. Ensure secure integration of Electronic Medical Records (EMR) platform to Abu Dhabi Health information Exchange Platform (Malaffi)\n5. Ensure that entity resources are given access to Malaffi with the proper authorization and based established need to provide healthcare services\n6. Ensure health information (in any form) PII and PHI or its copy is not stored, shared, processed, disseminated and/or transferred outside UAE, except in cases where a valid and specific exemption is issued by DoH is in place\n7. Ensure that employees of the entity and third-party involved in service delivery of any kind, fulfill their responsibilities and provide assistance from within the Health Sector Stakeholder premise, and from within UAE, unless a valid exemption has been issued by the Department of Health (DoH)\n8. Not share identified or de-identified health information with third parties, data processors inclusive of counterparts and partners, unless authorized by Department of Health\n9. Ensure that information exchanged between entities, and information sharing communities are protected\n10. Ensure that username and password are communicated using two different communication channels (email and SMS-text, or email and phone, etc.)\n11. Encrypt critical information before transferring and ensure sharing decryption key using a different communication channel\n12. Ensure usage of appropriate interoperability standards for the exchange or transfer of information between systems and custom-developed applications\n13. Identify and implement security requirements for exchanging information and software with third parties"
+  },
+  {
+    "code": "CO 9.3",
+    "category": "basic",
+    "technical": false,
+    "needsEvidence": true,
+    "requirement": "The entity shall establish agreements between the entity and the external parties for the exchange of information and software The entity shall, prior to the beginning of exchange of information and software:\n1. Brief and agree with the external parties on all security requirements to be included in the agreement with regards to the criticality and classification of the information to be exchanged\n2. Agree on the process of notifying sender of transmission, dispatch and receipt\n3. Clearly define roles and responsibilities of each party to the agreement\n4. Establish non-disclosure agreements for all disclosures\n5. Agree on the expiration date of the agreement\n6. Include in the agreements:\n  a) Definitions of information to be protected\n  b) Classification of information to be shared\n  c) Security requirements to be considered for information protection\n  d) Duration of agreement\n  e) Process for notification of leakage or incident\n  f) Ownership for data protection\n  g) Right to audit and monitor activities that involve health information and personally identifiable information\n  h) Control requirements in handling the information in line with the defined asset handling policy"
+  },
+  {
+    "code": "CO 9.4",
+    "category": "basic",
+    "technical": false,
+    "needsEvidence": true,
+    "dependsOn": "Storage media or paper records sent elsewhere",
+    "requirement": "The entity shall protect physical media containing information during transit\nThe entity shall:\n1. Identify and ensure that physical media containing sensitive information is classified and labelled in accordance with the established classification scheme\n2. Ensure that physical media in transit containing sensitive information is protected against:\n  a) Information disclosure or leakage\n  b) Loss of information or media\n  c) Modification\n  d) Unauthorized access\n3. Ensure that physical media in transit containing sensitive information is adequately tracked\n4. Ensure information in removable media is encrypted before transit\n5. Utilize trusted entity staff or courier service for transporting media\n6. Ensure that media is controlled and disposed as per the relevant policy"
+  },
+  {
+    "code": "CO 9.5",
+    "category": "basic",
+    "technical": false,
+    "needsEvidence": true,
+    "requirement": "The entity shall restrict the usage of public domain email address for any official purposes and ensure email IDs possess email domains within the UAE"
+  },
+  {
+    "code": "CO 9.6",
+    "category": "transitional",
+    "technical": false,
+    "needsEvidence": true,
+    "requirement": "The entity shall protect information involved in electronic messaging\nThe entity shall:\n1. Identify and categorize all means of electronic messaging through which the entity information can be transmitted\n2. Define specific control requirements for each identified category of electronic messaging\n3. Ensure exchange of information is based on need and are addressed to authorized and legitimate resources\n4. Ensure restrictions are implemented regarding forwarding of communications (e.g., automatic forwarding of electronic mail to external mail addresses), as applicable\n5. Ensure appropriate electronic signatures containing legal disclaimers are used for electronic messaging\n6. Educate employees about the best practices to be followed for electronic messaging"
+  },
+  {
+    "code": "CO 9.7",
+    "category": "advanced",
+    "technical": false,
+    "needsEvidence": true,
+    "requirement": "The entity shall develop, enforce and maintain procedures to secure information transferred across business information systems, EMR and medical devices, equipment etc.\nThe entity shall:\n1. Identify all points of interconnections and integrations between business information systems and identify the information to be protected\n2. Identify adequate measures to be applied to protect each type of information\n3. Implement strong encryption capabilities for secure data exchange between medical devices and equipment, as applicable\n4. Ensure integration of any device, solution and technology with EMR system and/or any critical infrastructure is protected by adequate measures such as encryption, secure protocols, dedicated physical connection etc."
+  },
+  {
+    "code": "CO 10.1",
+    "category": "transitional",
+    "technical": false,
+    "needsEvidence": true,
+    "dependsOn": "Online sales or transactions",
+    "requirement": "The entity shall protect electronic commerce service and information involved passing over public and untrusted networks from service compromise and fraudulent activity, contract dispute, unauthorized disclosure and modification\nThe entity shall:\n1. Maintain a list of electronic commerce services along with details of:\n  a) Service details and information involved\n  b) Electronic commerce service provider and partner detail\n  c) Beneficiary details\n2. Identify and implement security measures to protect information used in electronic commerce services\n3. Ensure security requirements are agreed and captured in service agreements with electronic commerce partners and regularly monitor the same"
+  },
+  {
+    "code": "CO 10.2",
+    "category": "transitional",
+    "technical": false,
+    "needsEvidence": true,
+    "dependsOn": "Online sales or transactions",
+    "requirement": "The entity shall protect information involved in online transactions against incomplete transmission, misrouting, unauthorized message alteration, unauthorized disclosure and unauthorized message duplication or replay\nThe entity shall:\n1. Identify all information used in online transactions\n2. Identify and implement security measures to protect information used in online transactions\n3. Ensure security requirements are agreed and captured in service agreements with partners involved in online transactions"
+  },
+  {
+    "code": "CO 10.3",
+    "category": "advanced",
+    "technical": false,
+    "needsEvidence": true,
+    "requirement": "The entity shall protect information available through the publicly accessible system\nThe entity shall:\n1. Identify all information available through the publicly accessible system\n2. Establish process to publish and maintain information on the publicly accessible systems\n3. Ensure information is sanitized and approved before publication\n4. Define security measures to publish information on publicly accessible systems\n5. Ensure that information available through the publicly accessible system is always available and is protected against unauthorized modification\n6. Ensure non-public information is not available on publicly accessible information systems and systems are hosted in compliance with the applicable laws and regulations"
+  },
+  {
+    "code": "CO 11.1",
+    "category": "advanced",
+    "technical": false,
+    "needsEvidence": true,
+    "requirement": "The entity shall ensure that connectivity to information sharing platforms is secure and controlled\nThe entity shall:\n1. Maintain a list of information sharing platforms that the entity connects to and/or operates\n2. Determine security requirements for connecting to or release of information into identified information sharing platforms\n3. Establish security requirement for accessing entity operated information sharing platforms\n4. Develop required capabilities to establish secure connectivity to any required sector, national or international information sharing community"
+  },
+  {
+    "code": "CO 12.1",
+    "category": "basic",
+    "technical": true,
+    "needsEvidence": true,
+    "requirement": "The entity shall ensure that all networks and supporting infrastructures are adequately managed, controlled and protected\nThe entity shall:\n1. Ensure that all network components and interconnections are identified and sufficiently documented, including documentation of updates and changes incorporated via the change management process\n2. Ensure that network documentation includes up to date network architecture diagrams and configuration files of devices (e.g., routers, switches)\n3. Prohibit the use of insecure protocols like FTP, Telnet and use only secure protocols such as HTTPS, SFTP\n4. Ensure information assets operate with only minimum needed TCP/UDP ports and disable all unused/vulnerable ports, services and protocols\n5. Identify threats and vulnerabilities affecting network components and network as a whole\n6. Implement specific security controls to mitigate identified vulnerabilities\n7. Continually monitor implemented controls for their efficiency and effectiveness"
+  },
+  {
+    "code": "CO 12.2",
+    "category": "transitional",
+    "technical": true,
+    "needsEvidence": true,
+    "requirement": "The entity shall segregate physical, logical and wireless networks based on criticality, nature of services and user information systems\nThe entity shall:\n1. Establish criteria for network segregation.\n2. Establish and maintain appropriate network security zones, allowing data flow through controlled path\n3. Establish minimum and specific security requirements for each of the segregated networks, zones and resources\n4. Ensure medical device and equipment network and Remote Patient Monitoring network is segregated from corporate network\n5. Implement network segmentation and access control policy to allow permitted traffic to selected network devices.\n6. Periodically evaluate the adequacy of implemented segregation strategy and identify areas of improvement"
+  },
+  {
+    "code": "CO 12.3",
+    "category": "basic",
+    "technical": true,
+    "needsEvidence": true,
+    "dependsOn": "Wi-Fi",
+    "requirement": "The entity shall ensure that all wireless networks are adequately protected\nThe entity shall:\n1. Conduct site survey to determine the optimal physical location for the placement of wireless access-points or devices to avoid stray signal leaking outside the entity’s physical boundary\n2. Ensure that wireless access points are configured to use strong authentication and cryptographic methods\n3. Ensure public and guest access are segregated and isolated from the entity’s internal network"
+  },
+  {
+    "code": "DP 1.1",
+    "category": "basic",
+    "technical": false,
+    "needsEvidence": true,
+    "requirement": "The entity shall develop, enforce and maintain a data privacy policy that ensures management’s commitment to protect privacy of PII and PHI generated, collected and processed by the entity\nThe policy shall:\n1. Define requirements on;\n  a) Data Generation\n  b) Data Collection\n  c) Data Processing\n  d) Data Security\n  e) Data Localization\n  f) Data Disclosure\n  g) Data Retention\n  h) Data management\n    i) Data Subject\n2. Identify and define government sanctions and legal obligations.\n3. Include reference to organizational disciplinary process.\n4. Include references to other policies and procedures, as applicable"
+  },
+  {
+    "code": "DP 1.2",
+    "category": "basic",
+    "technical": false,
+    "needsEvidence": true,
+    "requirement": "The entity shall implement measures to take consent from data subjects in the decision-making process while processing their PII and PHI\nThe entity shall:\n1. Restrict from processing PII and PHI without the consent of the data subject, except for:\n  a) Processing shall be necessary to protect public interest.\n  b) Processing shall be related to PII and PHI which became available and known by all by the act of the data subject.\n  c) Processing shall be necessary to establish or defend any of the procedures for claiming or defending rights and legal claims or related to judicial or security procedures.\n  d) Processing shall be necessary for the purposes of medical diagnosis, provide health treatment, health insurance services, manage health systems and services in accordance with the applicable legislation.\n  e) Processing shall be necessary to protect public health and include protection from communicable diseases and epidemics or for the purposes of ensuring the safety and quality of health care, medicines, drugs and medical devices in accordance with the applicable legislation.\n  f) At the written request of the patient (UAE national or non-national) not residing in UAE and getting non-emergency medical services as a medical tourist in a healthcare facility licensed by Department of Health, Abu Dhabi\n  g) At the request of the regulatory body(ies) for the purposes of inspection, supervision and protection of public health.\n  h) Information exchange with Malaffi\n  i) Processing shall be necessary to protect the data subject interests.\n  j) Processing shall be necessary to implement specific obligations in line with applicable legislation.\n  k) Processing shall be necessary for the completion of employment related activities.\n2. Collect and store informed consent by the data subject or his/her designated representative.\n3. Ensure the consent is prepared in clear, simple, and unambiguous way and is easily accessible (written or electronic)\n4. Include right of data subject to withdraw or modify the consent to stop further processing of data"
+  },
+  {
+    "code": "DP 1.3",
+    "category": "transitional",
+    "technical": false,
+    "needsEvidence": true,
+    "requirement": "The entity shall ensure Lawful, Fair and Transparent Processing of PII and PHI\nThe entity shall:\n1. Ensure to have an appropriate lawful basis (or bases if more than one purpose) for processing personal data.\n2. Collect sufficient and limited PII and PHI, necessary in accordance with the purpose for which the processing has to be carried out.\n3. Implement measures to ensure that PII and PHI is not issued in a manner incompatible with the purpose.\n4. Implement controls to ensure accuracy of PII and PHI throughout lifecycle with measures for updating it, as requested by data subject.\n5. Implement controls for deletion of PII and PHI after the purpose of processing has been exhausted or in line with entity retention policy\n6. Ensure compliance with requirements of applicable privacy laws and regulations"
+  },
+  {
+    "code": "DP 1.4",
+    "category": "basic",
+    "technical": false,
+    "needsEvidence": true,
+    "requirement": "The entity shall implement appropriate technical and organizational measures for maintaining security and privacy of PII and PHI throughout its lifecycle.\nThe entity shall:\n1. Implement information security policies, procedures, and technical controls in accordance with the requirements of this standard and the risks associated with processing PII and PHI. These include but not limited to:\n  a) System controls: User access measures (E.g.: Physical and Logical Access Controls), Network Security, Data Security, Data concealment etc.).\n  b) Process controls: Data classification policies, data backup and retention policy, compliance audits etc.\n  c) People controls: Signing of Non-Disclosure Agreements (NDAs) and Data Processing Agreements (DPAs), Trainings, awareness, Employee background checks, and / or any other project specific requirements.\n2. Ensure printing of PII and PHI is limited to local printers and avoid printing through uncontrolled printers\n3. Ensure that only people who are physically present in the UAE or who have a valid license issued by DoH to practice their profession there, have access to systems and applications that contain PII and/or PHI. Any exemptions must be approved by entity management and then submitted to the DoH for approval.\n4. Ensure health information and its copies in any form, whether encrypted, anonymized, deidentified, pseudonymized, etc., are not stored, processed, or transferred outside the UAE. Any exemptions must be approved by entity management and then submitted to the Department of Health (DoH) for further approval.\n5. Access to health data shall be limited to healthcare professionals, insurance processing individuals and/or breach/compromise investigating individuals.\n6. Access to health information, inclusive of personal health information and personally identifiable information, by healthcare professionals shall be based on established need (e.g., Encounter with a patient) and for the purpose of healthcare service delivery only."
+  },
+  {
+    "code": "DP 1.5",
+    "category": "advanced",
+    "technical": false,
+    "needsEvidence": true,
+    "requirement": "The entity shall prepare Data Processing Inventory to keep track of PII and PHI stored, processed and managed and conduct Data Privacy Impact Assessment (DPIA) before implementing or acquiring information technology that stores, process, or transfers PII and PHI and/or before initiating any processing activity if it is likely to result in high risks\nThe entity shall:\n1. Ensure that the Data Processing Inventory captures information including but not limited to:\n  a) Description of the categories of PII and PHI\n  b) Details about the data subject\n  c) Individuals authorized to access personal healthcare\n  d) Period, purpose, limitation and scope\n  e) Details about data exchange/transfer\n  f) Mechanism of transfer, deletion, modifying or processing\n  g) Data related to the cross-border movement, if any\n  h) Technical and organizational measures related to information security and processing operations\n2. Ensure DPIA template includes at a minimum of the following:\n  a) Documented necessity, suitability and purpose of proposed processing operations\n  b) Assessment of potential risks and impacts on the security of PII and/or PHI\n  c) Documented plan of action to mitigate the risks and ensure security of PII and/or PHI\n  d) Keep the Data Processing Inventory updated and periodically review DPIA output to assess the processing operations\n3. Conduct a DPIA reassessment in response to changes in the risks associated with the processing activity"
+  },
+  {
+    "code": "DP 1.6",
+    "category": "basic",
+    "technical": false,
+    "needsEvidence": true,
+    "requirement": "The entity shall implement measures to ensure that the involved third parties and/or data processors have controls in place for PII and PHI\nThe entity shall:\n1. Only appoint a third party and data processor that has sufficient technical and organizational measures that fulfil the secure processing requirements\n2. Document security requirements within the third-party service level agreements\n3. Address requirements in case of sub-contracting through contracts and service agreements\n4. Ensure the third party / data processor processes data only for agreed purpose and duration and deletes the data once purpose is accomplished\n5. Ensure the third parties and data processor notify the entity in case of:\n  a) Appointment of sub-contractors\n  b) Security incident and data breach\n  c) Processing PII and/or PHI beyond agreed time-period"
+  },
+  {
+    "code": "DP 1.7",
+    "category": "basic",
+    "technical": false,
+    "needsEvidence": true,
+    "requirement": "The entity shall ensure that PII and PHI breaches are detected, reported, prioritized and handled effectively\nThe entity shall:\n1. Inform DoH about breach at the entity and/or the relevant third party/data processor within predetermined timelines. Refer: Guidelines for the Implementation of the Abu Dhabi Health information and Cyber Security Standard – IM 2 -Information Security Incident Reporting matrix\n2. Ensure the breach notification and further updates to DoH include all information, as requested by DoH\n3. Complete and submit the \"Data Breach Form\" in addition to submitting incident notifications and updates. This form shall be shared with the DoH within 72 hours of acknowledging the incident. Refer: Guidelines for the Implementation of the ADHICS – Section 5- Data Breach Form\n4. Document all evidence pertaining to data breaches investigation and resolution and provide DoH with the requested information within 30 working days after the initial reporting\n5. Inform the affected data subject about the breach including the level of impact/damage and the measures undertaken for correction and prevention, in case of a breach that is likely to result in high risk to the data subjects\n6. Entity Management shall establish process and controls to minimize probabilities of data breaches, and are accountable for any data breach involving their entity"
+  },
+  {
+    "code": "DP 2.1",
+    "category": "advanced",
+    "technical": false,
+    "needsEvidence": true,
+    "requirement": "The entity and the involved data processor shall appoint a Data Protection Officer (DPO) with sufficient skills and knowledge to protect protected health information if:\n  a) Entity is processing large volumes of PII and PHI\n  b) There is high risk due to automated and processing through technologies.\n  c) Entity is performing profiling and comprehensive assessment of PII and PHI\nThe entity shall:\n1. Ensure there is no conflict of interest between the DPO’s role, and the tasks assigned\n2. Ensure contact address of the data protection DPO is well communicated to all Data Subject"
+  },
+  {
+    "code": "DP 3.1",
+    "category": "transitional",
+    "technical": false,
+    "needsEvidence": true,
+    "requirement": "The entity shall ensure protection of data subject rights while processing their PII and PHI\nThe entity shall:\n1. Fulfil data subject’s request for:\n  a) Obtaining information about their PII and PHI i.e., Type of processing, purpose of processing, sharing of data, security controls, breach management process etc.\n  b) Transferring of their PII and PHI (to the data subject / another data controller)\n  c) Correction and deletion of their PII and PHI\n  d) Restriction on further processing of their PII and PHI or retaining the data for defending rights and lawsuits\n  e) Objection to results of automated data processing and profiling\n2. Keep records of PII and PHI information sharing and disclosures\n3. Based on request from the data subject, Transfer the PII and/or PHI to the data subject in machine-readable format\n4. Reject data subject’s request to exercise its rights, if the following becomes evident:\n  a) Request is inconsistent with the judicial procedures or investigations or matters of public interest\n  b) Deletion of data request conflicts with any applicable legislation to which the entity is subjected to\n  c) Request may negatively affect the efforts of the controller to protect information security\n  d) Restriction request conflicts with consent Exemption conditions\n  e) Request violates the privacy and confidentiality of others personal data\n  f) Prior contract or consent is available for automated processing"
+  },
+  {
+    "code": "CS 1.1",
+    "category": "basic",
+    "technical": false,
+    "needsEvidence": true,
+    "dependsOn": "Cloud services",
+    "requirement": "The entity shall develop, enforce, and maintain a Cloud Security Policy to protect the confidentiality, integrity and availability of all IT applications, data, systems and network resources implemented in a cloud environment and ensure cloud services are acquired, used, managed, and terminated in conformity with all applicable laws and regulations.\nThe policy shall:\n1. Be relevant and appropriate to the entity’s cloud security demands and applicable legal and regulatory compliance requirements\n2. Demonstrate management commitment, objectives and directions\n3. Establish a process that facilitates:\n  a) Selection of suitable cloud service provider and scope of cloud services usage\n  b) Identification of suitable information security requirements\n  c) Signing of Service Level Agreements (SLAs) and Non-Disclosure Agreements (NDAs)\n  d) Assignment of roles and responsibilities related to use and management of cloud services\n  e) Agreement on data retention, portability and destruction requirements"
+  },
+  {
+    "code": "CS 1.2",
+    "category": "transitional",
+    "technical": false,
+    "needsEvidence": true,
+    "dependsOn": "Cloud services",
+    "requirement": "The entity shall identify and ensure implementation of information security controls to protect their cloud environment against evolving threats and risks:\nThe entity shall:\n1. Implement the Shared responsibility model for information security of the cloud and ensure that the duties for managing information security in the cloud are assigned to recognized parties, effectively communicated, and executed\n2. Ensure cloud environment is physically hosted within UAE without any of the environments, infrastructures, or systems outside the country including backup and disaster recovery\n3. Ensure data/health information stored in cloud is not extended for access, use or support by;\n  a) Any other entity/party in a multi-tenant environment.\n  b) Any entity/party that provides analytical services, where the data or copy of data is transferred/sent outside country\n  c) Any entity/party that provides remote support from outside UAE\n4. Ensure data-at-rest, data-in-transit/motion is always encrypted\n5. Ensure the key used to encrypt data-at-rest and data-in-transit/motion is not provided by the cloud service provider who provides the application, infrastructure and data hosting services\n6. Protect data during processing in a cloud environment\n7. Procure cloud service that provides feature to generate or configure entity’s own cryptographic keys to be used for applications and services in cloud\n8. Ensure the cloud service provider does not store and control the entity's cryptographic keys\n9. Ensure role-based security training and awareness is provided to the resources handling cloud environment\n10. Engage independent external party to conduct testing of service design, service components and implemented security controls in the cloud\n11. Ensure procedures are in place for ease of migration/portability for on-prem to cloud and cloud-to-cloud infrastructure, as required\n12. Procure cloud service that provides feature to generate or configure entity’s own cryptographic keys to be used for applications and services in cloud\n13. Identify security requirements and ensure implementation of controls including but not limited to:\n  a) Secure protocols, industry standard encryption for protection of data at rest, transit & processing\n  b) Logical segregation, access control and logging and monitoring of activities\n  c) Controls for change management assuring adherence to the entity’s change management policy\n  d) Physical security and environmental controls for natural disasters, malicious attack or accidents\n  e) Identification of misconfigurations and vulnerabilities on periodic basis\n  f) Data Backup, redundancy and recovery, based on business criticality and impact assessment\n  g) Ongoing maintenance, patching and upgrades, as required\n  h) Incident management and Forensics requirements"
+  },
+  {
+    "code": "TP 1.1",
+    "category": "basic",
+    "technical": false,
+    "needsEvidence": true,
+    "requirement": "The entity shall develop, enforce and maintain a third-party security policy to facilitate implementation of the associated controls and to reduce probabilities of risk realization concerning third parties.\nThe policy shall:\n1. Be relevant and appropriate to the relationship of the entity and the third party\n2. Outline roles and responsibilities for managing the third party\n3. Establish a process that facilitates:\n  a) Security due diligence of third-party services before appointment\n  b) Secure management of third-party services and their role in healthcare and/or related services\n  c) Defining and including information security objectives in line with applicable mandates and/or requirements of entity\n  d) Third party briefing of security requirements\n  e) Security requirements for sub-contracting\n  f) Signing service delivery agreements & non-disclosure agreements (NDAs) with third parties SLA definition and Performance monitoring\n4. Demonstrate management’s commitment, objectives and directions"
+  },
+  {
+    "code": "TP 2.1",
+    "category": "basic",
+    "technical": false,
+    "needsEvidence": true,
+    "requirement": "The entity shall identify and enforce information security requirements, service levels and management requirements as part of relevant third-party service agreements\nIn case the agreements are non-negotiable, the entity shall ensure that the risks are clearly identified and accepted by the management.\nThe entity shall:\n1. Define and document the type of information that third-party/service provider needs or will have access to\n2. Identify security requirements to address the perceived risk associated with the services and mandates of this standard\n3. Ensure that specific security requirements are included in the service delivery agreement\n4. Ensure third party does not seek to use the entity's data for their own advantages or requirements\n5. Include third party data center security requirements as part of the agreement, as applicable\n6. Ensure the agreements cover technical support required from third parties throughout tenure of service and beyond till data is to be retained\n7. Promptly notify DoH within defined timelines, in the event of any information security incident involving the third party or the service they deliver/support\n8. Ensure the third party provides required support in the event of any information security incident within the scope and duration of the third-party service entity\n9. Identify and include Right-to-Audit terms specific to the provisions and environment of service management to manage information security risks\n10. Coordinate with entity contract management and legal teams for third party service requirements that needs the storing, processing and transmission of health and/or personally identifiable information\n11. Ensure agreement includes termination clauses and transition support required from the third-party during entity decision to exit agreement and/or use another service/solution\n12. These clauses shall cover at minimum below requirements:\n  a) Data conversion to a standardized format by the third party, based on industry standard and agreement with healthcare entity\n  b) Removal of data from all third party’s environment, after an agreed period of time\n  c) Migration of data to entity’s environment\n  d) Handover of all backup copies of data to the healthcare entity\n  e) Disconnecting all existing integration on behalf of the healthcare entity\n  f) Cooperation with the new onboarded third party (if any) for the required integration and data migration\n  g) Knowledge handover to the new third party or the healthcare entity’s stakeholders, based on an agreed approach"
+  },
+  {
+    "code": "TP 2.2",
+    "category": "advanced",
+    "technical": false,
+    "needsEvidence": true,
+    "requirement": "The entity shall monitor, and review services provided, reports and records submitted by third parties The entity shall;\n1. Monitor compliance of security requirements identified in agreements with third parties\n2. Conduct security assessments and audits in accordance with this standard's applicable mandates and the entity's information security needs\n3. Implement controls for authenticating and monitoring the exchange of information between various parties to ensure security compliance\n4. Assess and manage business, commercial, financial and legal risk associated with third party services"
+  },
+  {
+    "code": "TP 2.3",
+    "category": "transitional",
+    "technical": false,
+    "needsEvidence": true,
+    "requirement": "The entity shall regulate/control changes to the provisions of the signed third-party agreement through a formal management process\nThe entity shall:\n1. Ensure that changes to activities and provisions in the agreement are in compliance with security requirements\n2. Include as part of the agreement, formal processes to manage changes in the agreement\n3. Define parameters of change that shall be communicated and agreed between the entity and the third party"
+  },
+  {
+    "code": "SA 1.1",
+    "category": "basic",
+    "technical": false,
+    "needsEvidence": true,
+    "requirement": "The entity shall develop, enforce and maintain an information systems acquisition, development and maintenance policy to facilitate implementation of secure system development and maintenance practices\nThe policy shall:\n1. Be relevant and appropriate to the model and relationship of the entity and involve internal and external stakeholders\n2. Demonstrate management’s commitment, objectives and directions\n3. Establish a process that facilitates:\n  a) Defining and including information security objectives\n  b) Identification and mitigation of risks in involved business and application processes\n  c) Selection of the right model and approach\n  d) Definition of roles and responsibilities\n4. Establish management expectations on:\n  a) Privacy and protection of information assets\n  b) Secure design, development, testing, deployment, maintenance and support\n  c) Secure access to systems, applications, devices, and equipment\n  d) Secure processing and communication of information and data\n  e) Non-disclosures requirements\n  f) Cryptographic controls and requirements"
+  },
+  {
+    "code": "SA 2.1",
+    "category": "transitional",
+    "technical": false,
+    "needsEvidence": true,
+    "requirement": "The entity shall apply security engineering principles in the specification, design and development of new information systems, medical devices and equipment , applications or enhancements to existing systems, devices and applications The security requirement shall:\n1. Be relevant to be used for new information assets or enhancements to existing information assets\n2. Be approved by individuals authorized to do so on behalf of business and information security\n3. Address all risk elements identified during risk assessments throughout the system development lifecycle\n4. Address risks from all software components, medical device and equipment\n5. Consider additional/compensating controls if design level risk mitigations are not possible\n6. Be compliant with the requirements of this standard and secure coding practices\n7. Outline validation criteria to verify security control efficiency and effectiveness.\n8. Ensure no activity in development lifecycle is carried out outside the boundaries of UAE\n9. Define system acceptance criteria.\n10. Ensure maintenance of High-Level Design and low-level design of the System Architecture with descriptive details of every component in the architecture along with their interconnectivities"
+  },
+  {
+    "code": "SA 2.2",
+    "category": "advanced",
+    "technical": false,
+    "needsEvidence": true,
+    "requirement": "The entity shall ensure developer of information systems, system components or information system services are provided suitable training prior to their involvement in development activities\nThe entity shall:\n1. Identify baseline training requirements that are essential for the developer\n2. Acknowledge that developer(s) received relevant baseline training prior to their involvement in development activities\n3. Identify training requirements based on implemented security functions and features\n4. Design and execute training programs to address additional and future security requirements\n5. Include training requirement in agreements when the requirements are delivered and managed by third parties"
+  },
+  {
+    "code": "SA 2.3",
+    "category": "transitional",
+    "technical": false,
+    "needsEvidence": true,
+    "requirement": "The entity shall incorporate validation checks into applications to detect any corruption and to ensure data is correct and appropriate\nThe entity shall:\n1. Define criteria, rules and validation parameters to validate data input into applications\n2. Develop or configure applications to reject input data that is identified as incorrect or inappropriate\n3. Establish minimum requirements for validation checks on internal processing of application under development to ensure correct processing of data\n  a) Ensure application developers to provide evidence of compliance with minimum requirements\n  b) Ensure that the incorporated validation checks are valid and relevant over a period of time and meet minimum requirements through the applications’ lifecycles\n4. Identify and enforce requirements to ensure authenticity and integrity of messages transmitted between systems and applications\n5. Define criteria, rules and validation parameters to validate data output from applications"
+  },
+  {
+    "code": "SA 2.4",
+    "category": "transitional",
+    "technical": false,
+    "needsEvidence": true,
+    "dependsOn": "Its own mobile or distributed applications",
+    "requirement": "The entity shall ensure that all distributed and mobile applications are designed with the ability to tolerate communication failure Distributed and mobile applications shall:\n1. Include off-line and duplicate or out-of-sequence response message handling capabilities"
+  },
+  {
+    "code": "SA 3.1",
+    "category": "transitional",
+    "technical": true,
+    "needsEvidence": true,
+    "requirement": "The entity shall ensure cryptographic controls are used effectively to protect health information based on the needs of regulatory requirements and risk environment.\nThe entity shall:\n1. Use encryption for the protection of information stored and transmitted within and outside entity.\n2. Establish key management process to:\n  a) Securely generate and use cryptographic keys for applicable systems and applications.\n  b) Securely share keys with authorized users\n  c) Protect keys against modification, loss and destruction\n  d) Set date of activation and deactivation for keys\n  e) Revoke/block keys, as needed\n  f) Backing up or archiving keys\n  g) Recover keys that are lost or corrupted\n  h) Replace keys when they are weakened or compromised\n  i) Monitoring of key management related activities\n3. Define standards for:\n  a) Key strength for various environments\n  b) Key storage"
+  },
+  {
+    "code": "SA 4.1",
+    "category": "transitional",
+    "technical": true,
+    "needsEvidence": true,
+    "requirement": "The entity shall control the installation of software on operational systems\nThe entity shall:\n1. Ensure software installations are carried out only by authorized resources and for justified business need\n2. Keep a copy of all software installed, including any previous versions\n3. Adhere to software standards and ensure only licensed software is installed on an entity system\n4. Ensure that no unauthorized software is installed on entity system and maintain an up-to-date inventory of authorized software that is necessary for the entity's business needs\n5. Ensure software installed in production systems are subject to entity change management process and approval"
+  },
+  {
+    "code": "SA 4.2",
+    "category": "transitional",
+    "technical": false,
+    "needsEvidence": true,
+    "dependsOn": "Its own software development or testing",
+    "requirement": "The entity shall protect system test data and restrict access to program source code\nThe entity shall:\n1. Use sample data sets to test application, business and security functionalities\n2. Restrict the use of real data from production systems for testing,\n3. Ensure health information is anonymized before being made available for testing and training purpose.\n4. Maintain records of copying, using and erasing of operational information in test environment\n5. Ensure that personally identifiable information is not used as test data\n6. Erase any data from test applications immediately after completion of the test\n7. Ensure that access to program source code is strictly based on need and is in compliance with entity access control policy"
+  },
+  {
+    "code": "SA 5.1",
+    "category": "transitional",
+    "technical": false,
+    "needsEvidence": true,
+    "dependsOn": "Outsourced software development",
+    "requirement": "The entity shall supervise and have control over outsourced software development\nThe entity shall:\n1. Ensure that the outsourced development adheres to secure engineering principles and the entity holds sole custody of the source code and source code backups.\n2. Define acceptance and quality assurance processes\n3. Include in the outsourced software development agreement the requirement to comply with:\n  a) All relevant entity policies, including information security and quality related policies, requirements and functionalities\n  b) Provisions of this Standard\n  c) Regulatory and legal requirements\n  d) Industry specific secure coding practices\n4. Include in the agreement the right to audit clause\n5. Conduct source code review, security assessments to identify potential vulnerabilities, back-door and malicious code\n6. Control the number, rotation and termination of staff involved in outsourced development activities to restrict:\n  a) Unauthorized access\n  b) Leakage of information\n  c) Information compromise"
+  },
+  {
+    "code": "SA 6.1",
+    "category": "basic",
+    "technical": false,
+    "needsEvidence": true,
+    "requirement": "Prior to procurement, it is imperative for the entity to ensure that all highly critical third-party products and services conform to the information security requirements as well as comply with relevant laws, regulations, circulars, and standards"
+  },
+  {
+    "code": "SA 6.2",
+    "category": "advanced",
+    "technical": false,
+    "needsEvidence": true,
+    "requirement": "The entity shall develop a comprehensive information security strategy against supply chain threats to the information systems and application, medical devices and equipment\nThe entity shall:\n1. Define an evaluation process for suppliers of information systems, system components, medical devices and services\n2. Agree with suppliers of systems, applications, medical devices equipment, related products/services on control measures and include them in the supplier contract\n3. Limit sharing of configuration and architecture with suppliers\n4. Limit the amount of information you share with suppliers; only share essential and relevant information on need-to-know basis through a secure channel.\n5. Define acceptance criteria for all new systems and device purchases and ensure information systems, system components, and medical devices are genuine and are satisfying system acceptance requirements\n6. Ensure software delivered has not been altered or modified\n7. Procure and use medical devices/equipment that incorporates security features to strengthen the protection and integrity of the devices/equipment e.g., specialized security chips/coprocessors that integrate security into the devices\n8. Include in the supplier contract:\n  a) Right-to-Audit clause\n  b) Non-disclosure requirements\n  c) Terms to comply with entity information security policy and requirements\n  d) Terms to comply with relevant federal and local government requirements"
+  },
+  {
+    "code": "SA 6.3",
+    "category": "advanced",
+    "technical": false,
+    "needsEvidence": true,
+    "requirement": "The entity shall establish processes to address weakness or deficiencies in supply chain elements\nThe entity shall:\n1. Identify and document supply chain elements and their interdependencies\n2. Identify and address issues concerning supply chain elements\n3. Conduct regular assessments and audits of supply chain elements"
+  },
+  {
+    "code": "SA 6.4",
+    "category": "advanced",
+    "technical": false,
+    "needsEvidence": true,
+    "requirement": "The entity shall ensure adequate supplies of critical information systems, medical devices and system/devices components\nThe entity shall:\n1. Engage with more than one supplier for critical products and systems\n2. Establish contingency plans for the supply of any critical information systems, medical devices and system/device components\n3. Consider stockpiling of essential and critical spare components"
+  },
+  {
+    "code": "IM 1.1",
+    "category": "basic",
+    "technical": false,
+    "needsEvidence": true,
+    "requirement": "The entity shall create, implement, and uphold an incident management policy to ensure that information security and privacy incidents are addressed and managed properly, enabling prompt corrective and preventive actions.\nThe policy shall:\n1. Be relevant and appropriate to the entity’s operation and risk environments.\n2. Demonstrate management commitment, objectives and directions\n3. Establish incident management roles and responsibilities\n4. Establish a proactive, collaborative and sustainable process of identifying and resolving adverse information security and privacy incidents.\n5. Establish management demands on:\n  a) Incident identification\n  b) Incident response\n  c) Incident notification/communication\n  d) Containment & Eradication\n  e) Learning from incident"
+  },
+  {
+    "code": "IM 2.1",
+    "category": "basic",
+    "technical": false,
+    "needsEvidence": true,
+    "requirement": "The entity shall establish incident management procedure to guide information security and cybersecurity response activities\nThe entity shall:\n1. Have procedures to handle incident during preparation, detection, analysis, containment, eradication, and recovery\n2. Clearly document roles and responsibilities of the relevant stakeholders and management\n3. Establish a formal channel for entity and external stakeholders to report information and privacy events and weakness in any information asset as soon as they are identified\n4. Assess information security events and/or alerts and determine if they are to be categorized as incident\n5. Inform Abu Dhabi Health SOC of the information security and privacy incidents within predetermined timeframes Refer: Guidelines for the implementation of the ADHICS – IM 2 -Information Security Incident Reporting Matrix\n6. Escalate internally within the entity and externally to Abu Dhabi Health SOC, if the incident is not resolved timely\n7. Ensure the incident notification includes all the information as requested by DoH.\n8. Connect incident handling activities with contingency planning activities"
+  },
+  {
+    "code": "IM 2.2",
+    "category": "advanced",
+    "technical": false,
+    "needsEvidence": true,
+    "requirement": "The entity shall establish a Computer Security Incident Response Team (CSIRT) or equivalent responsible for incident management and response efforts\nThe entity shall:\n1. Establish CSIRT organization with adequate authority, essential roles and responsibilities\n2. Identify and nominate competent resources for each identified role of the CSIRT\n3. Establish communication and response protocols\n4. Allocate adequate funds for CSIRT operations\n5. Ensure CSIRT coordinates with its counterparts and DoH for incidents which have significant impact on the entity’s assets or operations.\n6. Conduct information security forensic analysis, as required\n7. Participate in forensics and the national incident response effort, as required\n8. Identify impactful reoccurring incidents and implement controls to reduce the recurrence\n9. Ensure lessons learnt from past information security incidents are maintained and shared with relevant stakeholders to aid in:\n  a) Addressing future information security incidents\n  b) Minimizing the recurrence of such incidents\n10. Build knowledge database on information security incident diagnosis and response.\n11. Provide suitable training to members of the CSIRT to cover:\n  a) Past incidents and lessons learnt\n  b) Current threat environment of the entity\n  c) New threats and attack trends across the world"
+  },
+  {
+    "code": "IM 2.3",
+    "category": "transitional",
+    "technical": false,
+    "needsEvidence": true,
+    "requirement": "The entity shall assess and classify information security incidents\nThe entity shall:\n1. Establish an incident classification scheme which captures the requirements of matrix recommended by DoH. Refer: Guidelines for the implementation of the Abu Dhabi Health information and Cyber security Standard – IM 2 -Information Security Incident Classification\n2. Define workflows to handle incidents of various classifications/severity"
+  },
+  {
+    "code": "IM 2.4",
+    "category": "transitional",
+    "technical": false,
+    "needsEvidence": true,
+    "requirement": "The entity shall test its Computer Security incident response capabilities\nThe entity shall:\n1. Develop test procedures to validate the effectiveness of its incident response capabilities periodically\n2. Establish the expected outcome of test and compare test results to identify gaps\n3. Modify process and procedures to address gaps identified\n4. Share test results with the management"
+  },
+  {
+    "code": "IM 2.5",
+    "category": "transitional",
+    "technical": false,
+    "needsEvidence": true,
+    "requirement": "The entity shall document and preserve records on all information security incidents.\nThe entity shall:\n1. Identify all relevant data and evidence to be collected during and after realization of an information security incident.\n2. Establish procedures for collecting evidence considering the:\n  a) Chain of custody\n  b) Safety of evidence\n  c) Safety of personnel\n  d) Roles and responsibilities of personnel involved\n  e) Competency of the personnel\n  f) Documentation\n  g) Briefing\n  h) Other identified requirements\n3. Prepare a damage assessment report\n4. Conduct a post incident analysis and implement controls identified as recommendations\n5. Preserve documents, records, reports and evidences in compliance with the entity’s retention policy"
+  },
+  {
+    "code": "IM 3.1",
+    "category": "advanced",
+    "technical": false,
+    "needsEvidence": true,
+    "requirement": "The entity shall develop a situational awareness culture by participating in the information sharing community and obtaining cybersecurity information from various sources\nThe entity shall:\n1. Identify priority information and share it internally to build the entity’s business model based-context\n2. Ensure all identified cybersecurity information is relevant to the:\n  a) Entity’s business operations\n  b) Entity’s information system and application, medical devices and equipment\n  c) Entity’s processes and control environment\n  d) Entity’s risk environment\n3. Establish and coordinate with the healthcare sector regulator of Abu Dhabi to receive relevant cybersecurity information"
+  },
+  {
+    "code": "SC 1.1",
+    "category": "advanced",
+    "technical": false,
+    "needsEvidence": true,
+    "requirement": "The entity shall develop, enforce and maintain an information systems continuity planning policy to manage scenarios that challenge the continued availability of information systems and applications supporting critical business services\nThe policy shall:\n1. Be relevant and appropriate to the entity’s information systems and applications continuity demands\n2. Demonstrate management commitment, objectives and directions\n3. Establish roles and responsibilities of involved stakeholders\n4. Establish management expectations on:\n  a) Planning for information system, medical device, equipment and application continuity during adverse situations\n  b) Ensuring Information security during business continuity and disaster recovery\n  c) Compliance with organizational business continuity plans\n  d) Testing of continuity and restoration plans"
+  },
+  {
+    "code": "SC 2.1",
+    "category": "advanced",
+    "technical": false,
+    "needsEvidence": true,
+    "requirement": "The entity shall conduct Business Impact Analysis (BIA) to capture information necessary to predict the impact of a critical information systems medical devices, equipment and application failure and gather information to define the strategies to mitigate or minimize the risk\nThe entity shall:\n1. Perform Risk Assessment to identify points of failure and understand likelihood, impact in time for identification and prioritization of critical Information systems\n2. Determine the criticality of information systems and their need for recovery\n3. Establish Recovery Time Objective (RTO) and Recovery Point Objective (RPO) to resume activities timely and effectively\n4. Identify dependencies between services and supporting resources (facilities, personnel, equipment, software, data files, system components, and vital records)"
+  },
+  {
+    "code": "SC 2.2",
+    "category": "advanced",
+    "technical": false,
+    "needsEvidence": true,
+    "requirement": "The entity shall develop Information Systems Continuity and Recovery plans that shall prevent or minimize interruptions and support in recovery of critical information assets and services during adverse situations The plan shall:\n1. Enlist information systems, medical devices, equipment and applications in scope of continuity plan\n2. Identify continuity requirements for recovering from events that affect availability of critical information assets and services Have recovery strategies for critical information assets to minimize the period and impact of disruption\n3. Be harmonized and support organizational business continuity planning and/or disaster recovery demands\n4. Identify individuals with assigned roles and responsibilities, along with necessary contact information\n5. Define call tree matrix and escalation matrix\n6. Defined criteria and conditions for plan activation\n7. Have provisions to address information security incident-based scenarios and provide guidance to operate and support critical business services during such scenarios\n8. Ensure required level of continuity for information security during disruption\n9. Consider redundant system, components or architectures for critical business services, processes and technology, wherever availability cannot be guaranteed using the existing systems architecture"
+  },
+  {
+    "code": "SC 2.3",
+    "category": "advanced",
+    "technical": false,
+    "needsEvidence": true,
+    "requirement": "The entity shall test, reassess, and maintain its information systems’ continuity plans at planned intervals or in case of any significant change, to ensure that they are up to date and effective.\nThe entity shall:\n1. Define schedules and test information system, medical devices, equipment’s and application continuity plans to ensure:\n  a) Adequacy and effectiveness of the plans\n  b) Entity and resource readiness to execute the plans\n2. Conduct fail over testing to check the efficiency of redundant information systems\n3. Document test outcomes and lessons learned\n4. Assess plan adequacy during changes to business services, systems and applications\n5. Update and maintain information system and application continuity plans based on lessons learned and assessment outcome"
+  }
+]

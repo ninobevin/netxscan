@@ -1,0 +1,92 @@
+import { Badge } from '@/components/ui/badge';
+import { Button } from '@/components/ui/button';
+import {
+  Table,
+  TableBody,
+  TableCell,
+  TableHead,
+  TableHeader,
+  TableRow,
+} from '@/components/ui/table';
+import type { AdhicsControl } from '../../shared/adhics-types';
+import { CATEGORY_LABELS } from '../../shared/adhics-types';
+import { ConfirmButton } from '../assessments/ConfirmButton';
+
+type ControlTableProps = {
+  controls: AdhicsControl[];
+  editing: boolean;
+  onOpen: (control: AdhicsControl) => void;
+  onEdit: (control: AdhicsControl) => void;
+  onDelete: (control: AdhicsControl) => void;
+};
+
+function setup(control: AdhicsControl): string {
+  if (control.notApplicable) {
+    return 'Not applicable';
+  }
+  if (!control.technical) {
+    return 'Documents';
+  }
+  const count = control.scripts.filter((check) => check.enabled).length;
+  return count === 0 ? 'No checks yet' : `${count} ${count === 1 ? 'check' : 'checks'}`;
+}
+
+export function ControlTable({ controls, editing, onOpen, onEdit, onDelete }: ControlTableProps) {
+  return (
+    <Table className="table-fixed">
+      <TableHeader>
+        <TableRow>
+          <TableHead>Control</TableHead>
+          <TableHead className="w-28">Category</TableHead>
+          <TableHead className="w-32">Type</TableHead>
+          <TableHead className="w-32">Proven by</TableHead>
+          <TableHead className="w-28">Findings</TableHead>
+          <TableHead className={editing ? 'w-56' : 'w-20'}>
+            <span className="sr-only">Actions</span>
+          </TableHead>
+        </TableRow>
+      </TableHeader>
+      <TableBody>
+        {controls.map((control) => (
+          <TableRow key={control.id} className={control.notApplicable ? 'opacity-60' : undefined}>
+            <TableCell>
+              <span className="font-medium">{control.code}</span> {control.title}
+            </TableCell>
+            <TableCell>{CATEGORY_LABELS[control.category]}</TableCell>
+            <TableCell>
+              <Badge variant={control.technical ? 'default' : 'secondary'}>
+                {control.technical ? 'Technical' : 'Non-technical'}
+              </Badge>
+            </TableCell>
+            <TableCell>{setup(control)}</TableCell>
+            <TableCell>{control.findingCount || 'None'}</TableCell>
+            <TableCell>
+              <div className="flex justify-end gap-2">
+                <Button size="sm" variant="outline" onClick={() => onOpen(control)}>
+                  Open
+                </Button>
+                {editing ? (
+                  <>
+                    <Button size="sm" variant="outline" onClick={() => onEdit(control)}>
+                      Edit
+                    </Button>
+                    <ConfirmButton
+                      label="Delete"
+                      size="sm"
+                      variant="outline"
+                      destructive
+                      title={`Delete ${control.code}?`}
+                      description="The control is removed from the list. This cannot be undone. If your facility does not need it, mark it Not applicable instead."
+                      confirmLabel="Delete"
+                      onConfirm={() => onDelete(control)}
+                    />
+                  </>
+                ) : null}
+              </div>
+            </TableCell>
+          </TableRow>
+        ))}
+      </TableBody>
+    </Table>
+  );
+}

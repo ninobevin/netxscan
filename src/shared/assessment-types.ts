@@ -1,3 +1,5 @@
+import type { ControlCategory, NotApplicable, ScriptRunner } from './adhics-types';
+
 export type AssessmentType = 'full' | 'device';
 export type RecheckScope = 'all' | 'failed';
 export type CheckResult = 'pass' | 'fail' | 'error';
@@ -25,6 +27,8 @@ export type AssessmentSummary = {
   startedBy: string;
   startedAt: string;
   finishedAt: string | null;
+  /** ADHICS categories covered. Null if it was finished before this was recorded. */
+  level: ControlCategory | null;
   deviceCount: number;
   /** Name or IP of the only device in a recheck. Null for a full assessment. */
   deviceLabel: string | null;
@@ -33,9 +37,15 @@ export type AssessmentSummary = {
 
 export type AssessmentCheck = {
   id: number;
+  controlId: number;
+  /** A service the control depends on, such as Telehealth. */
+  dependsOn: string | null;
   controlCode: string;
   controlTitle: string;
   checkName: string;
+  method: ScriptRunner | null;
+  /** How to do the check, copied from it when the assessment started. */
+  instructions: string;
   result: CheckResult | null;
   summary: string;
   recordedAt: string | null;
@@ -51,7 +61,23 @@ export type AssessmentDevice = {
   checks: AssessmentCheck[];
 };
 
-export type AssessmentDetail = AssessmentSummary & { devices: AssessmentDevice[] };
+export type NotApplicableControl = NotApplicable & {
+  controlId: number;
+  code: string;
+  title: string;
+};
+
+export type AssessmentDetail = AssessmentSummary & {
+  devices: AssessmentDevice[];
+  notApplicable: NotApplicableControl[];
+};
+
+export type StartOverview = {
+  level: ControlCategory;
+  notApplicable: NotApplicableControl[];
+  /** Names of devices that get no checks, because their device type is not set. */
+  devicesWithoutType: string[];
+};
 
 export type CurrentResult = {
   assetId: number;
@@ -80,6 +106,7 @@ export type StartAssessmentInput =
 type Failure = { ok: false; error: string };
 
 export type AssessmentListResult = { ok: true; assessments: AssessmentSummary[] } | Failure;
+export type StartOverviewResult = { ok: true; overview: StartOverview } | Failure;
 export type AssessmentDetailResult = { ok: true; assessment: AssessmentDetail } | Failure;
 export type CurrentResultListResult = { ok: true; results: CurrentResult[] } | Failure;
 export type ResultHistoryResult = { ok: true; history: ResultHistoryEntry[] } | Failure;

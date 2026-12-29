@@ -3,9 +3,21 @@ import { requireAppSession, requireRole } from '../auth/session';
 import { errorMessage } from '../ipc/error-message';
 import { asBody, asNumber, asString } from '../ipc/payload';
 import { ipcChannels } from '../shared/ipc-channels';
-import type { ControlStatus, FindingStatus, ScriptRunner } from '../shared/adhics-types';
+import type {
+  ControlCategory,
+  ControlStatus,
+  FindingSeverity,
+  FindingStatus,
+  ScriptRunner,
+} from '../shared/adhics-types';
 import {
-  buildReportSections,
+  countControlsByCategory,
+  getFacilityLevel,
+  saveControlSettings,
+  setFacilityLevel,
+  setNotApplicable,
+} from './control-settings';
+import {
   deleteControl,
   deleteDomain,
   deleteFamily,
@@ -28,6 +40,10 @@ function wrapTree(fn: () => ReturnType<typeof listAdhicsTree>) {
   } catch (error) {
     return { ok: false as const, error: errorMessage(error) };
   }
+}
+
+function facilityLevel() {
+  return { ok: true as const, level: getFacilityLevel(), counts: countControlsByCategory() };
 }
 
 export function registerAdhicsIpc(): void {
@@ -107,6 +123,7 @@ export function registerAdhicsIpc(): void {
         tags: asString(input.tags),
         description: asString(input.description),
         status: asString(input.status) as ControlStatus,
+        category: asString(input.category) as ControlCategory,
       }),
     );
   });
@@ -142,7 +159,12 @@ export function registerAdhicsIpc(): void {
           id: asNumber(input.id),
           controlId,
           name: asString(input.name),
+          description: asString(input.description),
           runner: asString(input.runner) as ScriptRunner,
+          severity: asString(input.severity) as FindingSeverity,
+          deviceTypeIds: Array.isArray(input.deviceTypeIds)
+            ? input.deviceTypeIds.map(Number).filter(Number.isInteger)
+            : [],
           enabled: Boolean(input.enabled),
           timeoutSec: asNumber(input.timeoutSec) ?? 30,
           body: asString(input.body),
@@ -192,12 +214,43 @@ export function registerAdhicsIpc(): void {
     }
   });
 
-  ipcMain.handle(ipcChannels.adhicsReportData, () => {
+  ipcMain.handle(ipcChannels.adhicsGetLevel, () => {
     try {
       requireAppSession();
-      return { ok: true, domains: buildReportSections() };
+      return facilityLevel();
     } catch (error) {
       return { ok: false, error: errorMessage(error) };
     }
   });
+
+  ipcMain.handle(ipcChannels.adhicsSetLevel, (_event, payload: unknown) => {
+    try {
+      requireRole('administrator');
+      setFacilityLevel(asString(asBody(payload).level) as ControlCategory);
+      return facilityLevel();
+    } catch (error) {
+      return { ok: false, error: errorMessage(error) };
+    }
+  });
+
+  ipcMain.handle(ipcChannels.adhicsSaveControlSettings, (_event, payload: unknown) =>
+    wrapTree(() => {
+      const input = asBody(payload);
+      saveControlSettings({
+        id: asNumber(input.id) ?? 0,
+        technical: Boolean(input.technical),
+        needsEvidence: Boolean(input.needsEvidence),
+      });
+      return listAdhicsTree();
+    }),
+  );
+
+  ipcMain.handle(ipcChannels.adhicsSetNotApplicable, (_event, payload: unknown) =>
+    wrapTree(() => {
+      const input = asBody(payload);
+      const reason = input.reason === null ? null : asString(input.reason);
+      setNotApplicable(asNumber(input.id) ?? 0, reason, requireAppSession().username);
+      return listAdhicsTree();
+    }),
+  );
 }

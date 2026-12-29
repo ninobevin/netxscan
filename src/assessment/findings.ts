@@ -23,9 +23,10 @@ export function applyResultToFinding({ scriptId, assetId, title, result, at }: F
   }
   db.prepare(
     `INSERT INTO findings (script_id, asset_id, title, severity, status, opened_at)
-     VALUES (?, ?, ?, 'medium', 'open', ?)
+     SELECT id, ?, ?, severity, 'open', ? FROM assessment_scripts WHERE id = ?
      ON CONFLICT (script_id, asset_id)
-     DO UPDATE SET status = 'open', title = excluded.title, opened_at = excluded.opened_at
+     DO UPDATE SET status = 'open', title = excluded.title,
+                   severity = excluded.severity, opened_at = excluded.opened_at
       WHERE findings.status = 'closed'`,
-  ).run(scriptId, assetId, title, at);
+  ).run(assetId, title, at, scriptId);
 }

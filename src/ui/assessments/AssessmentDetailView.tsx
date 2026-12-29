@@ -11,10 +11,13 @@ import type {
   AssessmentDetailResult,
   AssessmentDevice,
 } from '../../shared/assessment-types';
+import { LEVEL_LABELS } from '../../shared/adhics-types';
 import { NOT_CHECKED_REASON_LABELS } from '../../shared/assessment-types';
+import { NotApplicableDialog, type NotApplicableTarget } from '../adhics/NotApplicableDialog';
 import { ConfirmButton } from './ConfirmButton';
 import { DeviceChecks } from './DeviceChecks';
 import { deviceLabel, formatDateTime } from './format';
+import { NotApplicableCard } from './NotApplicableCard';
 import { ResultCountBadges } from './ResultCountBadges';
 
 type AssessmentDetailViewProps = {
@@ -25,6 +28,9 @@ type AssessmentDetailViewProps = {
 };
 
 function deviceProgress(device: AssessmentDevice): string {
+  if (device.checks.length === 0) {
+    return 'No checks apply';
+  }
   const done = device.checks.filter((check) => check.result !== null).length;
   const reason = device.notCheckedReason
     ? `, ${NOT_CHECKED_REASON_LABELS[device.notCheckedReason].toLowerCase()}`
@@ -40,6 +46,8 @@ export function AssessmentDetailView({
 }: AssessmentDetailViewProps) {
   const [query, setQuery] = useState('');
   const [deviceId, setDeviceId] = useState(assessment.devices[0]?.id);
+
+  const [marking, setMarking] = useState<NotApplicableTarget | null>(null);
 
   const editable = canEdit && !assessment.finishedAt;
   const selected = assessment.devices.find((device) => device.id === deviceId);
@@ -62,6 +70,15 @@ export function AssessmentDetailView({
     if (success) {
       toast.success(success);
     }
+  };
+
+  const setNotApplicable = async (controlId: number, reason: string | null, success: string) => {
+    const result = await window.netxscan.setNotApplicable(controlId, reason);
+    if (!result.ok) {
+      toast.error(result.error);
+      return;
+    }
+    await apply(window.netxscan.getAssessment(assessment.id), success);
   };
 
   const discard = async () => {
@@ -97,6 +114,7 @@ export function AssessmentDetailView({
               {assessment.type === 'full' ? 'Full assessment' : 'Device recheck'} started{' '}
               {formatDateTime(assessment.startedAt)} by {assessment.startedBy}
               {assessment.finishedAt ? `, finished ${formatDateTime(assessment.finishedAt)}` : ''}
+              {assessment.level ? `. ${LEVEL_LABELS[assessment.level]} controls` : ''}
             </CardDescription>
           </div>
           {editable ? (
@@ -173,12 +191,37 @@ export function AssessmentDetailView({
             onRecord={(resultId, result) =>
               void apply(window.netxscan.recordResult(resultId, result))
             }
+            onMarkNotApplicable={(check) =>
+              setMarking({
+                id: check.controlId,
+                code: check.controlCode,
+                title: check.controlTitle,
+                dependsOn: check.dependsOn,
+              })
+            }
             onReasonChange={(id, reason) =>
               void apply(window.netxscan.setNotCheckedReason(id, reason))
             }
           />
         ) : null}
       </div>
+      {assessment.notApplicable.length > 0 ? (
+        <NotApplicableCard
+          controls={assessment.notApplicable}
+          editable={editable}
+          onApplyAgain={(control) =>
+            void setNotApplicable(control.controlId, null, `${control.code} applies again.`)
+          }
+        />
+      ) : null}
+      <NotApplicableDialog
+        control={marking}
+        onClose={() => setMarking(null)}
+        onConfirm={(controlId, reason) => {
+          setMarking(null);
+          void setNotApplicable(controlId, reason, 'Control marked Not applicable.');
+        }}
+      />
     </div>
   );
 }

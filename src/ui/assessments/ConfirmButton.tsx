@@ -17,6 +17,7 @@ type ConfirmButtonProps = {
   description: string;
   confirmLabel: string;
   variant?: ButtonProps['variant'];
+  size?: ButtonProps['size'];
   destructive?: boolean;
   disabled?: boolean;
   onConfirm: () => void;
@@ -28,6 +29,7 @@ export function ConfirmButton({
   description,
   confirmLabel,
   variant,
+  size,
   destructive = false,
   disabled,
   onConfirm,
@@ -35,7 +37,7 @@ export function ConfirmButton({
   return (
     <AlertDialog>
       <AlertDialogTrigger asChild>
-        <Button variant={variant} disabled={disabled}>
+        <Button variant={variant} size={size} disabled={disabled}>
           {label}
         </Button>
       </AlertDialogTrigger>

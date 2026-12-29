@@ -69,11 +69,18 @@ const api: NetXScanApi = Object.freeze({
   deleteAdhicsFamily: (id) => ipcRenderer.invoke(ipcChannels.adhicsDeleteFamily, { id }),
   saveAdhicsControl: (input) => ipcRenderer.invoke(ipcChannels.adhicsSaveControl, input),
   deleteAdhicsControl: (id) => ipcRenderer.invoke(ipcChannels.adhicsDeleteControl, { id }),
+  getFacilityLevel: () => ipcRenderer.invoke(ipcChannels.adhicsGetLevel),
+  setFacilityLevel: (level) => ipcRenderer.invoke(ipcChannels.adhicsSetLevel, { level }),
+  saveControlSettings: (input) =>
+    ipcRenderer.invoke(ipcChannels.adhicsSaveControlSettings, input),
+  setNotApplicable: (id, reason) =>
+    ipcRenderer.invoke(ipcChannels.adhicsSetNotApplicable, { id, reason }),
   listAssessmentScripts: () => ipcRenderer.invoke(ipcChannels.scriptList),
   saveAssessmentScript: (input) => ipcRenderer.invoke(ipcChannels.scriptSave, input),
   deleteAssessmentScript: (id) => ipcRenderer.invoke(ipcChannels.scriptDelete, { id }),
   listAssessments: () => ipcRenderer.invoke(ipcChannels.assessmentList),
   getAssessment: (id) => ipcRenderer.invoke(ipcChannels.assessmentGet, { id }),
+  getStartOverview: () => ipcRenderer.invoke(ipcChannels.assessmentStartOverview),
   startAssessment: (input) => ipcRenderer.invoke(ipcChannels.assessmentStart, input),
   recordResult: (resultId, result) =>
     ipcRenderer.invoke(ipcChannels.assessmentRecordResult, { resultId, result }),

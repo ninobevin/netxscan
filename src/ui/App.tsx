@@ -10,7 +10,7 @@ import { FirstLoginSetup } from './FirstLoginSetup';
 import { LoginView } from './LoginView';
 import { ReportPanel } from './ReportPanel';
 import { ScanningPanel } from './ScanningPanel';
-import { ScriptsPanel } from './ScriptsPanel';
+import { ChecksPanel } from './checks/ChecksPanel';
 import { SettingsPanel } from './SettingsPanel';
 import { UserMenu } from './UserMenu';
 import { CompanyLogo } from './CompanyLogo';
@@ -39,7 +39,7 @@ const NAV: Array<{ id: NavId; label: string }> = [
   { id: 'assessments', label: 'Assessments' },
   { id: 'findings', label: 'Findings' },
   { id: 'adhics', label: 'ADHICS' },
-  { id: 'scripts', label: 'Scripts' },
+  { id: 'scripts', label: 'Checks' },
   { id: 'report', label: 'Report' },
   { id: 'settings', label: 'Settings' },
 ];
@@ -232,7 +232,7 @@ export function App() {
             onOpenScripts={openScripts}
           />
         ) : view === 'scripts' ? (
-          <ScriptsPanel focusControlCode={scriptControlId} />
+          <ChecksPanel session={session} focusControlCode={scriptControlId} />
         ) : view === 'report' ? (
           <ReportPanel />
         ) : view === 'settings' ? (

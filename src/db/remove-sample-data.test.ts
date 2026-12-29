@@ -12,6 +12,7 @@ import { getCompanyProfile, updateCompanyProfile } from '../company/repository';
 import type { AppDatabase } from './client';
 import { runMigrations } from './migrate';
 import { SAMPLE_COMPANY, SAMPLE_SCRIPTS, sampleScriptBody } from './remove-sample-data';
+import { setDefaultDeviceTypes } from './control-setup';
 import { openTestDatabase } from './test-database';
 
 const STARTER = 'TLS 1.0 disabled (Schannel)';
@@ -27,12 +28,15 @@ function addSampleScripts(): void {
        SELECT id, ?, 'winrm', ? FROM adhics_controls WHERE code = ?`,
     ).run(script.name, sampleScriptBody(script), script.controlCode);
   }
+  setDefaultDeviceTypes(db);
+  db.exec(`UPDATE adhics_controls SET technical = 1 WHERE code = 'HR 3.3';`);
 }
 
 /** Starts an assessment of one device and fails every check. */
 function failEveryCheck(): number {
   db.prepare(
-    `INSERT INTO assets (ipv4, hostname, created_at, updated_at) VALUES ('10.0.0.1', 'PC-1', '', '')`,
+    `INSERT INTO assets (ipv4, hostname, category_id, created_at, updated_at)
+     SELECT '10.0.0.1', 'PC-1', id, '', '' FROM categories WHERE name = 'Workstation (PC)'`,
   ).run();
   const assessment = startAssessment({ type: 'full' }, 'admin');
   assessment.devices[0].checks.forEach((check) => recordManualResult(check.id, 'fail'));

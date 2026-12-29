@@ -6,18 +6,21 @@ import type {
   AdhicsFamily,
   AdhicsFinding,
   AdhicsScript,
+  ControlCategory,
   ControlStatus,
   FindingSeverity,
   FindingStatus,
   LeafControlOption,
   ScriptRunner,
 } from '../shared/adhics-types';
-import type { ReportControlSection, ReportDomainSection } from '../shared/report-types';
+import { CATEGORY_LABELS } from '../shared/adhics-types';
+import { serviceDependency } from './control-details';
+import { mapNotApplicable } from './control-settings';
 
 const LEAF_CODE = /^[A-Za-z]{1,8}\s+\d+\.\d+$/;
 const FAMILY_CODE = /^[A-Za-z]{1,8}\s+\d+$/;
 const STATUSES: ControlStatus[] = ['mapped', 'gap', 'not_assessed'];
-const RUNNERS: ScriptRunner[] = ['winrm', 'nmap'];
+const RUNNERS: ScriptRunner[] = ['winrm', 'nmap', 'manual'];
 const FINDING_STATUSES: FindingStatus[] = ['open', 'acknowledged', 'closed'];
 const SEVERITIES: FindingSeverity[] = ['critical', 'high', 'medium', 'low'];
 
@@ -53,7 +56,10 @@ function mapScript(row: Record<string, unknown>): AdhicsScript {
     controlId: num(row.control_id),
     controlCode: str(row.control_code ?? row.code ?? ''),
     name: str(row.name),
+    description: str(row.description),
     runner: asRunner(row.runner),
+    severity: asSeverity(row.severity),
+    deviceTypeIds: str(row.device_type_ids).split(',').filter(Boolean).map(Number),
     enabled: Number(row.enabled) === 1,
     timeoutSec: num(row.timeout_sec),
     body: str(row.body),
@@ -67,33 +73,26 @@ export function listAdhicsTree(): AdhicsDomain[] {
     .all();
   const familyRows = db
     .prepare(
-      'SELECT id, domain_id, code, title FROM adhics_families ORDER BY domain_id, code',
+      `SELECT f.id, f.domain_id, f.code, f.title,
+              EXISTS (SELECT 1 FROM adhics_controls c WHERE c.family_id = f.id) AS has_controls
+         FROM adhics_families f ORDER BY f.domain_id, f.code`,
     )
     .all();
   const controlRows = db
     .prepare(
-      `SELECT c.id, c.family_id, c.code, c.title, c.tags, c.description, c.status,
+      `SELECT c.*,
               (SELECT COUNT(*) FROM assessment_scripts s WHERE s.control_id = c.id) AS script_count,
               (SELECT COUNT(*) FROM findings f
+                 JOIN applicable_checks ac
+                   ON ac.script_id = f.script_id AND ac.asset_id = f.asset_id
                  JOIN assessment_scripts s ON s.id = f.script_id
                 WHERE s.control_id = c.id AND f.status != 'closed') AS finding_count
-         FROM adhics_controls c
+         FROM scoped_controls c
          ORDER BY c.family_id, c.code`,
     )
     .all();
-  const scriptRows = db
-    .prepare(
-      `SELECT s.id, s.control_id, c.code AS control_code, s.name, s.runner, s.enabled,
-              s.timeout_sec, s.body
-         FROM assessment_scripts s
-         JOIN adhics_controls c ON c.id = s.control_id
-         ORDER BY c.code, s.name`,
-    )
-    .all();
-
   const scriptsByControl = new Map<number, AdhicsScript[]>();
-  for (const row of scriptRows) {
-    const script = mapScript(row);
+  for (const script of listScripts()) {
     const list = scriptsByControl.get(script.controlId) ?? [];
     list.push(script);
     scriptsByControl.set(script.controlId, list);
@@ -111,6 +110,12 @@ export function listAdhicsTree(): AdhicsDomain[] {
       tags: str(row.tags),
       description: str(row.description),
       status: asControlStatus(row.status),
+      category: row.category as ControlCategory,
+      technical: Number(row.technical) === 1,
+      needsEvidence: Number(row.needs_evidence) === 1,
+      requirement: str(row.requirement),
+      dependsOn: serviceDependency(str(row.code)),
+      notApplicable: mapNotApplicable(row),
       scriptCount: num(row.script_count),
       findingCount: num(row.finding_count),
       scripts: scriptsByControl.get(id) ?? [],
@@ -120,10 +125,16 @@ export function listAdhicsTree(): AdhicsDomain[] {
     controlsByFamily.set(familyId, list);
   }
 
+  // Hide a family or domain when every control in it is outside the facility's categories.
   const familiesByDomain = new Map<number, AdhicsFamily[]>();
+  const domainsWithFamilies = new Set<number>();
   for (const row of familyRows) {
     const id = num(row.id);
     const domainId = num(row.domain_id);
+    domainsWithFamilies.add(domainId);
+    if (Number(row.has_controls) === 1 && !controlsByFamily.has(id)) {
+      continue;
+    }
     const family: AdhicsFamily = {
       id,
       domainId,
@@ -136,22 +147,26 @@ export function listAdhicsTree(): AdhicsDomain[] {
     familiesByDomain.set(domainId, list);
   }
 
-  return domainRows.map((row) => ({
-    id: num(row.id),
-    code: str(row.code),
-    name: str(row.name),
-    families: familiesByDomain.get(num(row.id)) ?? [],
-  }));
+  return domainRows
+    .map((row) => ({
+      id: num(row.id),
+      code: str(row.code),
+      name: str(row.name),
+      families: familiesByDomain.get(num(row.id)) ?? [],
+    }))
+    .filter((domain) => domain.families.length > 0 || !domainsWithFamilies.has(domain.id));
 }
 
+/** Controls a check can belong to. */
 export function listLeafControls(): LeafControlOption[] {
   return getDb()
     .prepare(
-      `SELECT c.id, c.code, c.title,
+      `SELECT c.id, c.code, c.title, c.not_applicable_reason,
               'Domain ' || d.code || ' – ' || d.name AS domain_label
-         FROM adhics_controls c
+         FROM scoped_controls c
          JOIN adhics_families f ON f.id = c.family_id
          JOIN adhics_domains d ON d.id = f.domain_id
+        WHERE c.technical = 1
          ORDER BY CAST(d.code AS INTEGER), c.code`,
     )
     .all()
@@ -160,16 +175,19 @@ export function listLeafControls(): LeafControlOption[] {
       code: str(row.code),
       title: str(row.title),
       domainLabel: str(row.domain_label),
+      notApplicable: row.not_applicable_reason !== null,
     }));
 }
 
 export function listScripts(): AdhicsScript[] {
   return getDb()
     .prepare(
-      `SELECT s.id, s.control_id, c.code AS control_code, s.name, s.runner, s.enabled,
-              s.timeout_sec, s.body
+      `SELECT s.id, s.control_id, c.code AS control_code, s.name, s.description, s.runner,
+              s.severity, s.enabled, s.timeout_sec, s.body,
+              (SELECT GROUP_CONCAT(t.category_id) FROM script_device_types t
+                WHERE t.script_id = s.id) AS device_type_ids
          FROM assessment_scripts s
-         JOIN adhics_controls c ON c.id = s.control_id
+         JOIN scoped_controls c ON c.id = s.control_id
          ORDER BY c.code, s.name`,
     )
     .all()
@@ -257,6 +275,7 @@ export function saveControl(input: {
   tags: string;
   description: string;
   status: ControlStatus;
+  category: ControlCategory;
 }): AdhicsDomain[] {
   const code = input.code.trim();
   const title = input.title.trim();
@@ -271,20 +290,23 @@ export function saveControl(input: {
   if (!family) {
     throw new Error('Family not found.');
   }
+  if (!(input.category in CATEGORY_LABELS)) {
+    throw new Error('Choose the control category.');
+  }
   const status = asControlStatus(input.status);
   const tags = input.tags.trim();
   const description = input.description.trim();
   if (input.id) {
     db.prepare(
       `UPDATE adhics_controls
-          SET family_id = ?, code = ?, title = ?, tags = ?, description = ?, status = ?
+          SET family_id = ?, code = ?, title = ?, tags = ?, description = ?, status = ?, category = ?
         WHERE id = ?`,
-    ).run(input.familyId, code, title, tags, description, status, input.id);
+    ).run(input.familyId, code, title, tags, description, status, input.category, input.id);
   } else {
     db.prepare(
-      `INSERT INTO adhics_controls (family_id, code, title, tags, description, status)
-       VALUES (?, ?, ?, ?, ?, ?)`,
-    ).run(input.familyId, code, title, tags, description, status);
+      `INSERT INTO adhics_controls (family_id, code, title, tags, description, status, category)
+       VALUES (?, ?, ?, ?, ?, ?, ?)`,
+    ).run(input.familyId, code, title, tags, description, status, input.category);
   }
   return listAdhicsTree();
 }
@@ -300,53 +322,84 @@ export function deleteControl(id: number): AdhicsDomain[] {
   return listAdhicsTree();
 }
 
-function requireLeafControl(controlId: number): { id: number; code: string } {
+function requireTechnicalControl(controlId: number): void {
   const row = getDb()
-    .prepare('SELECT id, code FROM adhics_controls WHERE id = ?')
+    .prepare('SELECT code, technical FROM adhics_controls WHERE id = ?')
     .get(controlId);
   if (!row) {
     throw new Error('Control not found.');
   }
-  const code = str(row.code);
-  if (!LEAF_CODE.test(code)) {
-    throw new Error('Scripts can only be assigned to a dotted control such as CO 1.2.');
+  if (!LEAF_CODE.test(str(row.code))) {
+    throw new Error('Checks can only be assigned to a dotted control such as CO 1.2.');
   }
-  return { id: num(row.id), code };
+  if (Number(row.technical) !== 1) {
+    throw new Error(`${str(row.code)} is non-technical. Checks belong to technical controls.`);
+  }
 }
 
-export function saveScript(input: {
-  id?: number;
-  controlId: number;
-  name: string;
-  runner: ScriptRunner;
-  enabled: boolean;
-  timeoutSec: number;
-  body: string;
-}): AdhicsScript[] {
+export type ScriptInput = Omit<AdhicsScript, 'id' | 'controlCode'> & { id?: number };
+
+function saveDeviceTypes(scriptId: number, deviceTypeIds: number[]): void {
+  const db = getDb();
+  db.prepare('DELETE FROM script_device_types WHERE script_id = ?').run(scriptId);
+  const insert = db.prepare(
+    'INSERT INTO script_device_types (script_id, category_id) VALUES (?, ?)',
+  );
+  new Set(deviceTypeIds).forEach((id) => insert.run(scriptId, id));
+}
+
+export function saveScript(input: ScriptInput): AdhicsScript[] {
   const name = input.name.trim();
   if (!name) {
-    throw new Error('Script name is required.');
+    throw new Error('Check name is required.');
   }
-  requireLeafControl(input.controlId);
-  const runner = asRunner(input.runner);
-  const enabled = input.enabled ? 1 : 0;
-  const timeout = Math.max(1, Math.floor(input.timeoutSec) || 30);
-  const body = input.body;
+  if (!RUNNERS.includes(input.runner)) {
+    throw new Error('Choose how the check is done.');
+  }
+  if (!SEVERITIES.includes(input.severity)) {
+    throw new Error('Choose a severity.');
+  }
+  if (input.deviceTypeIds.length === 0) {
+    throw new Error('Choose at least one device type.');
+  }
+  requireTechnicalControl(input.controlId);
+  const values = [
+    input.controlId,
+    name,
+    input.description.trim(),
+    input.runner,
+    input.severity,
+    input.enabled ? 1 : 0,
+    Math.max(1, Math.floor(input.timeoutSec) || 30),
+    input.runner === 'manual' ? '' : input.body,
+  ];
   const db = getDb();
-  if (input.id) {
-    db.prepare(
-      `UPDATE assessment_scripts
-          SET control_id = ?, name = ?, runner = ?, enabled = ?, timeout_sec = ?, body = ?
-        WHERE id = ?`,
-    ).run(input.controlId, name, runner, enabled, timeout, body, input.id);
-    db.prepare('UPDATE findings SET title = ? WHERE script_id = ?').run(name, input.id);
-  } else {
-    db.prepare(
-      `INSERT INTO assessment_scripts
-        (control_id, name, runner, enabled, timeout_sec, body)
-       VALUES (?, ?, ?, ?, ?, ?)`,
-    ).run(input.controlId, name, runner, enabled, timeout, body);
-  }
+  const save = db.transaction(() => {
+    let id = input.id;
+    if (id) {
+      db.prepare(
+        `UPDATE assessment_scripts
+            SET control_id = ?, name = ?, description = ?, runner = ?, severity = ?, enabled = ?,
+                timeout_sec = ?, body = ?
+          WHERE id = ?`,
+      ).run(...values, id);
+      db.prepare('UPDATE findings SET title = ?, severity = ? WHERE script_id = ?').run(
+        name,
+        input.severity,
+        id,
+      );
+    } else {
+      id = db
+        .prepare(
+          `INSERT INTO assessment_scripts
+             (control_id, name, description, runner, severity, enabled, timeout_sec, body)
+           VALUES (?, ?, ?, ?, ?, ?, ?, ?)`,
+        )
+        .run(...values).lastInsertRowid;
+    }
+    saveDeviceTypes(id, input.deviceTypeIds);
+  });
+  save(undefined);
   return listScripts();
 }
 
@@ -364,6 +417,7 @@ export function listFindings(): AdhicsFinding[] {
               f.title, f.severity, f.status, f.asset_id, f.opened_at,
               a.hostname, a.ipv4, c.description
          FROM findings f
+         JOIN applicable_checks ac ON ac.script_id = f.script_id AND ac.asset_id = f.asset_id
          JOIN assessment_scripts s ON s.id = f.script_id
          JOIN adhics_controls c ON c.id = s.control_id
          JOIN adhics_families fam ON fam.id = c.family_id
@@ -399,73 +453,4 @@ export function updateFindingStatus(id: number, status: FindingStatus): AdhicsFi
   }
   getDb().prepare('UPDATE findings SET status = ? WHERE id = ?').run(status, id);
   return listFindings();
-}
-
-export function buildReportSections(): ReportDomainSection[] {
-  const rows = getDb()
-    .prepare(
-      `SELECT f.id AS finding_id,
-              'Domain ' || d.code || ' – ' || d.name AS domain_label,
-              c.code AS control_code, c.title AS control_title,
-              COALESCE(a.hostname, a.ipv4, '') AS hostname,
-              COALESCE(a.ipv4, '') AS ipv4,
-              COALESCE(cat.name, '') AS device,
-              COALESCE(loc.name, '') AS location,
-              f.title AS finding_title
-         FROM findings f
-         JOIN assessment_scripts s ON s.id = f.script_id
-         JOIN adhics_controls c ON c.id = s.control_id
-         JOIN adhics_families fam ON fam.id = c.family_id
-         JOIN adhics_domains d ON d.id = fam.domain_id
-         LEFT JOIN assets a ON a.id = f.asset_id
-         LEFT JOIN categories cat ON cat.id = a.category_id
-         LEFT JOIN locations loc ON loc.id = a.location_id
-        WHERE f.status != 'closed'
-        ORDER BY CAST(d.code AS INTEGER), c.code, hostname`,
-    )
-    .all();
-
-  const domains = new Map<string, Map<string, ReportControlSection>>();
-  for (const row of rows) {
-    const domain = str(row.domain_label);
-    const controlCode = str(row.control_code);
-    const title = str(row.control_title);
-    if (!domains.has(domain)) {
-      domains.set(domain, new Map());
-    }
-    const controls = domains.get(domain);
-    if (!controls) {
-      continue;
-    }
-    if (!controls.has(controlCode)) {
-      controls.set(controlCode, { controlId: controlCode, title, units: [] });
-    }
-    const section = controls.get(controlCode);
-    if (!section) {
-      continue;
-    }
-    const hostname = str(row.hostname) || '—';
-    const ipv4 = str(row.ipv4) || '—';
-    const key = `${hostname}|${ipv4}`;
-    const existing = section.units.find((unit) => `${unit.hostname}|${unit.ipv4}` === key);
-    const findingTitle = str(row.finding_title);
-    if (existing) {
-      if (!existing.findings.split('; ').includes(findingTitle)) {
-        existing.findings = `${existing.findings}; ${findingTitle}`;
-      }
-    } else {
-      section.units.push({
-        hostname,
-        ipv4,
-        device: str(row.device) || '—',
-        location: str(row.location) || '—',
-        findings: findingTitle,
-      });
-    }
-  }
-
-  return [...domains.entries()].map(([domain, controls]) => ({
-    domain,
-    controls: [...controls.values()].filter((control) => control.units.length > 0),
-  })).filter((section) => section.controls.length > 0);
 }

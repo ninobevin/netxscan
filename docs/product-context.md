@@ -27,6 +27,9 @@ Built-in (seeded, not deleted by the app):
 | NVR | `HardDrive` |
 | Managed Switch | `Network` |
 | Firewall | `Shield` |
+| Mobile device | `Smartphone` |
+| Printer | `Printer` |
+| Biometric device | `Fingerprint` |
 
 Administrators can **add, edit, and delete** device types from an Inventory dialog (name plus an icon from the allowlist). Default icon is `Tag`. Built-in types cannot be deleted. Deleting a custom type clears `category_id` on assets that used it. Device type is optional until an admin assigns one.
 
@@ -139,7 +142,7 @@ IPC: `company:get`, `company:update` (admin), `company:branding` (name + logo, n
 
 ## Module 5 — Assessments
 
-- An administrator starts a **full assessment** (every enabled check on every device) or **rechecks one device** (all checks, or only the failed ones), marks Pass or Fail per device, and can continue later. Users can only view.
+- An administrator starts a **full assessment** (every check that applies to each device) or **rechecks one device** (all checks, or only the failed ones), marks Pass or Fail per device, and can continue later. Users can only view.
 - Finishing locks the assessment and updates findings: Fail opens or reopens one for that check and device, Pass closes it.
 - The **current result** is not stored. It is the most recently recorded Pass or Fail for a check and device in a finished assessment. Error never replaces it.
 - An unfinished assessment can be discarded. Its devices and scripts cannot be deleted until it is finished or discarded.
@@ -147,11 +150,22 @@ IPC: `company:get`, `company:update` (admin), `company:branding` (name + logo, n
 
 Code: `src/assessment/` (main) and `src/ui/assessments/` (renderer).
 
+## Module 6 — Control and check setup
+
+- Each ADHICS control has a **category** (Basic, Transitional or Advanced) and its requirement text, from the ADHICS V2 standard. Settings chooses the categories the facility uses. The default is Basic and Transitional (98 of 131 controls). Controls outside them are hidden everywhere, not deleted.
+- A control is **technical** (checked on devices) or **non-technical** (proven with documents). A technical control is either "Script is enough" or "Also needs evidence". ADHICS does not define these, so the starting values are proposals that an administrator can change.
+- A **check** belongs to a technical control and has a method (WinRM script, nmap network check or manual check), a severity and one or more device types. A device gets only the checks for its type. A device without a type gets none.
+- An administrator can mark a control **Not applicable** with a reason. The app suggests the 19 controls that depend on an optional service and warns about any other. Marking one also updates assessments in progress and removes that control's results from them.
+- An assessment copies its categories and controls when it starts, so a finished assessment and its report never change. Reports name the categories and list the Not applicable controls with the reason, who and when.
+- The rules for what applies are SQL views in `src/db/views.ts`. Findings, current results, reports and new assessments all use them.
+
+Code: `src/adhics/` (main), `src/ui/adhics/` and `src/ui/checks/` (renderer). The standard's data is in `src/adhics/control-details.json`.
+
 ## UI
 
 - **shadcn/ui** + **lucide-react** + loading **skeletons** / short view-switch transition.
 - Keep the clinic teal palette via CSS variables (light theme).
-- After login: nav **Scanning** | **Inventory** (live device/location assignment) | **Dashboard** | **Assessments** | **Findings** | **ADHICS** | **Scripts** | **Report** | **Settings**. User menu (avatar): **Profile** and log out.
+- After login: nav **Scanning** | **Inventory** (live device/location assignment) | **Dashboard** | **Assessments** | **Findings** | **ADHICS** | **Checks** | **Report** | **Settings**. User menu (avatar): **Profile** and log out.
 - Login view if there is no session.
 
 ## Architecture rules
@@ -167,18 +181,20 @@ React  →  window.netxscan  →  preload invoke/on  →  ipcMain  →  SQLite /
 ## Data (SQLite)
 
 - `users` — username unique, password_hash, role (`administrator` | `user`), must_change_password, totp_secret, totp_enabled, full_name, address, contact, email, position
-- `categories` — name unique, icon (lucide name); six seeds with the icons above (UI label: Device)
+- `categories` — name unique, icon (lucide name); nine seeds with the icons above (UI label: Device)
 - `locations` — name unique (user-defined)
 - `assets` — ipv4 unique, hostname nullable, mac_address nullable, category_id nullable FK, location_id nullable FK, winrm_ok, os_version nullable, created_at, updated_at
 - `company_profile` — single row (`id = 1`): name, address, contact, notes, logo_file, updated_at. Logo bytes live next to the SQLite file as `company-logo.png` or `.jpg`.
-- `adhics_domains` / `adhics_families` / `adhics_controls` — ADHICS V2 catalog (domains 1–11) is seeded on first launch (`app_meta.adhics_catalog_version`). Admin can edit or delete afterward. Delete blocked if children exist.
-- `assessment_scripts` — FK to dotted control only. name, runner, body.
-- `assessments` — series number (`ASM-YYYY-NNNN`, restarts each year), type (`full`|`device`), scope (`all`|`failed`), started_by, started_at, finished_at. Finished assessments are locked.
+- `adhics_domains` / `adhics_families` / `adhics_controls` — ADHICS V2 catalog (domains 1–11) is seeded on first launch (`app_meta.adhics_catalog_version`). Admin can edit or delete afterward. Delete blocked if children exist. Controls also store category, technical, needs_evidence, requirement and the Not applicable reason, who and when.
+- `assessment_scripts` — FK to dotted control only. name, description, runner (`winrm`|`nmap`|`manual`), severity, body.
+- `script_device_types` — the device types each check applies to.
+- `assessment_controls` — a copy of the controls an assessment covers and their settings.
+- `assessments` — series number (`ASM-YYYY-NNNN`, restarts each year), type (`full`|`device`), scope (`all`|`failed`), started_by, started_at, finished_at, level (highest ADHICS category covered). Finished assessments are locked.
 - `assessment_devices` — the devices in an assessment, with a copy of name, IP, type and location. Optional reason a device could not be checked (`offline`|`no_remote_access`).
 - `assessment_results` — one row per check and device, created empty when the assessment starts, with a copy of the control and check name. result is `pass`|`fail`|`error`, or null for not assessed.
 - `findings` — one row per check and device. status open/acknowledged/closed.
 
-IPC: `adhics:tree`, `adhics:save-domain`, `adhics:delete-domain`, `adhics:save-family`, `adhics:delete-family`, `adhics:save-control`, `adhics:delete-control`, `adhics:leaf-list`, `adhics:report-data`, `script:list`, `script:save`, `script:delete`, `assessment:list`, `assessment:get`, `assessment:start`, `assessment:record-result`, `assessment:set-not-checked-reason`, `assessment:finish`, `assessment:discard`, `assessment:current-results`, `assessment:result-history`, `finding:list`, `finding:update-status`, `report:preview`, `report:save-pdf`.
+IPC: `adhics:tree`, `adhics:save-domain`, `adhics:delete-domain`, `adhics:save-family`, `adhics:delete-family`, `adhics:save-control`, `adhics:delete-control`, `adhics:leaf-list`, `adhics:get-level`, `adhics:set-level`, `adhics:save-control-settings`, `adhics:set-not-applicable`, `script:list`, `script:save`, `script:delete`, `assessment:list`, `assessment:get`, `assessment:start-overview`, `assessment:start`, `assessment:record-result`, `assessment:set-not-checked-reason`, `assessment:finish`, `assessment:discard`, `assessment:current-results`, `assessment:result-history`, `finding:list`, `finding:update-status`, `report:preview`, `report:save-pdf`.
 
 ## Later (do not build now)
 
@@ -192,8 +208,8 @@ Every screen shows data from SQLite. When there is none, it says so. Do not add 
 - **Dashboard** — device count, open and critical findings, share of current results that are Pass, recent open findings, devices with open findings.
 - **Asset detail** (opened from Dashboard or Findings) — the device's inventory details and its findings, with a link to each script. No ports until port scanning exists.
 - **Findings** — live ADHICS gaps from SQLite (control ID, script title, asset, status). One finding per check and device. Only administrators acknowledge or close. No CVE/CVSS.
-- **ADHICS** — live tree seeded with ADHICS V2 (Domain 1–11). Admin add/edit/delete at each level. Delete refused if children still use that id. Scripts only on the leaf.
-- **Scripts** — live metadata on dotted controls. A new database gets one working example, the TLS 1.0 check on CO 12.1. Sample scripts from earlier versions are removed on start unless edited; the database is backed up first if they have results. Add/edit/delete. Bodies are not executed.
+- **ADHICS** — live tree seeded with ADHICS V2 (Domain 1–11). Search, filter and open a control for its requirement, settings and checks. **Edit the list** shows add/edit/delete at each level. Delete refused if children still use that id.
+- **Checks** — what to verify for each technical control, on which device types. A new database gets one working example, the TLS 1.0 check on CO 12.1. Sample scripts from earlier versions are removed on start unless edited; the database is backed up first if they have results. Add/edit/delete. Bodies are not executed.
 - **Report** — type picker: **Asset List** (hostname, MAC, device, IP, location; column order; filter location/type), **Findings** (a finished assessment, Failed or Passed, grouped by control, hostname/IP/location), **Compliance monitoring** (open / acknowledged / closed). Every PDF and preview shows **Prepared by** as the signed-in user’s full name (IT incharge) plus position and a signature/date line. Save PDF matches the preview. Missing hostname, IP, or location shows as —.
 
 Live later: scripts stored in main (`%APPDATA%\NetXScan\scripts\` + SQLite metadata); WinRM runs them. Do not add that until asked.

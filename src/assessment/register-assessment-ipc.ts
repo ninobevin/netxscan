@@ -12,6 +12,7 @@ import {
   discardAssessment,
   finishAssessment,
   getAssessment,
+  getStartOverview,
   listAssessments,
   listCurrentResults,
   listResultHistory,
@@ -74,6 +75,11 @@ export function registerAssessmentIpc(): void {
     requireAppSession();
     const input = asBody(payload);
     return { history: listResultHistory(requireId(input.assetId), requireId(input.scriptId)) };
+  });
+
+  handle(ipcChannels.assessmentStartOverview, () => {
+    requireRole('administrator');
+    return { overview: getStartOverview() };
   });
 
   handle(ipcChannels.assessmentStart, (payload) => {

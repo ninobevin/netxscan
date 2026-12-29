@@ -23,10 +23,17 @@ let pc2: number;
 let antivirus: number;
 let backup: number;
 
+function deviceTypeId(name: string): number {
+  return Number(getDb().prepare('SELECT id FROM categories WHERE name = ?').get(name)?.id);
+}
+
 function addAsset(ipv4: string, hostname: string): number {
   return getDb()
-    .prepare(`INSERT INTO assets (ipv4, hostname, created_at, updated_at) VALUES (?, ?, '', '')`)
-    .run(ipv4, hostname).lastInsertRowid;
+    .prepare(
+      `INSERT INTO assets (ipv4, hostname, category_id, created_at, updated_at)
+       VALUES (?, ?, ?, '', '')`,
+    )
+    .run(ipv4, hostname, deviceTypeId('Workstation (PC)')).lastInsertRowid;
 }
 
 function addScript(name: string): number {
@@ -34,7 +41,10 @@ function addScript(name: string): number {
   const scripts = saveScript({
     controlId: Number(control?.id),
     name,
+    description: '',
     runner: 'winrm',
+    severity: 'high',
+    deviceTypeIds: [deviceTypeId('Workstation (PC)')],
     enabled: true,
     timeoutSec: 30,
     body: '',
@@ -84,7 +94,7 @@ afterEach(() => {
 });
 
 describe('starting an assessment', () => {
-  it('lists every enabled check for every device', () => {
+  it('lists every enabled check for each device of its type', () => {
     const full = startAssessment({ type: 'full' }, 'admin');
     expect(full.devices.map((device) => device.hostname)).toEqual(['PC-1', 'PC-2']);
     expect(full.counts).toEqual({ pass: 0, fail: 0, error: 0, notAssessed: 4 });

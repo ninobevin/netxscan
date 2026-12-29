@@ -4,6 +4,7 @@ import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { showSaveSuccess } from './show-save-success';
 import { CompanyLogo } from './CompanyLogo';
+import { FacilityLevelCard } from './FacilityLevelCard';
 import { UserManagementSection } from './UserManagementSection';
 import type { PublicSession } from '../shared/auth-types';
 import type { CompanyProfile } from '../shared/company-types';
@@ -88,7 +89,7 @@ export function SettingsPanel({ session, onSessionRefresh, onCompanyChange }: Se
     <div className="space-y-4">
       <div>
         <h2 className="text-lg font-semibold">Settings</h2>
-        <p className="text-sm text-muted-foreground">Company profile and user accounts.</p>
+        <p className="text-sm text-muted-foreground">Company profile, ADHICS control categories and user accounts.</p>
       </div>
       <div className="max-w-xl space-y-4 rounded-xl border bg-card p-6">
         <h3 className="text-base font-semibold">Company profile</h3>
@@ -164,6 +165,7 @@ export function SettingsPanel({ session, onSessionRefresh, onCompanyChange }: Se
           <p className="text-sm text-muted-foreground">Only administrators can edit the company profile.</p>
         )}
       </div>
+      <FacilityLevelCard isAdmin={isAdmin} />
       {isAdmin ? (
         <div className="max-w-3xl">
           <UserManagementSection session={session} onSessionRefresh={onSessionRefresh} />

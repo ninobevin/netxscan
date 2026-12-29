@@ -1,6 +1,14 @@
 import { useCallback, useEffect, useState } from 'react';
+import { toast } from 'sonner';
+import {
+  Accordion,
+  AccordionContent,
+  AccordionItem,
+  AccordionTrigger,
+} from '@/components/ui/accordion';
+import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
-import { Dialog, DialogContent, DialogHeader, DialogTitle } from '@/components/ui/dialog';
+import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import {
@@ -10,394 +18,314 @@ import {
   SelectTrigger,
   SelectValue,
 } from '@/components/ui/select';
-import { showSaveSuccess } from './show-save-success';
-import type { PublicSession } from '../shared/auth-types';
+import { Switch } from '@/components/ui/switch';
 import type {
   AdhicsControl,
   AdhicsDomain,
-  AdhicsFamily,
-  ControlStatus,
+  AdhicsTreeResult,
+  ControlCategory,
 } from '../shared/adhics-types';
-import { defaultWinrmBody } from './script-templates';
-
-type FormKind = 'domain' | 'family' | 'control' | 'script' | null;
+import { LEVEL_LABELS } from '../shared/adhics-types';
+import type { Category } from '../shared/asset-types';
+import type { PublicSession } from '../shared/auth-types';
+import { CatalogEntryDialog, type CatalogEntry } from './adhics/CatalogEntryDialog';
+import { ControlDialog } from './adhics/ControlDialog';
+import { ControlTable } from './adhics/ControlTable';
+import { ConfirmButton } from './assessments/ConfirmButton';
 
 type AdhicsPanelProps = {
   session: PublicSession;
   onOpenScripts: (controlCode: string) => void;
 };
 
+const FILTERS: Record<string, { label: string; matches: (control: AdhicsControl) => boolean }> = {
+  all: { label: 'All controls', matches: () => true },
+  technical: { label: 'Technical', matches: (control) => control.technical },
+  nonTechnical: { label: 'Non-technical', matches: (control) => !control.technical },
+  noChecks: {
+    label: 'Technical without checks',
+    matches: (control) =>
+      control.technical &&
+      !control.notApplicable &&
+      !control.scripts.some((check) => check.enabled),
+  },
+  notApplicable: {
+    label: 'Not applicable',
+    matches: (control) => control.notApplicable !== null,
+  },
+  mayNotApply: {
+    label: 'May not apply',
+    matches: (control) => control.dependsOn !== null && !control.notApplicable,
+  },
+};
+
+function controlsOf(domains: AdhicsDomain[]): AdhicsControl[] {
+  return domains.flatMap((domain) => domain.families.flatMap((family) => family.controls));
+}
+
+function countLabel(count: number): string {
+  return count === 1 ? '1 control' : `${count} controls`;
+}
+
+/** Keeps the matching controls, and only the domains and families that have any. */
+function filterDomains(
+  domains: AdhicsDomain[],
+  matches: (control: AdhicsControl) => boolean,
+): AdhicsDomain[] {
+  return domains
+    .map((domain) => ({
+      ...domain,
+      families: domain.families
+        .map((family) => ({ ...family, controls: family.controls.filter(matches) }))
+        .filter((family) => family.controls.length > 0),
+    }))
+    .filter((domain) => domain.families.length > 0);
+}
+
 export function AdhicsPanel({ session, onOpenScripts }: AdhicsPanelProps) {
   const isAdmin = session.role === 'administrator';
   const [domains, setDomains] = useState<AdhicsDomain[]>([]);
-  const [message, setMessage] = useState<string | null>(null);
-  const [form, setForm] = useState<FormKind>(null);
-  const [domainId, setDomainId] = useState<number | null>(null);
-  const [familyId, setFamilyId] = useState<number | null>(null);
-  const [controlId, setControlId] = useState<number | null>(null);
-  const [editId, setEditId] = useState<number | undefined>(undefined);
-  const [code, setCode] = useState('');
-  const [name, setName] = useState('');
-  const [title, setTitle] = useState('');
-  const [tags, setTags] = useState('');
-  const [description, setDescription] = useState('');
-  const [status, setStatus] = useState<ControlStatus>('not_assessed');
-  const [controlCode, setControlCode] = useState('');
-  const [scriptName, setScriptName] = useState('');
+  const [deviceTypes, setDeviceTypes] = useState<Category[]>([]);
+  const [level, setLevel] = useState<ControlCategory | null>(null);
+  const [query, setQuery] = useState('');
+  const [filter, setFilter] = useState('all');
+  const [expanded, setExpanded] = useState<string[]>([]);
+  const [editing, setEditing] = useState(false);
+  const [entry, setEntry] = useState<CatalogEntry | null>(null);
+  const [openedId, setOpenedId] = useState<number | null>(null);
 
   const load = useCallback(async () => {
-    const result = await window.netxscan.getAdhicsTree();
-    if (!result.ok) {
-      setMessage(result.error);
+    const [tree, types, facility] = await Promise.all([
+      window.netxscan.getAdhicsTree(),
+      window.netxscan.listCategories(),
+      window.netxscan.getFacilityLevel(),
+    ]);
+    if (!tree.ok || !types.ok || !facility.ok) {
+      toast.error('The ADHICS controls could not be loaded.');
       return;
     }
-    setDomains(result.domains);
+    setDomains(tree.domains);
+    setDeviceTypes(types.categories);
+    setLevel(facility.level);
   }, []);
 
   useEffect(() => {
     void load();
   }, [load]);
 
-  const applyTree = (result: { ok: true; domains: AdhicsDomain[] } | { ok: false; error: string }) => {
+  const save = async (request: Promise<AdhicsTreeResult>, success: string) => {
+    const result = await request;
     if (!result.ok) {
-      setMessage(result.error);
-      return false;
-    }
-    setDomains(result.domains);
-    setMessage(null);
-    showSaveSuccess();
-    return true;
-  };
-
-  const closeForm = () => {
-    setForm(null);
-    setEditId(undefined);
-    setCode('');
-    setName('');
-    setTitle('');
-    setTags('');
-    setDescription('');
-    setStatus('not_assessed');
-    setScriptName('');
-    setControlCode('');
-  };
-
-  const openDomain = (domain?: AdhicsDomain) => {
-    setForm('domain');
-    setEditId(domain?.id);
-    setCode(domain?.code ?? '');
-    setName(domain?.name ?? '');
-  };
-
-  const openFamily = (parentDomainId: number, family?: AdhicsFamily) => {
-    setForm('family');
-    setDomainId(parentDomainId);
-    setEditId(family?.id);
-    setCode(family?.code ?? '');
-    setTitle(family?.title ?? '');
-  };
-
-  const openControl = (parentFamilyId: number, control?: AdhicsControl) => {
-    setForm('control');
-    setFamilyId(parentFamilyId);
-    setEditId(control?.id);
-    setCode(control?.code ?? '');
-    setTitle(control?.title ?? '');
-    setTags(control?.tags ?? '');
-    setDescription(control?.description ?? '');
-    setStatus(control?.status ?? 'not_assessed');
-  };
-
-  const openScript = (parentControlId: number, parentCode: string) => {
-    setForm('script');
-    setControlId(parentControlId);
-    setControlCode(parentCode);
-    setScriptName('');
-  };
-
-  const saveForm = async () => {
-    if (form === 'domain') {
-      if (!applyTree(await window.netxscan.saveAdhicsDomain({ id: editId, code, name }))) {
-        return;
-      }
-    } else if (form === 'family' && domainId) {
-      if (
-        !applyTree(
-          await window.netxscan.saveAdhicsFamily({ id: editId, domainId, code, title }),
-        )
-      ) {
-        return;
-      }
-    } else if (form === 'control' && familyId) {
-      if (
-        !applyTree(
-          await window.netxscan.saveAdhicsControl({
-            id: editId,
-            familyId,
-            code,
-            title,
-            tags,
-            description,
-            status,
-          }),
-        )
-      ) {
-        return;
-      }
-    } else if (form === 'script' && controlId) {
-      const result = await window.netxscan.saveAssessmentScript({
-        controlId,
-        name: scriptName,
-        runner: 'winrm',
-        enabled: true,
-        timeoutSec: 30,
-        body: defaultWinrmBody(controlCode || 'CO'),
-      });
-      if (!result.ok) {
-        setMessage(result.error);
-        return;
-      }
-      await load();
-      showSaveSuccess();
-    }
-    closeForm();
-  };
-
-  const removeDomain = async (id: number) => {
-    applyTree(await window.netxscan.deleteAdhicsDomain(id));
-  };
-  const removeFamily = async (id: number) => {
-    applyTree(await window.netxscan.deleteAdhicsFamily(id));
-  };
-  const removeControl = async (id: number) => {
-    applyTree(await window.netxscan.deleteAdhicsControl(id));
-  };
-  const removeScript = async (id: number) => {
-    const result = await window.netxscan.deleteAssessmentScript(id);
-    if (!result.ok) {
-      setMessage(result.error);
+      toast.error(result.error);
       return;
     }
-    await load();
-    showSaveSuccess();
+    setDomains(result.domains);
+    toast.success(success);
   };
+
+  const search = query.trim().toLowerCase();
+  const filtering = search !== '' || filter !== 'all';
+  const shown = filtering
+    ? filterDomains(
+        domains,
+        (control) =>
+          FILTERS[filter].matches(control) &&
+          `${control.code} ${control.title}`.toLowerCase().includes(search),
+      )
+    : domains;
+  const allControls = controlsOf(domains);
+  const opened = allControls.find((control) => control.id === openedId);
 
   return (
     <div className="space-y-4">
-      {message ? <p className="text-sm text-destructive">{message}</p> : null}
-      {isAdmin ? (
-        <Button variant="secondary" onClick={() => openDomain()}>
-          Add domain
-        </Button>
-      ) : null}
-      {domains.length === 0 ? (
-        <p className="text-sm text-muted-foreground">No ADHICS domains yet.</p>
-      ) : null}
-      {domains.map((domain) => (
-        <section key={domain.id} className="space-y-3 rounded-xl border bg-card p-4">
-          <div className="flex flex-wrap items-center justify-between gap-2">
-            <h2 className="text-base font-semibold">
-              Domain {domain.code} – {domain.name}
-            </h2>
-            {isAdmin ? (
-              <div className="flex flex-wrap gap-2">
-                <Button size="sm" variant="secondary" onClick={() => openFamily(domain.id)}>
-                  Add family
-                </Button>
-                <Button size="sm" variant="secondary" onClick={() => openDomain(domain)}>
-                  Edit
-                </Button>
-                <Button size="sm" variant="secondary" onClick={() => void removeDomain(domain.id)}>
-                  Delete
-                </Button>
-              </div>
-            ) : null}
+      <Card>
+        <CardHeader className="flex-row flex-wrap items-start justify-between gap-4 space-y-0">
+          <div className="space-y-1.5">
+            <CardTitle className="text-lg">ADHICS controls</CardTitle>
+            <CardDescription>
+              {level
+                ? `${countLabel(allControls.length)}: ${LEVEL_LABELS[level]}. ${
+                    isAdmin ? 'Change the categories in Settings.' : ''
+                  }`
+                : 'Loading…'}
+            </CardDescription>
           </div>
-          {domain.families.map((family) => (
-            <div key={family.id} className="space-y-2 border-t pt-3">
-              <div className="flex flex-wrap items-center justify-between gap-2">
-                <h3 className="text-sm font-semibold">
-                  {family.code} {family.title}
-                </h3>
-                {isAdmin ? (
-                  <div className="flex flex-wrap gap-2">
-                    <Button size="sm" variant="secondary" onClick={() => openControl(family.id)}>
-                      Add control
-                    </Button>
-                    <Button size="sm" variant="secondary" onClick={() => openFamily(domain.id, family)}>
-                      Edit
-                    </Button>
-                    <Button size="sm" variant="secondary" onClick={() => void removeFamily(family.id)}>
-                      Delete
-                    </Button>
-                  </div>
-                ) : null}
-              </div>
-              {family.controls.map((control) => (
-                <div key={control.id} className="rounded-lg border px-3 py-2">
-                  <div className="flex flex-wrap items-start justify-between gap-2">
-                    <div>
-                      <p className="font-mono text-sm font-medium">
-                        {control.code} {control.title}
-                      </p>
-                      <p className="text-xs text-muted-foreground">
-                        {control.tags ? `[${control.tags}] · ` : null}
-                        {control.scriptCount} scripts · {control.findingCount} findings · {control.status}
-                      </p>
-                    </div>
-                    {isAdmin ? (
-                      <div className="flex flex-wrap gap-2">
-                        <Button size="sm" variant="secondary" onClick={() => openScript(control.id, control.code)}>
-                          Add script
-                        </Button>
-                        <Button
-                          size="sm"
-                          variant="secondary"
-                          onClick={() => onOpenScripts(control.code)}
-                        >
-                          Scripts
-                        </Button>
-                        <Button size="sm" variant="secondary" onClick={() => openControl(family.id, control)}>
-                          Edit
-                        </Button>
-                        <Button
-                          size="sm"
-                          variant="secondary"
-                          onClick={() => void removeControl(control.id)}
-                        >
-                          Delete
-                        </Button>
-                      </div>
-                    ) : (
+          {isAdmin ? (
+            <div className="flex items-center gap-2">
+              <Switch id="edit-list" checked={editing} onCheckedChange={setEditing} />
+              <Label htmlFor="edit-list">Edit the list</Label>
+            </div>
+          ) : null}
+        </CardHeader>
+        <CardContent className="flex flex-wrap items-center gap-3">
+          <Input
+            className="max-w-xs"
+            aria-label="Search controls"
+            placeholder="Search by number or title"
+            value={query}
+            onChange={(event) => setQuery(event.target.value)}
+          />
+          <Select value={filter} onValueChange={setFilter}>
+            <SelectTrigger className="w-60" aria-label="Show">
+              <SelectValue />
+            </SelectTrigger>
+            <SelectContent>
+              {Object.entries(FILTERS).map(([value, { label }]) => (
+                <SelectItem key={value} value={value}>
+                  {label}
+                </SelectItem>
+              ))}
+            </SelectContent>
+          </Select>
+          {editing ? (
+            <Button variant="outline" onClick={() => setEntry({ kind: 'domain' })}>
+              Add domain
+            </Button>
+          ) : null}
+        </CardContent>
+      </Card>
+
+      <Card>
+        <CardContent className="p-0 px-6">
+          {level && shown.length === 0 ? (
+            <p className="py-8 text-center text-sm text-muted-foreground">No control matches.</p>
+          ) : null}
+          <Accordion
+            type="multiple"
+            value={filtering ? shown.map((domain) => String(domain.id)) : expanded}
+            onValueChange={filtering ? undefined : setExpanded}
+          >
+            {shown.map((domain) => (
+              <AccordionItem
+                key={domain.id}
+                value={String(domain.id)}
+                className="last:border-b-0"
+              >
+                <AccordionTrigger className="gap-3">
+                  <span className="flex-1 text-base">
+                    {domain.code}. {domain.name}
+                  </span>
+                  <Badge variant="secondary">{countLabel(controlsOf([domain]).length)}</Badge>
+                </AccordionTrigger>
+                <AccordionContent className="space-y-6">
+                  {editing ? (
+                    <div className="flex gap-2">
                       <Button
                         size="sm"
-                        variant="secondary"
-                        onClick={() => onOpenScripts(control.code)}
+                        variant="outline"
+                        onClick={() => setEntry({ kind: 'family', domainId: domain.id })}
                       >
-                        Scripts
+                        Add family
                       </Button>
-                    )}
-                  </div>
-                  <ul className="mt-2 space-y-1">
-                    {control.scripts.map((script) => (
-                      <li
-                        key={script.id}
-                        className="flex flex-wrap items-center justify-between gap-2 text-sm"
+                      <Button
+                        size="sm"
+                        variant="outline"
+                        onClick={() => setEntry({ kind: 'domain', item: domain })}
                       >
-                        <span>{script.name}</span>
-                        {isAdmin ? (
-                          <Button
-                            size="sm"
-                            variant="secondary"
-                            onClick={() => void removeScript(script.id)}
-                          >
-                            Delete
-                          </Button>
+                        Edit domain
+                      </Button>
+                      <ConfirmButton
+                        label="Delete domain"
+                        size="sm"
+                        variant="outline"
+                        destructive
+                        title={`Delete domain ${domain.code}?`}
+                        description="A domain can only be deleted when it has no families."
+                        confirmLabel="Delete"
+                        onConfirm={() =>
+                          void save(
+                            window.netxscan.deleteAdhicsDomain(domain.id),
+                            'Domain deleted.',
+                          )
+                        }
+                      />
+                    </div>
+                  ) : null}
+                  {domain.families.map((family) => (
+                    <section key={family.id} className="space-y-2">
+                      <div className="flex flex-wrap items-center justify-between gap-2">
+                        <h3 className="text-sm font-semibold">
+                          {family.code} {family.title}
+                        </h3>
+                        {editing ? (
+                          <div className="flex gap-2">
+                            <Button
+                              size="sm"
+                              variant="outline"
+                              onClick={() => setEntry({ kind: 'control', familyId: family.id })}
+                            >
+                              Add control
+                            </Button>
+                            <Button
+                              size="sm"
+                              variant="outline"
+                              onClick={() =>
+                                setEntry({ kind: 'family', domainId: domain.id, item: family })
+                              }
+                            >
+                              Edit family
+                            </Button>
+                            <ConfirmButton
+                              label="Delete family"
+                              size="sm"
+                              variant="outline"
+                              destructive
+                              title={`Delete ${family.code}?`}
+                              description="A family can only be deleted when it has no controls."
+                              confirmLabel="Delete"
+                              onConfirm={() =>
+                                void save(
+                                  window.netxscan.deleteAdhicsFamily(family.id),
+                                  'Family deleted.',
+                                )
+                              }
+                            />
+                          </div>
                         ) : null}
-                      </li>
-                    ))}
-                  </ul>
-                </div>
-              ))}
-            </div>
-          ))}
-        </section>
-      ))}
-      <Dialog open={form !== null} onOpenChange={(open) => !open && closeForm()}>
-        <DialogContent>
-          <DialogHeader>
-            <DialogTitle>
-              {form === 'domain'
-                ? editId
-                  ? 'Edit domain'
-                  : 'Add domain'
-                : form === 'family'
-                  ? editId
-                    ? 'Edit family'
-                    : 'Add family'
-                  : form === 'control'
-                    ? editId
-                      ? 'Edit control'
-                      : 'Add control'
-                    : 'Add script'}
-            </DialogTitle>
-          </DialogHeader>
-          <div className="space-y-3">
-            {form === 'domain' ? (
-              <>
-                <div className="space-y-2">
-                  <Label>Code</Label>
-                  <Input value={code} onChange={(event) => setCode(event.target.value)} placeholder="5" />
-                </div>
-                <div className="space-y-2">
-                  <Label>Name</Label>
-                  <Input
-                    value={name}
-                    onChange={(event) => setName(event.target.value)}
-                    placeholder="Communications and Operations Management"
-                  />
-                </div>
-              </>
-            ) : null}
-            {form === 'family' ? (
-              <>
-                <div className="space-y-2">
-                  <Label>Code</Label>
-                  <Input value={code} onChange={(event) => setCode(event.target.value)} placeholder="CO 1" />
-                </div>
-                <div className="space-y-2">
-                  <Label>Title</Label>
-                  <Input value={title} onChange={(event) => setTitle(event.target.value)} />
-                </div>
-              </>
-            ) : null}
-            {form === 'control' ? (
-              <>
-                <div className="space-y-2">
-                  <Label>Control ID</Label>
-                  <Input value={code} onChange={(event) => setCode(event.target.value)} placeholder="CO 1.2" />
-                </div>
-                <div className="space-y-2">
-                  <Label>Title</Label>
-                  <Input value={title} onChange={(event) => setTitle(event.target.value)} />
-                </div>
-                <div className="space-y-2">
-                  <Label>Tags</Label>
-                  <Input value={tags} onChange={(event) => setTags(event.target.value)} placeholder="T,S" />
-                </div>
-                <div className="space-y-2">
-                  <Label>Description</Label>
-                  <textarea
-                    className="min-h-[80px] w-full rounded-md border border-input bg-transparent px-3 py-2 text-sm"
-                    value={description}
-                    onChange={(event) => setDescription(event.target.value)}
-                  />
-                </div>
-                <div className="space-y-2">
-                  <Label>Status</Label>
-                  <Select value={status} onValueChange={(value) => setStatus(value as ControlStatus)}>
-                    <SelectTrigger>
-                      <SelectValue />
-                    </SelectTrigger>
-                    <SelectContent>
-                      <SelectItem value="mapped">mapped</SelectItem>
-                      <SelectItem value="gap">gap</SelectItem>
-                      <SelectItem value="not_assessed">not assessed</SelectItem>
-                    </SelectContent>
-                  </Select>
-                </div>
-              </>
-            ) : null}
-            {form === 'script' ? (
-              <div className="space-y-2">
-                <Label>Script name</Label>
-                <Input value={scriptName} onChange={(event) => setScriptName(event.target.value)} />
-              </div>
-            ) : null}
-            <Button onClick={() => void saveForm()}>Save</Button>
-          </div>
-        </DialogContent>
-      </Dialog>
+                      </div>
+                      <ControlTable
+                        controls={family.controls}
+                        editing={editing}
+                        onOpen={(control) => setOpenedId(control.id)}
+                        onEdit={(control) =>
+                          setEntry({ kind: 'control', familyId: family.id, item: control })
+                        }
+                        onDelete={(control) =>
+                          void save(
+                            window.netxscan.deleteAdhicsControl(control.id),
+                            `${control.code} deleted.`,
+                          )
+                        }
+                      />
+                    </section>
+                  ))}
+                </AccordionContent>
+              </AccordionItem>
+            ))}
+          </Accordion>
+        </CardContent>
+      </Card>
+
+      {opened ? (
+        <ControlDialog
+          control={opened}
+          deviceTypes={deviceTypes}
+          isAdmin={isAdmin}
+          onSave={(request, success) => void save(request, success)}
+          onOpenChecks={onOpenScripts}
+          onClose={() => setOpenedId(null)}
+        />
+      ) : null}
+      {entry ? (
+        <CatalogEntryDialog
+          entry={entry}
+          onClose={() => setEntry(null)}
+          onSaved={(next) => {
+            setDomains(next);
+            setEntry(null);
+          }}
+        />
+      ) : null}
     </div>
   );
 }

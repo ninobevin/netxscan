@@ -10,6 +10,7 @@ export const CATEGORY_ICON_ALLOWLIST = [
   'Router',
   'Smartphone',
   'Radio',
+  'Fingerprint',
   'Tag',
 ] as const;
 
