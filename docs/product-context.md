@@ -131,7 +131,7 @@ IPC: `asset:list`, `asset:update` (admin, device and location), `asset:delete` (
 
 ## Module 4 — Settings (company profile and users)
 
-Single-row SQLite `company_profile`. Both roles can view. Administrator saves name, address, contact, notes, and a PNG/JPEG **logo** (file in `%APPDATA%\NetXScan`, not in the renderer). The logo appears on sign-in, the app header, report preview, and PDF.
+Single-row SQLite `company_profile`, empty until an administrator fills it in. Both roles can view. Administrator saves name, address, contact, notes, and a PNG/JPEG **logo** (file in `%APPDATA%\NetXScan`, not in the renderer). The logo appears on sign-in, the app header, report preview, and PDF.
 
 Administrator manages local accounts: username, password, and level (`administrator` or `user`). Hashes are stored; passwords are never returned to the renderer. Cannot delete your own account or remove the last administrator.
 
@@ -151,7 +151,7 @@ Code: `src/assessment/` (main) and `src/ui/assessments/` (renderer).
 
 - **shadcn/ui** + **lucide-react** + loading **skeletons** / short view-switch transition.
 - Keep the clinic teal palette via CSS variables (light theme).
-- After login: nav **Scanning** | **Inventory** (live device/location assignment) | Dashboard (dummy layout) | **Assessments** | **Findings** | **ADHICS** | **Scripts** | **Report** | **Settings**. User menu (avatar): **Profile** and log out.
+- After login: nav **Scanning** | **Inventory** (live device/location assignment) | **Dashboard** | **Assessments** | **Findings** | **ADHICS** | **Scripts** | **Report** | **Settings**. User menu (avatar): **Profile** and log out.
 - Login view if there is no session.
 
 ## Architecture rules
@@ -182,18 +182,18 @@ IPC: `adhics:tree`, `adhics:save-domain`, `adhics:delete-domain`, `adhics:save-f
 
 ## Later (do not build now)
 
-Nmap ports/OS as a live module, NVD/CVE placement, audit trail, live PowerShell/Nmap script runner. Dashboard still uses dummy clinic copy until wired to `company_profile` and live inventory.
+Nmap ports/OS as a live module, NVD/CVE placement, audit trail, live PowerShell/Nmap script runner.
 
-## Prototype GUI (dummy data only)
+## Screens
 
-Renderer-only screens for layout. No new IPC, no SQLite, no NVD, no PowerShell spawn.
+Every screen shows data from SQLite. When there is none, it says so. Do not add sample data to screens or to the database.
 
 - **Inventory** (live): former Asset Manager — assign device and location, Check accessibility. Scanning **Add to Inventory**.
-- **Dashboard** — KPI cards, recent ADHICS findings, assets needing attention (dummy clinic assets until wired).
-- **Asset detail** (dummy drill-in from Dashboard): identity, dummy ports, dummy findings/script links.
+- **Dashboard** — device count, open and critical findings, share of current results that are Pass, recent open findings, devices with open findings.
+- **Asset detail** (opened from Dashboard or Findings) — the device's inventory details and its findings, with a link to each script. No ports until port scanning exists.
 - **Findings** — live ADHICS gaps from SQLite (control ID, script title, asset, status). One finding per check and device. Only administrators acknowledge or close. No CVE/CVSS.
 - **ADHICS** — live tree seeded with ADHICS V2 (Domain 1–11). Admin add/edit/delete at each level. Delete refused if children still use that id. Scripts only on the leaf.
-- **Scripts** — live metadata on dotted controls. First launch seeds sample WinRM scripts (including TLS 1.0 check on CO 12.1) with no result. Add/edit/delete. Bodies are not executed.
+- **Scripts** — live metadata on dotted controls. A new database gets one working example, the TLS 1.0 check on CO 12.1. Sample scripts from earlier versions are removed on start unless edited; the database is backed up first if they have results. Add/edit/delete. Bodies are not executed.
 - **Report** — type picker: **Asset List** (hostname, MAC, device, IP, location; column order; filter location/type), **Findings** (a finished assessment, Failed or Passed, grouped by control, hostname/IP/location), **Compliance monitoring** (open / acknowledged / closed). Every PDF and preview shows **Prepared by** as the signed-in user’s full name (IT incharge) plus position and a signature/date line. Save PDF matches the preview. Missing hostname, IP, or location shows as —.
 
 Live later: scripts stored in main (`%APPDATA%\NetXScan\scripts\` + SQLite metadata); WinRM runs them. Do not add that until asked.

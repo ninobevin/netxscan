@@ -14,7 +14,8 @@ function hasLastResult(db: AppDatabase): boolean {
     .some((column) => column.name === 'last_result');
 }
 
-function backupPath(dbPath: string, at: Date): string {
+/** Path for a copy of the database, beside the original. */
+export function backupPath(dbPath: string, at: Date): string {
   const stamp = at.toISOString().slice(0, 19).replace(/[-:]/g, '').replace('T', '-');
   return path.join(path.dirname(dbPath), `netxscan-backup-${stamp}.sqlite`);
 }

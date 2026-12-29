@@ -18,7 +18,7 @@ import type {
   AdhicsFamily,
   ControlStatus,
 } from '../shared/adhics-types';
-import { defaultWinrmBody } from './prototype/dummy-data';
+import { defaultWinrmBody } from './script-templates';
 
 type FormKind = 'domain' | 'family' | 'control' | 'script' | null;
 

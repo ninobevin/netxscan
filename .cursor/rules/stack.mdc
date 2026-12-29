@@ -20,4 +20,4 @@ Do not put Node, `fs`, `child_process`, DB, or Electron APIs in React. Do not us
 
 This is a rebuild. Add live domains one at a time: channel → preload type → handler → UI. Current live product: auth, scan, and assets per `docs/product-context.md`.
 
-Prototype screens under `src/ui/` (Dashboard, Findings, ADHICS, Scripts, Report, dummy asset detail) use dummy data only. Live Inventory is `AssetManagerPanel`. Do not add IPC, SQLite, NVD, or a PowerShell runner for prototype views until asked.
+Every screen shows data from SQLite through `window.netxscan`. Do not add sample data to screens or to the database. Do not add NVD or a PowerShell runner until asked.

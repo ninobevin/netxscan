@@ -272,8 +272,8 @@ def fig_report() -> Path:
     img, d = canvas(1200, 420)
     oval(d, 100, 200, "Start")
     parallelogram(d, 320, 200, "Display Report preview")
-    diamond(d, 580, 200, "Is Print clicked")
-    rectangle(d, 840, 200, "Open the print dialog")
+    diamond(d, 580, 200, "Is Save PDF clicked")
+    rectangle(d, 840, 200, "Save the PDF file")
     oval(d, 1080, 200, "Stop")
     return save(img, "09-report.png")
 
@@ -319,22 +319,22 @@ FIGURES = [
     (
         fig_dashboard,
         "Dashboard Screen Flowchart",
-        "This figure shows the Dashboard Screen flowchart. The prototype dashboard presents KPI cards, recent ADHICS findings, and assets needing attention using dummy data. View findings opens the Findings Screen. Clicking a finding or attention asset opens the dummy Asset Detail Screen. Log out from the user menu clears the in-memory session and returns to Login.",
+        "This figure shows the Dashboard Screen flowchart. The dashboard presents KPI cards, recent open ADHICS findings, and devices with open findings from the local database. View findings opens the Findings Screen. Clicking a finding or attention asset opens the Asset Detail Screen. Log out from the user menu clears the in-memory session and returns to Login.",
     ),
     (
         fig_asset_detail,
         "Asset Detail Screen Flowchart",
-        "This figure shows the Asset Detail Screen flowchart. This is a prototype drill-in from Dashboard, Findings, or ADHICS, not a live Inventory row. The screen shows dummy identity, ports, and ADHICS findings. Open Scripts jumps to the Scripts Screen for the mapped control. Back returns to the view that opened the detail.",
+        "This figure shows the Asset Detail Screen flowchart. It opens from Dashboard or Findings and shows the saved inventory details of the device and its ADHICS findings. Open Scripts jumps to the Scripts Screen for the mapped control. Back returns to the view that opened the detail.",
     ),
     (
         fig_findings,
         "Findings Screen Flowchart",
-        "This figure shows the Findings Screen flowchart. Findings are ADHICS gaps rather than CVE records. The user may filter the list and open a finding dialog. Acknowledge and Close update local status only. Open asset navigates to the dummy Asset Detail Screen.",
+        "This figure shows the Findings Screen flowchart. Findings are ADHICS gaps rather than CVE records. The user may filter the list and open a finding dialog. Acknowledge and Close update local status only. Open asset navigates to the Asset Detail Screen.",
     ),
     (
         fig_adhics,
         "ADHICS Screen Flowchart",
-        "This figure shows the ADHICS Screen flowchart. The catalog is local application state with Control ID, domain, description, and status. Add, edit, and delete run in dialogs. Open Scripts uses the selected Control ID. A mapped dummy finding can open Asset Detail.",
+        "This figure shows the ADHICS Screen flowchart. The catalog is local application state with Control ID, domain, description, and status. Add, edit, and delete run in dialogs. Open Scripts uses the selected Control ID. A mapped finding can open Asset Detail.",
     ),
     (
         fig_scripts,
@@ -344,7 +344,7 @@ FIGURES = [
     (
         fig_report,
         "Report Screen Flowchart",
-        "This figure shows the Report Screen flowchart. The prototype presents a print-like preview of clinic header, KPIs, ADHICS gaps, and an inventory excerpt using dummy data. Print opens the system print dialog. No PDF file is written.",
+        "This figure shows the Report Screen flowchart. The user picks a report type and previews it with the clinic header and saved data. Save PDF writes a file that matches the preview.",
     ),
     (
         fig_settings,
