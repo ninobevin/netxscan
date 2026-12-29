@@ -245,22 +245,6 @@ export function ScriptsPanel({ focusControlCode }: ScriptsPanelProps) {
     showSaveSuccess();
   };
 
-  const setResult = async (result: 'pass' | 'fail') => {
-    if (!draft?.id) {
-      return;
-    }
-    const next = await window.netxscan.setScriptResult(draft.id, result);
-    if (!next.ok) {
-      setMessage(next.error);
-      return;
-    }
-    setScripts(next.scripts);
-    const updated = next.scripts.find((script) => script.id === draft.id);
-    if (updated) {
-      setDraft(toDraft(updated));
-    }
-  };
-
   const openAdd = () => {
     if (controls.length === 0) {
       setMessage('Add an ADHICS control first.');
@@ -314,7 +298,8 @@ export function ScriptsPanel({ focusControlCode }: ScriptsPanelProps) {
   return (
     <div className="space-y-4">
       <p className="text-sm text-muted-foreground">
-        Scripts attach only to dotted controls (CO 1.2, CO 2.3). Fail counts as one finding.
+        Scripts attach only to dotted controls (CO 1.2, CO 2.3). Record their results on the Assessments
+        page.
       </p>
       {message ? <p className="text-sm text-destructive">{message}</p> : null}
       <div className="flex flex-wrap gap-2">
@@ -326,12 +311,6 @@ export function ScriptsPanel({ focusControlCode }: ScriptsPanelProps) {
         </Button>
         <Button variant="secondary" onClick={() => void onDelete()} disabled={!draft?.id}>
           Delete
-        </Button>
-        <Button variant="secondary" onClick={() => void setResult('pass')} disabled={!draft?.id}>
-          Pass
-        </Button>
-        <Button variant="secondary" onClick={() => void setResult('fail')} disabled={!draft?.id}>
-          Fail
         </Button>
       </div>
       <div className="grid gap-4 lg:grid-cols-[18rem_1fr]">
@@ -350,7 +329,7 @@ export function ScriptsPanel({ focusControlCode }: ScriptsPanelProps) {
               <p className="font-mono text-xs">{script.controlCode}</p>
               <p className="text-sm font-medium">{script.name}</p>
               <p className="text-xs text-muted-foreground">
-                {script.runner === 'nmap' ? 'Via Nmap' : 'WinRM'} · {script.lastResult ?? 'unset'}
+                {script.runner === 'nmap' ? 'Via Nmap' : 'WinRM'}
               </p>
               {script.enabled ? (
                 <Badge className="mt-1">enabled</Badge>

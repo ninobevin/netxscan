@@ -1,8 +1,9 @@
-import { app, BrowserWindow, nativeImage, nativeTheme } from 'electron';
+import { app, BrowserWindow, dialog, nativeImage, nativeTheme } from 'electron';
 import fs from 'node:fs';
 import path from 'node:path';
 import started from 'electron-squirrel-startup';
 import { closeDatabase } from './db/client';
+import { errorMessage } from './ipc/error-message';
 import { registerIpcHandlers } from './ipc/register-handlers';
 
 if (started) {
@@ -95,9 +96,14 @@ const createWindow = (splash?: BrowserWindow | null) => {
 
 app.on('ready', () => {
   const splash = createSplash();
-  void registerIpcHandlers().finally(() => {
-    createWindow(splash);
-  });
+  registerIpcHandlers().then(
+    () => createWindow(splash),
+    (error: unknown) => {
+      splash.close();
+      dialog.showErrorBox('NetXScan could not start', errorMessage(error));
+      app.quit();
+    },
+  );
 });
 
 app.on('window-all-closed', () => {

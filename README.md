@@ -10,6 +10,13 @@ npm install
 npm start
 ```
 
+Run the checks before opening a pull request:
+
+```bash
+npm run typecheck
+npm test
+```
+
 Bootstrap accounts:
 
 - `admin` / `Admin123!` (administrator)

@@ -1,3 +1,4 @@
+import { requireAssetNotInProgress } from '../assessment/repository';
 import { getDb } from '../db/client';
 import { CATEGORY_ICON_ALLOWLIST } from '../shared/asset-types';
 import type { Asset, Category, Location, ScanHost } from '../shared/asset-types';
@@ -125,11 +126,13 @@ export function updateWinrm(
 }
 
 export function deleteAsset(id: number): boolean {
+  requireAssetNotInProgress(id);
   const result = getDb().prepare('DELETE FROM assets WHERE id = ?').run(id);
   return result.changes > 0;
 }
 
 export function deleteAssets(ids: number[]): number {
+  ids.forEach(requireAssetNotInProgress);
   const del = getDb().prepare('DELETE FROM assets WHERE id = ?');
   const run = getDb().transaction((values: number[]) => {
     let count = 0;

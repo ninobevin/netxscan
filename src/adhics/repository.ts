@@ -1,3 +1,4 @@
+import { requireScriptNotInProgress } from '../assessment/repository';
 import { getDb } from '../db/client';
 import type {
   AdhicsControl,
@@ -9,7 +10,6 @@ import type {
   FindingSeverity,
   FindingStatus,
   LeafControlOption,
-  ScriptResult,
   ScriptRunner,
 } from '../shared/adhics-types';
 import type { ReportControlSection, ReportDomainSection } from '../shared/report-types';
@@ -18,7 +18,6 @@ const LEAF_CODE = /^[A-Za-z]{1,8}\s+\d+\.\d+$/;
 const FAMILY_CODE = /^[A-Za-z]{1,8}\s+\d+$/;
 const STATUSES: ControlStatus[] = ['mapped', 'gap', 'not_assessed'];
 const RUNNERS: ScriptRunner[] = ['winrm', 'nmap'];
-const RESULTS: ScriptResult[] = ['pass', 'fail'];
 const FINDING_STATUSES: FindingStatus[] = ['open', 'acknowledged', 'closed'];
 const SEVERITIES: FindingSeverity[] = ['critical', 'high', 'medium', 'low'];
 
@@ -36,13 +35,6 @@ function asControlStatus(value: unknown): ControlStatus {
 
 function asRunner(value: unknown): ScriptRunner {
   return RUNNERS.includes(value as ScriptRunner) ? (value as ScriptRunner) : 'winrm';
-}
-
-function asResult(value: unknown): ScriptResult | null {
-  if (value === null || value === undefined || value === '') {
-    return null;
-  }
-  return RESULTS.includes(value as ScriptResult) ? (value as ScriptResult) : null;
 }
 
 function asFindingStatus(value: unknown): FindingStatus {
@@ -65,13 +57,7 @@ function mapScript(row: Record<string, unknown>): AdhicsScript {
     enabled: Number(row.enabled) === 1,
     timeoutSec: num(row.timeout_sec),
     body: str(row.body),
-    lastResult: asResult(row.last_result),
   };
-}
-
-function firstAssetId(): number | null {
-  const row = getDb().prepare('SELECT id FROM assets ORDER BY id LIMIT 1').get();
-  return row ? num(row.id) : null;
 }
 
 export function listAdhicsTree(): AdhicsDomain[] {
@@ -98,7 +84,7 @@ export function listAdhicsTree(): AdhicsDomain[] {
   const scriptRows = db
     .prepare(
       `SELECT s.id, s.control_id, c.code AS control_code, s.name, s.runner, s.enabled,
-              s.timeout_sec, s.body, s.last_result
+              s.timeout_sec, s.body
          FROM assessment_scripts s
          JOIN adhics_controls c ON c.id = s.control_id
          ORDER BY c.code, s.name`,
@@ -181,7 +167,7 @@ export function listScripts(): AdhicsScript[] {
   return getDb()
     .prepare(
       `SELECT s.id, s.control_id, c.code AS control_code, s.name, s.runner, s.enabled,
-              s.timeout_sec, s.body, s.last_result
+              s.timeout_sec, s.body
          FROM assessment_scripts s
          JOIN adhics_controls c ON c.id = s.control_id
          ORDER BY c.code, s.name`,
@@ -357,97 +343,16 @@ export function saveScript(input: {
   } else {
     db.prepare(
       `INSERT INTO assessment_scripts
-        (control_id, name, runner, enabled, timeout_sec, body, last_result)
-       VALUES (?, ?, ?, ?, ?, ?, NULL)`,
+        (control_id, name, runner, enabled, timeout_sec, body)
+       VALUES (?, ?, ?, ?, ?, ?)`,
     ).run(input.controlId, name, runner, enabled, timeout, body);
   }
   return listScripts();
 }
 
 export function deleteScript(id: number): AdhicsScript[] {
-  const db = getDb();
-  db.prepare('DELETE FROM findings WHERE script_id = ?').run(id);
-  db.prepare('DELETE FROM assessment_results WHERE script_id = ?').run(id);
-  db.prepare('DELETE FROM assessment_scripts WHERE id = ?').run(id);
-  return listScripts();
-}
-
-const BATCH_WINDOW_MS = 30 * 60 * 1000;
-
-function makeBatchCode(at = new Date()): string {
-  const stamp = at.toISOString().replace(/[-:TZ.]/g, '').slice(0, 14);
-  const rand = Math.floor(Math.random() * 0xffff)
-    .toString(16)
-    .padStart(4, '0')
-    .toUpperCase();
-  return `${stamp}-${rand}`;
-}
-
-function currentOrNewBatch(): { id: number; code: string } {
-  const db = getDb();
-  const latest = db
-    .prepare('SELECT id, code, started_at FROM assessment_batches ORDER BY id DESC LIMIT 1')
-    .get();
-  if (latest) {
-    const started = Date.parse(str(latest.started_at));
-    if (Number.isFinite(started) && Date.now() - started < BATCH_WINDOW_MS) {
-      return { id: num(latest.id), code: str(latest.code) };
-    }
-  }
-  const code = makeBatchCode();
-  const now = new Date().toISOString();
-  db.prepare('INSERT INTO assessment_batches (code, started_at) VALUES (?, ?)').run(code, now);
-  const row = db.prepare('SELECT id FROM assessment_batches WHERE code = ?').get(code);
-  return { id: num(row?.id), code };
-}
-
-export function listAssessmentBatches(): Array<{ id: number; code: string; startedAt: string }> {
-  return getDb()
-    .prepare('SELECT id, code, started_at FROM assessment_batches ORDER BY started_at DESC, id DESC')
-    .all()
-    .map((row) => ({
-      id: num(row.id),
-      code: str(row.code),
-      startedAt: str(row.started_at),
-    }));
-}
-
-export function setScriptResult(id: number, result: ScriptResult): AdhicsScript[] {
-  if (!RESULTS.includes(result)) {
-    throw new Error('Result must be pass or fail.');
-  }
-  const db = getDb();
-  const script = db
-    .prepare(
-      `SELECT s.id, s.name, s.control_id FROM assessment_scripts s WHERE s.id = ?`,
-    )
-    .get(id);
-  if (!script) {
-    throw new Error('Script not found.');
-  }
-  db.prepare('UPDATE assessment_scripts SET last_result = ? WHERE id = ?').run(result, id);
-  const batch = currentOrNewBatch();
-  const assetId = firstAssetId();
-  db.prepare(
-    `INSERT INTO assessment_results (batch_id, script_id, asset_id, result, created_at)
-     VALUES (?, ?, ?, ?, ?)`,
-  ).run(batch.id, id, assetId, result, new Date().toISOString());
-  if (result === 'pass') {
-    db.prepare('DELETE FROM findings WHERE script_id = ?').run(id);
-  } else {
-    const existing = db.prepare('SELECT id FROM findings WHERE script_id = ?').get(id);
-    if (existing) {
-      db.prepare(
-        `UPDATE findings SET title = ?, status = 'open', asset_id = COALESCE(asset_id, ?)
-          WHERE script_id = ?`,
-      ).run(str(script.name), assetId, id);
-    } else {
-      db.prepare(
-        `INSERT INTO findings (script_id, asset_id, title, severity, status)
-         VALUES (?, ?, ?, 'medium', 'open')`,
-      ).run(id, assetId, str(script.name));
-    }
-  }
+  requireScriptNotInProgress(id);
+  getDb().prepare('DELETE FROM assessment_scripts WHERE id = ?').run(id);
   return listScripts();
 }
 
@@ -456,15 +361,15 @@ export function listFindings(): AdhicsFinding[] {
     .prepare(
       `SELECT f.id, f.script_id, c.id AS control_id, c.code AS control_code,
               'Domain ' || d.code || ' – ' || d.name AS domain_label,
-              f.title, f.severity, f.status, f.asset_id,
+              f.title, f.severity, f.status, f.asset_id, f.opened_at,
               a.hostname, a.ipv4, c.description
          FROM findings f
          JOIN assessment_scripts s ON s.id = f.script_id
          JOIN adhics_controls c ON c.id = s.control_id
          JOIN adhics_families fam ON fam.id = c.family_id
          JOIN adhics_domains d ON d.id = fam.domain_id
-         LEFT JOIN assets a ON a.id = f.asset_id
-         ORDER BY d.code, c.code, f.id`,
+         JOIN assets a ON a.id = f.asset_id
+         ORDER BY CAST(d.code AS INTEGER), c.code, f.id`,
     )
     .all()
     .map((row) => ({
@@ -476,9 +381,10 @@ export function listFindings(): AdhicsFinding[] {
       title: str(row.title),
       severity: asSeverity(row.severity),
       status: asFindingStatus(row.status),
-      assetId: row.asset_id === null || row.asset_id === undefined ? null : num(row.asset_id),
+      assetId: num(row.asset_id),
       hostname: row.hostname === null || row.hostname === undefined ? null : str(row.hostname),
-      ipv4: row.ipv4 === null || row.ipv4 === undefined ? null : str(row.ipv4),
+      ipv4: str(row.ipv4),
+      openedAt: str(row.opened_at),
       description: str(row.description),
     }));
 }
