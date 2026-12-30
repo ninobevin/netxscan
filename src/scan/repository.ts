@@ -1,16 +1,18 @@
-import { addScanHosts, listAssets, recordSeen } from '../assets/repository';
+import { describeMac } from '../assets/mac-address';
+import { addScanHosts, getAssetById, listAssets, recordSeen } from '../assets/repository';
 import { getDb } from '../db/client';
+import type { Asset } from '../shared/asset-types';
 import type {
   EarlierScan,
   ScanDetail,
   ScanDevice,
-  ScanDeviceStatus,
   ScanHost,
   ScanMode,
   ScanSummary,
 } from '../shared/scan-types';
-import { changeSince, isDifferentMac } from './compare-scans';
+import { compareDevices } from './compare-scans';
 import { ipv4ToInt, type ScanTarget } from './expand-targets';
+import { matchHosts, suggestAsset, withoutSharedMacs } from './match-hosts';
 
 type Row = Record<string, unknown>;
 
@@ -33,19 +35,26 @@ function rangeKey(addresses: ScanTarget): string {
     : `${addresses.ips[0]}-${addresses.ips[addresses.ips.length - 1]}`;
 }
 
-/** Inventory devices in the scanned range that are not among the hosts that answered. */
-function findNoAnswer({ addresses, cancelled, hosts }: FinishedScan): ScanHost[] {
+/** Inventory devices last seen in the scanned range that did not answer at any address. */
+function findNoAnswer(
+  { addresses, cancelled }: FinishedScan,
+  assets: Asset[],
+  answeredIds: Set<number>,
+): Asset[] {
   if (cancelled || addresses.kind === 'hostname') {
     return [];
   }
   const scanned = new Set(addresses.ips);
-  const answered = new Set(hosts.map((host) => host.ipv4));
-  return listAssets().filter((asset) => scanned.has(asset.ipv4) && !answered.has(asset.ipv4));
+  return assets.filter((asset) => scanned.has(asset.ipv4) && !answeredIds.has(asset.id));
 }
 
 /** Saves a scan and updates the inventory devices that answered. Returns its id. */
 export function saveScan(scan: FinishedScan): number {
   const db = getDb();
+  const assets = listAssets();
+  const hosts = withoutSharedMacs(scan.hosts);
+  const matches = matchHosts(hosts, assets);
+  const answeredIds = new Set(matches.values());
   const save = db.transaction(() => {
     const scanId = db
       .prepare(
@@ -62,16 +71,19 @@ export function saveScan(scan: FinishedScan): number {
       ).lastInsertRowid;
 
     const insertHost = db.prepare(
-      `INSERT INTO scan_hosts (scan_id, ipv4, hostname, mac_address, answered)
-       VALUES (?, ?, ?, ?, ?)`,
+      `INSERT INTO scan_hosts (scan_id, ipv4, hostname, mac_address, answered, asset_id)
+       VALUES (?, ?, ?, ?, ?, ?)`,
     );
-    const insertHosts = (hosts: ScanHost[], answered: 0 | 1) =>
-      hosts.forEach((host) =>
-        insertHost.run(scanId, host.ipv4, host.hostname, host.macAddress, answered),
-      );
-    insertHosts(scan.hosts, 1);
-    insertHosts(findNoAnswer(scan), 0);
-    recordSeen(scan.hosts, scan.startedAt);
+    for (const { ipv4, hostname, macAddress } of hosts) {
+      insertHost.run(scanId, ipv4, hostname, macAddress, 1, matches.get(ipv4) ?? null);
+    }
+    for (const { id, ipv4, hostname, macAddress } of findNoAnswer(scan, assets, answeredIds)) {
+      insertHost.run(scanId, ipv4, hostname, macAddress, 0, id);
+    }
+    for (const id of answeredIds) {
+      const own = hosts.filter((host) => matches.get(host.ipv4) === id);
+      recordSeen(id, own, scan.startedAt);
+    }
     return scanId;
   });
   return save(undefined);
@@ -80,11 +92,10 @@ export function saveScan(scan: FinishedScan): number {
 const SUMMARY_SELECT = `
   SELECT s.*,
          COUNT(CASE WHEN h.answered = 1 THEN 1 END) AS found,
-         COUNT(CASE WHEN h.answered = 1 AND a.id IS NULL THEN 1 END) AS not_in_inventory,
+         COUNT(CASE WHEN h.answered = 1 AND h.asset_id IS NULL THEN 1 END) AS not_in_inventory,
          COUNT(CASE WHEN h.answered = 0 THEN 1 END) AS no_answer
     FROM scans s
     LEFT JOIN scan_hosts h ON h.scan_id = s.id
-    LEFT JOIN assets a ON a.ipv4 = h.ipv4
 `;
 
 function mapSummary(row: Row): ScanSummary {
@@ -124,52 +135,32 @@ function listEarlierScans(scan: ScanSummary): EarlierScan[] {
     }));
 }
 
-function statusOf(row: Row): ScanDeviceStatus {
-  if (!row.answered) {
-    return 'no_answer';
-  }
-  if (row.asset_id === null) {
-    return 'new';
-  }
-  return isDifferentMac(row.mac_address as string | null, row.asset_mac as string | null)
-    ? 'different'
-    : 'known';
-}
-
 function listDevices(scanId: number): ScanDevice[] {
-  return getDb()
-    .prepare(
-      `SELECT h.ipv4, h.hostname, h.mac_address, h.answered,
-              a.id AS asset_id, a.mac_address AS asset_mac
-         FROM scan_hosts h
-         LEFT JOIN assets a ON a.ipv4 = h.ipv4
-        WHERE h.scan_id = ?`,
-    )
-    .all(scanId)
-    .map((row) => ({
+  const rows = getDb().prepare('SELECT * FROM scan_hosts WHERE scan_id = ?').all(scanId);
+  const assets = listAssets();
+  const answeredIds = new Set(
+    rows.filter((row) => row.answered && row.asset_id).map((row) => Number(row.asset_id)),
+  );
+  return rows.map((row) => {
+    const host: ScanHost = {
       ipv4: String(row.ipv4),
       hostname: row.hostname as string | null,
       macAddress: row.mac_address as string | null,
-      assetId: row.asset_id === null ? null : Number(row.asset_id),
-      status: statusOf(row),
+    };
+    const assetId = row.asset_id === null ? null : Number(row.asset_id);
+    const answered = Boolean(row.answered);
+    const suggestedAssetId =
+      answered && assetId === null ? suggestAsset(host, assets, answeredIds) : null;
+    const status = assetId !== null ? 'known' : suggestedAssetId !== null ? 'maybe' : 'new';
+    return {
+      ...host,
+      macNote: host.macAddress && describeMac(host.macAddress),
+      assetId,
+      suggestedAssetId,
+      status: answered ? status : 'no_answer',
       change: null,
-    }));
-}
-
-/** Adds what changed to each device, and the devices that only answered the earlier scan. */
-function compareDevices(devices: ScanDevice[], earlier: ScanDevice[]): ScanDevice[] {
-  const answered = (list: ScanDevice[]) =>
-    new Map(list.filter((item) => item.status !== 'no_answer').map((item) => [item.ipv4, item]));
-  const before = answered(earlier);
-  const now = answered(devices);
-  const listed = new Set(devices.map((device) => device.ipv4));
-  const missing = [...before.values()]
-    .filter((device) => !listed.has(device.ipv4))
-    .map((device): ScanDevice => ({ ...device, status: 'no_answer' }));
-  return [...devices, ...missing].map((device) => ({
-    ...device,
-    change: changeSince(before.get(device.ipv4), now.get(device.ipv4)),
-  }));
+    };
+  });
 }
 
 function byAddress(a: ScanDevice, b: ScanDevice): number {
@@ -204,17 +195,46 @@ export function getScan(id: number, compareWithId?: number): ScanDetail {
   };
 }
 
-/** Adds the chosen devices of a scan to the inventory. Those already there are skipped. */
-export function addScannedDevices(
-  scanId: number,
-  ipv4s: string[],
-): { added: number; skipped: number } {
-  const { devices, startedAt } = getScan(scanId);
-  const chosen = devices.filter(
-    (device) => device.status !== 'no_answer' && ipv4s.includes(device.ipv4),
-  );
+/** Remembers which inventory device an address of a scan was. */
+function setScanAsset(scanId: number, ipv4: string, assetId: number): void {
+  getDb()
+    .prepare('UPDATE scan_hosts SET asset_id = ? WHERE scan_id = ? AND ipv4 = ? AND answered = 1')
+    .run(assetId, scanId, ipv4);
+}
+
+/** The devices of a scan that answered and are not linked to an inventory device. */
+function listUnlinked({ devices }: ScanDetail): ScanDevice[] {
+  return devices.filter((device) => device.status === 'new' || device.status === 'maybe');
+}
+
+/** Adds the chosen devices of a scan to the inventory as new ones. Returns how many. */
+export function addScannedDevices(scanId: number, ipv4s: string[]): number {
+  const scan = getScan(scanId);
+  const chosen = listUnlinked(scan).filter((device) => ipv4s.includes(device.ipv4));
   if (chosen.length === 0) {
     throw new Error('Select at least one device.');
   }
-  return addScanHosts(chosen, startedAt);
+  const add = getDb().transaction(() => {
+    const ids = addScanHosts(chosen, scan.startedAt);
+    chosen.forEach((device, index) => setScanAsset(scanId, device.ipv4, ids[index]));
+  });
+  add(undefined);
+  return chosen.length;
+}
+
+/** Records that a device of a scan is one already in the inventory, now at another address. */
+export function linkScannedDevice(scanId: number, ipv4: string, assetId: number): void {
+  const scan = getScan(scanId);
+  const device = listUnlinked(scan).find((item) => item.ipv4 === ipv4);
+  if (!device) {
+    throw new Error('This device is already linked, or did not answer the scan.');
+  }
+  if (!getAssetById(assetId)) {
+    throw new Error('Choose a device from the inventory.');
+  }
+  const link = getDb().transaction(() => {
+    setScanAsset(scanId, ipv4, assetId);
+    recordSeen(assetId, [device], scan.startedAt);
+  });
+  link(undefined);
 }

@@ -6,6 +6,9 @@ export function formatDate(iso: string): string {
   return new Date(iso).toLocaleDateString(undefined, { dateStyle: 'medium' });
 }
 
-export function deviceLabel(device: { hostname: string | null; ipv4: string }): string {
-  return device.hostname?.trim() || device.ipv4;
+type LabelledDevice = { name?: string | null; hostname: string | null; ipv4: string };
+
+/** The name someone gave it, or else its hostname or IP address. */
+export function deviceLabel({ name, hostname, ipv4 }: LabelledDevice): string {
+  return name || hostname?.trim() || ipv4;
 }

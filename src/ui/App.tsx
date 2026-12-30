@@ -216,12 +216,17 @@ export function App() {
           </div>
         ) : view === 'scanning' ? (
           <ScanningPanel
+            isAdmin={session.role === 'administrator'}
             scan={scan}
             task={task}
             onOpenAsset={(id) => openAsset(id, 'scanning')}
           />
         ) : view === 'assets' ? (
-          <AssetManagerPanel session={session} task={task} />
+          <AssetManagerPanel
+            session={session}
+            task={task}
+            onOpenAsset={(id) => openAsset(id, 'assets')}
+          />
         ) : view === 'dashboard' ? (
           <DashboardPanel
             onOpenAsset={(id) => openAsset(id, 'dashboard')}
@@ -230,6 +235,7 @@ export function App() {
         ) : view === 'assetDetail' && assetId !== null ? (
           <AssetDetailPanel
             assetId={assetId}
+            isAdmin={session.role === 'administrator'}
             onBack={() => changeNav(detailOrigin)}
             onOpenScripts={openScripts}
           />

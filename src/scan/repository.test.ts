@@ -1,12 +1,14 @@
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
-import { listAssets, updateWinrm } from '../assets/repository';
+import { deleteAsset, listAssets, removeIdentifier, updateWinrm } from '../assets/repository';
 import { openTestDatabase } from '../db/test-database';
 import type { ScanDetail, ScanHost, ScanMode } from '../shared/scan-types';
 import { expandScanTarget } from './expand-targets';
-import { addScannedDevices, getScan, listScans, saveScan } from './repository';
+import { addScannedDevices, getScan, linkScannedDevice, listScans, saveScan } from './repository';
 
 const PC: ScanHost = { ipv4: '10.0.0.2', hostname: 'PC-1', macAddress: '00:14:22:00:00:01' };
 const CAMERA: ScanHost = { ipv4: '10.0.0.10', hostname: null, macAddress: '3C:EF:8C:00:00:01' };
+const PHONE_MAC = 'DA:A1:19:00:00:01';
+const WIFI_MAC = '00:14:22:00:00:02';
 const PRINTER: ScanHost = { ipv4: '10.0.0.3', hostname: 'printer', macAddress: null };
 
 let cleanUp: () => void;
@@ -34,6 +36,10 @@ function saved(ipv4: string) {
   return listAssets().find((asset) => asset.ipv4 === ipv4);
 }
 
+function idOf(ipv4: string): number {
+  return saved(ipv4)?.id ?? 0;
+}
+
 beforeEach(async () => {
   ({ cleanUp } = await openTestDatabase());
   day = 0;
@@ -57,7 +63,7 @@ describe('a saved scan', () => {
 
   it('adds only the chosen devices that answered', () => {
     const id = scan([PC, CAMERA]);
-    expect(addScannedDevices(id, [PC.ipv4, '10.0.0.9'])).toEqual({ added: 1, skipped: 0 });
+    expect(addScannedDevices(id, [PC.ipv4, '10.0.0.9'])).toBe(1);
     expect(rows(getScan(id))).toEqual([
       [PC.ipv4, 'known', null],
       [CAMERA.ipv4, 'new', null],
@@ -109,16 +115,109 @@ describe('a rescan', () => {
 
   it('does not rename a device when another one now uses its address', () => {
     const before = saved(PC.ipv4);
-    const id = scan([{ ...PC, hostname: 'PHONE', macAddress: 'DA:A1:19:00:00:01' }]);
+    const id = scan([{ ...PC, hostname: 'PHONE', macAddress: PHONE_MAC }]);
     expect(saved(PC.ipv4)).toEqual(before);
-    expect(rows(getScan(id))[0]).toEqual([PC.ipv4, 'different', 'replaced']);
+    expect(rows(getScan(id)).slice(0, 2)).toEqual([
+      [PC.ipv4, 'new', 'appeared'],
+      [PC.ipv4, 'no_answer', 'gone'],
+    ]);
   });
 
-  it('reads the saved MAC address, so a later correction counts', () => {
-    const id = scan([{ ...PC, macAddress: 'DA:A1:19:00:00:01' }]);
-    updateWinrm(saved(PC.ipv4)?.id ?? 0, false, null, 'DA:A1:19:00:00:01');
-    expect(rows(getScan(id))[0][1]).toBe('known');
+  it('recognises an earlier scan once Check accessibility reads the MAC address', () => {
+    const id = scan([{ ...PC, ipv4: '10.0.0.7', hostname: null, macAddress: WIFI_MAC }]);
+    expect(getScan(id).devices.find((device) => device.ipv4 === '10.0.0.7')?.status).toBe('new');
+    updateWinrm(idOf(PC.ipv4), true, { macAddresses: [WIFI_MAC] });
+    expect(getScan(id).devices.find((device) => device.ipv4 === '10.0.0.7')?.status).toBe('known');
   });
+});
+
+describe('a device that changes its IP address', () => {
+  let pc: number;
+  const onWifi: ScanHost = { ipv4: '10.0.0.7', hostname: 'PC-1', macAddress: WIFI_MAC };
+
+  beforeEach(() => {
+    addScannedDevices(scan([PC, CAMERA]), [PC.ipv4, CAMERA.ipv4]);
+    pc = idOf(PC.ipv4);
+  });
+
+  it('is recognised by its MAC address', () => {
+    const id = scan([{ ...PC, ipv4: '10.0.0.7' }, CAMERA]);
+    expect(rows(getScan(id))).toEqual([
+      ['10.0.0.7', 'known', 'moved'],
+      [CAMERA.ipv4, 'known', null],
+    ]);
+    expect(idOf('10.0.0.7')).toBe(pc);
+    expect(listAssets()).toHaveLength(2);
+  });
+
+  it('has to be confirmed when only its name matches, and is known after that', () => {
+    const id = scan([onWifi, CAMERA]);
+    expect(getScan(id).devices[1]).toMatchObject({ status: 'maybe', suggestedAssetId: pc });
+    linkScannedDevice(id, onWifi.ipv4, pc);
+    expect(idOf(onWifi.ipv4)).toBe(pc);
+    expect(rows(getScan(scan([onWifi, CAMERA])))[0]).toEqual([onWifi.ipv4, 'known', null]);
+    expect(rows(getScan(scan([PC, CAMERA])))[0]).toEqual([PC.ipv4, 'known', 'moved']);
+  });
+
+  it('is one device when it is on LAN and Wi-Fi at the same time', () => {
+    updateWinrm(pc, true, { macAddresses: [WIFI_MAC] });
+    const id = scan([onWifi, PC, CAMERA]);
+    expect(getScan(id)).toMatchObject({ notInInventory: 0, noAnswer: 0 });
+    expect(idOf(PC.ipv4)).toBe(pc);
+  });
+
+  it('is never recognised by a private MAC address that nobody confirmed', () => {
+    const phone = { ipv4: '10.0.0.4', hostname: null, macAddress: null };
+    addScannedDevices(scan([phone]), [phone.ipv4]);
+    const id = scan([{ ...phone, macAddress: PHONE_MAC }]);
+    expect(getScan(id).devices.find((item) => item.ipv4 === phone.ipv4)).toMatchObject({
+      status: 'maybe',
+      macNote: 'Private MAC',
+    });
+    expect(saved(phone.ipv4)?.macs).toEqual([]);
+  });
+
+  it('is not confused with a different device that took its address', () => {
+    const id = scan([{ ipv4: PC.ipv4, hostname: null, macAddress: '00:00:85:00:00:09' }, CAMERA]);
+    expect(getScan(id).devices[0]).toMatchObject({ status: 'new', suggestedAssetId: null });
+    addScannedDevices(id, [PC.ipv4]);
+    expect(listAssets().filter((asset) => asset.ipv4 === PC.ipv4)).toHaveLength(2);
+  });
+
+  it('can be unlinked after a mistake', () => {
+    const id = scan([onWifi, CAMERA]);
+    linkScannedDevice(id, onWifi.ipv4, pc);
+    removeIdentifier(pc, WIFI_MAC);
+    expect(getScan(id).devices.find((item) => item.ipv4 === onWifi.ipv4)?.assetId).toBeNull();
+    expect(listAssets().find((asset) => asset.id === pc)?.macAddress).toBe(PC.macAddress);
+  });
+
+  it('is not in the inventory again after it is deleted', () => {
+    const id = scan([PC, CAMERA]);
+    deleteAsset(pc);
+    expect(getScan(id).devices[0].status).toBe('new');
+  });
+});
+
+describe('on another subnet, where MAC addresses are not visible', () => {
+  const far: ScanHost = { ...PC, macAddress: null };
+
+  beforeEach(() => {
+    addScannedDevices(scan([far]), [far.ipv4]);
+  });
+
+  it('recognises the IP address unless the name is different', () => {
+    expect(rows(getScan(scan([far])))).toEqual([[far.ipv4, 'known', null]]);
+    const id = scan([{ ...far, hostname: 'PC-9' }]);
+    expect(getScan(id).devices[0].status).toBe('maybe');
+  });
+});
+
+it('ignores a MAC address that a Wi-Fi extender shows for several devices', () => {
+  const behindExtender = [PC, { ...CAMERA, macAddress: PC.macAddress }];
+  addScannedDevices(scan(behindExtender), [PC.ipv4, CAMERA.ipv4]);
+  expect(listAssets().map((asset) => asset.macs)).toEqual([[], []]);
+  expect(getScan(scan(behindExtender)).notInInventory).toBe(0);
 });
 
 describe('comparing scans', () => {

@@ -49,11 +49,11 @@ function listCurrentDevices(): CheckedDevice[] {
   }
   return getDb()
     .prepare(
-      `SELECT a.id, a.hostname, a.ipv4, t.name AS category_name, l.full_name AS location_name
+      `SELECT a.id, COALESCE(a.name, a.hostname) AS hostname, a.ipv4, t.name AS category_name, l.full_name AS location_name
          FROM assets a
          LEFT JOIN categories t ON t.id = a.category_id
          LEFT JOIN location_names l ON l.id = a.location_id
-        ORDER BY a.hostname, a.ipv4`,
+        ORDER BY hostname, a.ipv4`,
     )
     .all()
     .map((row) => ({

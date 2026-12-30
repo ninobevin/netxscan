@@ -20,8 +20,7 @@ export function migrateScans(db: AppDatabase): void {
       ipv4 TEXT NOT NULL,
       hostname TEXT,
       mac_address TEXT,
-      answered INTEGER NOT NULL,
-      UNIQUE (scan_id, ipv4)
+      answered INTEGER NOT NULL
     );
   `);
   addMissingColumns(db, 'assets', { last_seen_at: 'TEXT' });

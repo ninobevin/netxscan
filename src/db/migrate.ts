@@ -14,6 +14,7 @@ import {
   setDefaultDeviceTypes,
 } from './control-setup';
 import { locationsTableSql, migrateLocationBranches } from './location-branches';
+import { migrateDeviceIdentity } from './device-identity';
 import { migrateEvidence } from './evidence-tables';
 import { migrateReportColumns } from './report-columns';
 import { removeSampleData } from './remove-sample-data';
@@ -49,7 +50,7 @@ function rebuildAssetsTable(db: AppDatabase, columns: string[]): void {
   db.exec(`
     CREATE TABLE assets_rebuild (
       id INTEGER PRIMARY KEY AUTOINCREMENT,
-      ipv4 TEXT NOT NULL UNIQUE,
+      ipv4 TEXT NOT NULL,
       hostname TEXT,
       category_id INTEGER REFERENCES categories(id),
       location_id INTEGER REFERENCES locations(id),
@@ -217,7 +218,7 @@ export function runMigrations(db: AppDatabase): void {
     ${locationsTableSql('locations')}
     CREATE TABLE IF NOT EXISTS assets (
       id INTEGER PRIMARY KEY AUTOINCREMENT,
-      ipv4 TEXT NOT NULL UNIQUE,
+      ipv4 TEXT NOT NULL,
       hostname TEXT,
       category_id INTEGER REFERENCES categories(id),
       location_id INTEGER REFERENCES locations(id),
@@ -297,8 +298,7 @@ export function runMigrations(db: AppDatabase): void {
       ipv4 TEXT NOT NULL,
       category_name TEXT,
       location_name TEXT,
-      not_checked_reason TEXT CHECK (not_checked_reason IN ('offline', 'no_remote_access')),
-      UNIQUE (assessment_id, asset_id)
+      not_checked_reason TEXT CHECK (not_checked_reason IN ('offline', 'no_remote_access'))
     );
 
     CREATE TABLE IF NOT EXISTS assessment_results (
@@ -449,6 +449,7 @@ export function runMigrations(db: AppDatabase): void {
   migrateEvidence(db);
   migrateReportColumns(db);
   migrateScans(db);
+  migrateDeviceIdentity(db);
   createViews(db);
   recordControlsForOpenAssessments();
   removeSampleData(db);

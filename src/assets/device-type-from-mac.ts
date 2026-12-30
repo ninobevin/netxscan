@@ -1,4 +1,4 @@
-import manufacturers from 'oui-data';
+import { isPrivateMac, macDigits, manufacturerOf } from './mac-address';
 
 /**
  * The usual device type for each manufacturer. A MAC address only shows who made the network
@@ -45,35 +45,14 @@ const RULES: Array<{ manufacturer: RegExp; deviceType: string }> = [
   },
 ];
 
-/** Prefix lengths in hex digits, longest first, because small makers share a six-digit prefix. */
-const PREFIX_LENGTHS = [9, 7, 6];
-
-/** Phones use a random address on each Wi-Fi network. This bit marks an address as not factory-set. */
-const LOCAL_ADDRESS_BIT = 0b10;
-
-/** Virtual machines also use addresses that are not factory-set. */
-const VIRTUAL_MACHINE_PREFIX = '525400';
-
-function manufacturerOf(digits: string): string | null {
-  for (const length of PREFIX_LENGTHS) {
-    const entry = manufacturers[digits.slice(0, length)];
-    if (entry) {
-      return entry.split('\n')[0];
-    }
-  }
-  return null;
-}
-
 /** The most likely device type name for a MAC address, or null when there is no good guess. */
 export function deviceTypeFromMac(macAddress: string): string | null {
-  const digits = macAddress.replace(/[^0-9a-f]/gi, '').toUpperCase();
-  if (digits.length !== 12) {
+  if (macDigits(macAddress).length !== 12) {
     return null;
   }
-  const manufacturer = manufacturerOf(digits);
+  const manufacturer = manufacturerOf(macAddress);
   if (manufacturer) {
     return RULES.find((rule) => rule.manufacturer.test(manufacturer))?.deviceType ?? null;
   }
-  const isRandom = (parseInt(digits.slice(0, 2), 16) & LOCAL_ADDRESS_BIT) !== 0;
-  return isRandom && !digits.startsWith(VIRTUAL_MACHINE_PREFIX) ? 'Mobile device' : null;
+  return isPrivateMac(macAddress) ? 'Mobile device' : null;
 }

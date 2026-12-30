@@ -1,7 +1,7 @@
-import { ipcMain, type IpcMainInvokeEvent } from 'electron';
-import { requireAppSession } from '../auth/session';
-import { errorMessage } from '../ipc/error-message';
-import { asBody, asNumber, asString } from '../ipc/payload';
+import type { IpcMainInvokeEvent } from 'electron';
+import { requireAppSession, requireRole } from '../auth/session';
+import { handle } from '../ipc/handle';
+import { asNumber, asString } from '../ipc/payload';
 import { ipcChannels } from '../shared/ipc-channels';
 import {
   SCAN_MODE_LABELS,
@@ -14,10 +14,17 @@ import { runTask, type TaskContext } from '../tasks/task-runner';
 import { readArpTable } from './arp-table';
 import { expandScanTarget, type ScanTarget } from './expand-targets';
 import { getHostSubnet } from './host-subnet';
+import { nameHosts } from './hostname/find-hostname';
 import { discoverHostsWithNmap, nmapTargetSpec } from './nmap-discover';
 import { pingHost } from './ping-host';
 import { mapPool } from './pool';
-import { addScannedDevices, getScan, listScans, saveScan } from './repository';
+import {
+  addScannedDevices,
+  getScan,
+  linkScannedDevice,
+  listScans,
+  saveScan,
+} from './repository';
 
 const PINGS_AT_ONCE = 32;
 
@@ -70,10 +77,14 @@ async function runScan(
       total: mode === 'nmap' ? null : addresses.kind === 'ipv4' ? addresses.ips.length : 1,
       onStatus: sendTaskStatus(sender),
     },
-    (task) =>
-      mode === 'nmap'
-        ? discoverHostsWithNmap(nmapTargetSpec(target), task.signal, onHost)
-        : pingAll(addresses, task, onHost),
+    async (task) => {
+      if (mode === 'nmap') {
+        await discoverHostsWithNmap(nmapTargetSpec(target), task.signal, onHost);
+      } else {
+        await pingAll(addresses, task, onHost);
+      }
+      await nameHosts([...found.values()], task.signal, onHost);
+    },
   );
 
   // Read right after the scan, while this computer still remembers who answered.
@@ -83,20 +94,6 @@ async function runScan(
     macAddress: macAddresses.get(host.ipv4) ?? null,
   }));
   return saveScan({ target, addresses, mode, startedBy, startedAt, cancelled, hosts });
-}
-
-/** Registers a handler that returns `{ ok: true, ... }`, or `{ ok: false, error }` if it throws. */
-function handle(
-  channel: string,
-  action: (payload: Record<string, unknown>, event: IpcMainInvokeEvent) => object | Promise<object>,
-): void {
-  ipcMain.handle(channel, async (event, payload: unknown) => {
-    try {
-      return { ok: true, ...(await action(asBody(payload), event)) };
-    } catch (error) {
-      return { ok: false, error: errorMessage(error) };
-    }
-  });
 }
 
 export function registerScanIpc(): void {
@@ -125,6 +122,16 @@ export function registerScanIpc(): void {
   handle(ipcChannels.scanAddToAssets, (input) => {
     requireAppSession();
     const ipv4s = Array.isArray(input.ipv4s) ? input.ipv4s.map(asString) : [];
-    return addScannedDevices(requireScanId(input.scanId), ipv4s);
+    return { added: addScannedDevices(requireScanId(input.scanId), ipv4s) };
+  });
+
+  handle(ipcChannels.scanLinkToAsset, (input) => {
+    requireRole('administrator');
+    linkScannedDevice(
+      requireScanId(input.scanId),
+      asString(input.ipv4),
+      asNumber(input.assetId) ?? 0,
+    );
+    return {};
   });
 }

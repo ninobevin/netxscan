@@ -70,7 +70,7 @@ describe('a blank device type', () => {
   it('is filled in when Check accessibility finds the MAC address', () => {
     const { id, categoryName } = addHost('10.0.0.1');
     expect(categoryName).toBeNull();
-    updateWinrm(id, false, null, CANON_PRINTER);
+    updateWinrm(id, false, { macAddresses: [CANON_PRINTER] });
     expect(findAsset('10.0.0.1').categoryName).toBe('Printer');
   });
 
@@ -78,11 +78,11 @@ describe('a blank device type', () => {
     const { id } = addHost('10.0.0.1', DAHUA_CAMERA);
     const nvr = listCategories().find((category) => category.name === 'NVR');
     updateAsset(id, { categoryId: nvr?.id });
-    updateWinrm(id, false, null, DAHUA_CAMERA);
+    updateWinrm(id, false, { macAddresses: [DAHUA_CAMERA] });
     expect(findAsset('10.0.0.1')).toMatchObject({ categoryName: 'NVR', categoryFromMac: false });
 
     updateAsset(id, { categoryId: null });
-    updateWinrm(id, false, null, DAHUA_CAMERA);
+    updateWinrm(id, false, { macAddresses: [DAHUA_CAMERA] });
     expect(findAsset('10.0.0.1').categoryName).toBeNull();
   });
 

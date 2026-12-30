@@ -434,7 +434,7 @@ export function listFindings(): AdhicsFinding[] {
       `SELECT f.id, f.script_id, c.id AS control_id, c.code AS control_code,
               'Domain ' || d.code || ' – ' || d.name AS domain_label,
               f.title, f.severity, f.status, f.asset_id, f.opened_at,
-              a.hostname, a.ipv4, c.description
+              COALESCE(a.name, a.hostname) AS hostname, a.ipv4, c.description
          FROM findings f
          JOIN applicable_checks ac ON ac.script_id = f.script_id AND ac.asset_id = f.asset_id
          JOIN assessment_scripts s ON s.id = f.script_id
