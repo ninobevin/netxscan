@@ -1,3 +1,4 @@
+import { LoaderCircle, Sparkles } from 'lucide-react';
 import { useState } from 'react';
 import { toast } from 'sonner';
 import { Button } from '@/components/ui/button';
@@ -25,14 +26,15 @@ import type {
   AdhicsScript,
   FindingSeverity,
   LeafControlOption,
+  ScriptInput,
   ScriptRunner,
 } from '../../shared/adhics-types';
 import { METHOD_LABELS } from '../../shared/adhics-types';
 import type { Category } from '../../shared/asset-types';
 import { CategoryIcon } from '../CategoryIcon';
 import { defaultNmapBody, defaultWinrmBody } from '../script-templates';
-
-export type CheckDraft = Omit<AdhicsScript, 'id' | 'controlCode'> & { id?: number };
+import { AiScriptReview } from './AiScriptReview';
+import { useAiScript } from './use-ai-script';
 
 const METHOD_HELP: Record<ScriptRunner, string> = {
   winrm: 'For Windows computers joined to the domain.',
@@ -55,7 +57,7 @@ function startingBody(method: ScriptRunner, controlCode: string): string {
 }
 
 type CheckDialogProps = {
-  initial: CheckDraft;
+  initial: ScriptInput;
   controls: LeafControlOption[];
   deviceTypes: Category[];
   onClose: () => void;
@@ -70,14 +72,23 @@ export function CheckDialog({
   onSaved,
 }: CheckDialogProps) {
   const [draft, setDraft] = useState(initial);
+  /** Set while the script is one the AI just wrote and nobody has saved. */
+  const [aiScript, setAiScript] = useState<{
+    explanation: string;
+    previousBody: string;
+    approved: boolean;
+  } | null>(null);
+  const ai = useAiScript();
   const codeOf = (controlId: number) =>
     controls.find((control) => control.id === controlId)?.code ?? '';
 
-  /** Changes the control or method, and replaces the script only if nobody has edited it. */
-  const change = (next: CheckDraft) => {
+  /** Changes the control or method, and keeps the script only if someone wrote it by hand. */
+  const change = (next: ScriptInput) => {
     const untouched =
+      aiScript !== null ||
       draft.body.trim() === '' ||
       draft.body === startingBody(draft.runner, codeOf(draft.controlId));
+    setAiScript(null);
     setDraft(
       untouched ? { ...next, body: startingBody(next.runner, codeOf(next.controlId)) } : next,
     );
@@ -91,8 +102,37 @@ export function CheckDialog({
         : draft.deviceTypeIds.filter((item) => item !== id),
     });
 
+  const writeWithAi = async () => {
+    const { controlId, name, description, runner } = draft;
+    if (runner === 'manual') {
+      return;
+    }
+    const script = await ai.write({ controlId, name, description, runner });
+    if (script) {
+      setAiScript({
+        explanation: script.explanation,
+        previousBody: aiScript?.previousBody ?? draft.body,
+        approved: false,
+      });
+      setDraft((current) => ({ ...current, body: script.body }));
+    }
+  };
+
+  const discardAiScript = () => {
+    setDraft({ ...draft, body: aiScript?.previousBody ?? '' });
+    setAiScript(null);
+  };
+
+  const editBody = (body: string) => {
+    setDraft({ ...draft, body });
+    setAiScript(aiScript && { ...aiScript, approved: false });
+  };
+
   const save = async () => {
-    const result = await window.netxscan.saveAssessmentScript(draft);
+    const result = await window.netxscan.saveAssessmentScript({
+      ...draft,
+      approvedAi: aiScript !== null,
+    });
     if (!result.ok) {
       toast.error(result.error);
       return;
@@ -100,6 +140,12 @@ export function CheckDialog({
     toast.success(`${draft.name.trim()} saved.`);
     onSaved(result.scripts);
   };
+
+  const canAskAi =
+    ai.hasKey &&
+    codeOf(draft.controlId) !== '' &&
+    draft.name.trim() !== '' &&
+    draft.description.trim() !== '';
 
   return (
     <Dialog open onOpenChange={(open) => !open && onClose()}>
@@ -115,6 +161,7 @@ export function CheckDialog({
             <Label htmlFor="check-control">Technical control</Label>
             <Select
               value={codeOf(draft.controlId) ? String(draft.controlId) : ''}
+              disabled={ai.writing}
               onValueChange={(value) => change({ ...draft, controlId: Number(value) })}
             >
               <SelectTrigger id="check-control">
@@ -143,6 +190,7 @@ export function CheckDialog({
               <Label htmlFor="check-method">How it is checked</Label>
               <Select
                 value={draft.runner}
+                disabled={ai.writing}
                 onValueChange={(value) => change({ ...draft, runner: value as ScriptRunner })}
               >
                 <SelectTrigger id="check-method">
@@ -214,17 +262,52 @@ export function CheckDialog({
           {draft.runner !== 'manual' ? (
             <>
               <div className="space-y-2">
-                <Label htmlFor="check-body">Script</Label>
+                <div className="flex items-end justify-between gap-4">
+                  <Label htmlFor="check-body">Script</Label>
+                  {ai.writing ? (
+                    <Button size="sm" variant="outline" onClick={ai.cancel}>
+                      <LoaderCircle className="animate-spin" aria-hidden />
+                      Writing… Cancel
+                    </Button>
+                  ) : (
+                    <Button
+                      size="sm"
+                      variant="outline"
+                      disabled={!canAskAi}
+                      onClick={() => void writeWithAi()}
+                    >
+                      <Sparkles aria-hidden />
+                      Write with AI
+                    </Button>
+                  )}
+                </div>
+                {canAskAi ? null : (
+                  <p className="text-xs text-muted-foreground">
+                    {ai.hasKey
+                      ? 'To use AI, choose a control and enter a name and description first.'
+                      : 'To use AI, save an API key in Settings first.'}
+                  </p>
+                )}
+                {aiScript ? (
+                  <AiScriptReview
+                    body={draft.body}
+                    explanation={aiScript.explanation}
+                    approved={aiScript.approved}
+                    onApprovedChange={(approved) => setAiScript({ ...aiScript, approved })}
+                    onDiscard={discardAiScript}
+                  />
+                ) : null}
                 <Textarea
                   id="check-body"
                   className="min-h-56 font-mono text-xs md:text-xs"
                   value={draft.body}
-                  onChange={(event) => setDraft({ ...draft, body: event.target.value })}
+                  disabled={ai.writing}
+                  onChange={(event) => editBody(event.target.value)}
                 />
                 <p className="text-xs text-muted-foreground">
                   <code>{'{{ComputerName}}'}</code> is replaced with the device. The script must
-                  return JSON with a result of pass, fail or error and a short summary. It runs
-                  when an administrator clicks Run checks in an assessment, so read it first.
+                  return JSON with a result of pass, fail or error and a short summary. It runs when
+                  an administrator clicks Run checks in an assessment, so read it first.
                 </p>
               </div>
               <div className="space-y-2">
@@ -255,7 +338,12 @@ export function CheckDialog({
           <Button variant="outline" onClick={onClose}>
             Cancel
           </Button>
-          <Button onClick={() => void save()}>Save</Button>
+          <Button
+            disabled={ai.writing || (aiScript !== null && !aiScript.approved)}
+            onClick={() => void save()}
+          >
+            {aiScript ? 'Approve and save' : 'Save'}
+          </Button>
         </DialogFooter>
       </DialogContent>
     </Dialog>

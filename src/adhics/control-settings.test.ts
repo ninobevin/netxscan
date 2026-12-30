@@ -123,6 +123,17 @@ describe('a check', () => {
     expect(() => saveScript(check('CO 4.1', 'No type'))).toThrow(/device type/);
   });
 
+  it('keeps who approved an AI script until it becomes a manual check', () => {
+    const script = { ...check('CO 4.1', 'By AI', 'Printer'), runner: 'nmap' as const, body: 'x' };
+    const approval = () => listScripts().find((item) => item.name === 'By AI')?.aiApproval;
+    const id = saveScript(script, 'admin').find((item) => item.name === 'By AI')?.id;
+    expect(approval()).toEqual({ by: 'admin', at: expect.any(String) });
+    saveScript({ ...script, id, body: 'y' });
+    expect(approval()?.by).toBe('admin');
+    saveScript({ ...script, id, runner: 'manual' });
+    expect(approval()).toBeNull();
+  });
+
   it('gives its severity to findings, including open ones when it changes', () => {
     const { id } = startAssessment({ type: 'full' }, 'admin');
     failEverything(id);

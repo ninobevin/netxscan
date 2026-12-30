@@ -28,10 +28,12 @@ export function countControlsByCategory(): Record<ControlCategory, number> {
   return counts;
 }
 
-function requireControl(id: number): void {
-  if (!getDb().prepare('SELECT 1 FROM adhics_controls WHERE id = ?').get(id)) {
+export function requireControl(id: number): { code: string; title: string } {
+  const row = getDb().prepare('SELECT code, title FROM adhics_controls WHERE id = ?').get(id);
+  if (!row) {
     throw new Error('Control not found.');
   }
+  return { code: String(row.code), title: String(row.title) };
 }
 
 /** Applies to new assessments. Those already started keep the settings they copied. */

@@ -176,7 +176,7 @@ IPC: `asset:list`, `asset:update` (admin, device and name), `asset:merge` (admin
 
 ## Tasks
 
-Long work runs as a **task**, and only **one task runs at a time**. Starting another is refused with a message that names the running one. The tasks are Quick scan, Deep scan, Check accessibility and Run checks. Marking an assessment by hand is not a task, so an open assessment does not block a scan.
+Long work runs as a **task**, and only **one task runs at a time**. Starting another is refused with a message that names the running one. The tasks are Quick scan, Deep scan, Check accessibility, Run checks and writing a script with AI. Marking an assessment by hand is not a task, so an open assessment does not block a scan.
 
 - A bar on every screen shows the running task, its progress and **Cancel**. nmap does not report progress, so Deep scan shows none.
 - Cancelling stops the running ping, nmap or PowerShell programs and keeps what was already found or saved.
@@ -280,6 +280,21 @@ How it works:
 
 Code: `src/run-checks/` (`run-checks.ts` decides what runs, `run-script.ts` runs one script, `find-devices.ts` finds and verifies devices). IPC (admin): `run-checks:overview`, `run-checks:start`.
 
+## AI-written scripts
+
+An administrator can save an API key in **Settings > AI assistant**. The check dialog can then write a script from the control, the check's name and its description. Everything else works without a key.
+
+- **Provider**: Claude is the only one now. To add another, add it to `AI_PROVIDERS` (`src/shared/ai-types.ts`) and `AI_CLIENTS` (`src/ai/ask-ai.ts`).
+- **Key**: tested when it is saved, then encrypted with Electron `safeStorage` in `app_meta.ai_key`. Only the Windows account that saved it can read it. It never goes back to the window.
+- **What is sent**: control code and title, check name, description, the method and the writing rules. Never device names, IP addresses, results, logins or files.
+- **The script**: the AI writes only the test. `script-wrapper.ts` puts it in the same script as the basic checks, so it always answers Pass, Fail or Error. For an nmap check the AI also lists the ports.
+- **Approval**: the script is shown with an explanation, and can't be saved until the administrator ticks that they read it. Commands that may change something are pointed out (`changing-commands.ts`). That list is only a help, so reading the script is the real safeguard.
+- **Once**: an approved script is stored like any other check and reused. The AI is asked again only when an administrator clicks **Write with AI**, and the new script needs approval too.
+- Writing is a cancellable task (see **Tasks**). Closing the dialog cancels it.
+- If Claude declines a request, another Claude model answers it (`fallbacks` in `src/ai/claude.ts`).
+
+IPC (admin): `ai:get-settings`, `ai:save-settings`, `ai:remove-key`, `ai:write-script`.
+
 ## UI
 
 - **shadcn/ui** + **lucide-react** + loading **skeletons** / short view-switch transition.
@@ -309,7 +324,7 @@ React  →  window.netxscan  →  preload invoke/on  →  ipcMain  →  SQLite /
 - `scan_hosts` — a scan's devices with IP, hostname and MAC at that time. `answered` is 0 for inventory devices in the range that did not answer. `asset_id` is the inventory device it was.
 - `company_profile` — single row (`id = 1`): name, address, contact, notes, logo_file, updated_at. Logo bytes live next to the SQLite file as `company-logo.png` or `.jpg`.
 - `adhics_domains` / `adhics_families` / `adhics_controls` — ADHICS V2 catalog (domains 1–11) is seeded on first launch (`app_meta.adhics_catalog_version`). Admin can edit or delete afterward. Delete blocked if children exist. Controls also store category, technical, needs_evidence, requirement and the Not applicable reason, who and when.
-- `assessment_scripts` — FK to dotted control only. name, description, runner (`winrm`|`nmap`|`manual`), severity, body.
+- `assessment_scripts` — FK to dotted control only. name, description, runner (`winrm`|`nmap`|`manual`), severity, body, ai_approved_by and ai_approved_at (null unless the AI wrote it).
 - `script_device_types` — the device types each check applies to.
 - `assessment_controls` — a copy of the controls an assessment covers and their settings, with review_id for the compliance result it had when the assessment finished, and checks_left_out for checks whose type was not chosen.
 - `documents` — an uploaded document: title, type (`policy`|`form`|`log`|`other`).

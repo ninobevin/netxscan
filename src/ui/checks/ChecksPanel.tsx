@@ -12,14 +12,14 @@ import {
   TableHeader,
   TableRow,
 } from '@/components/ui/table';
-import type { AdhicsScript, LeafControlOption } from '../../shared/adhics-types';
+import type { AdhicsScript, LeafControlOption, ScriptInput } from '../../shared/adhics-types';
 import { METHOD_LABELS } from '../../shared/adhics-types';
 import type { Category } from '../../shared/asset-types';
 import type { PublicSession } from '../../shared/auth-types';
 import { ConfirmButton } from '../assessments/ConfirmButton';
 import { SeverityBadge } from '../SeverityBadge';
 import { defaultWinrmBody } from '../script-templates';
-import { CheckDialog, type CheckDraft } from './CheckDialog';
+import { CheckDialog } from './CheckDialog';
 
 type ChecksPanelProps = {
   session: PublicSession;
@@ -33,7 +33,7 @@ export function ChecksPanel({ session, focusControlCode }: ChecksPanelProps) {
   const [controls, setControls] = useState<LeafControlOption[]>([]);
   const [deviceTypes, setDeviceTypes] = useState<Category[]>([]);
   const [query, setQuery] = useState(focusControlCode ?? '');
-  const [draft, setDraft] = useState<CheckDraft | null>(null);
+  const [draft, setDraft] = useState<ScriptInput | null>(null);
 
   const load = useCallback(async () => {
     const [scripts, leaf, types] = await Promise.all([
@@ -153,15 +153,20 @@ export function ChecksPanel({ session, focusControlCode }: ChecksPanelProps) {
                     <div className="font-medium">{check.name}</div>
                     <div className="text-xs text-muted-foreground">{check.controlCode}</div>
                   </TableCell>
-                  <TableCell>{METHOD_LABELS[check.runner]}</TableCell>
+                  <TableCell>
+                    <div>{METHOD_LABELS[check.runner]}</div>
+                    {check.aiApproval ? (
+                      <div className="text-xs text-muted-foreground">
+                        Written by AI, approved by {check.aiApproval.by}
+                      </div>
+                    ) : null}
+                  </TableCell>
                   <TableCell>
                     <SeverityBadge severity={check.severity} />
                   </TableCell>
                   <TableCell className="max-w-64">{deviceTypeNames(check) || 'None'}</TableCell>
                   <TableCell>
-                    <Badge variant={notUsed ? 'secondary' : 'default'}>
-                      {notUsed ?? 'In use'}
-                    </Badge>
+                    <Badge variant={notUsed ? 'secondary' : 'default'}>{notUsed ?? 'In use'}</Badge>
                   </TableCell>
                   {isAdmin ? (
                     <TableCell>

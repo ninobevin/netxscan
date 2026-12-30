@@ -44,6 +44,14 @@ export type AdhicsScript = {
   enabled: boolean;
   timeoutSec: number;
   body: string;
+  /** Who approved the script the AI wrote. Null when a person wrote it. */
+  aiApproval: { by: string; at: string } | null;
+};
+
+/** `approvedAi` is true when the script was just written by the AI and approved. */
+export type ScriptInput = Omit<AdhicsScript, 'id' | 'controlCode' | 'aiApproval'> & {
+  id?: number;
+  approvedAi?: boolean;
 };
 
 export type AdhicsControl = {
