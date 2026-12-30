@@ -17,14 +17,28 @@ type ScanDeviceTableProps = {
   /** Whether to show what changed since an earlier scan. */
   compared: boolean;
   onAdd: (ipv4s: string[]) => Promise<void>;
+  /** Opens the choice of which inventory device it is. Null when the user may not link devices. */
+  onLink: ((device: ScanDevice) => void) | null;
   onOpenAsset: (id: number) => void;
 };
 
+function isUnlinked({ status }: ScanDevice): boolean {
+  return status === 'new' || status === 'maybe';
+}
+
 /** The devices of a scan. Those that are not in the inventory can be selected and added. */
-export function ScanDeviceTable({ devices, compared, onAdd, onOpenAsset }: ScanDeviceTableProps) {
+export function ScanDeviceTable({
+  devices,
+  compared,
+  onAdd,
+  onLink,
+  onOpenAsset,
+}: ScanDeviceTableProps) {
   const [selected, setSelected] = useState<string[]>([]);
   const [adding, setAdding] = useState(false);
-  const addable = devices.filter((device) => device.status === 'new').map((device) => device.ipv4);
+  const unlinked = devices.filter(isUnlinked);
+  // Those that may already be in the inventory are only added when someone selects them.
+  const newIps = devices.filter((device) => device.status === 'new').map((device) => device.ipv4);
 
   const toggle = (ipv4: string, on: boolean) =>
     setSelected((current) => (on ? [...current, ipv4] : current.filter((item) => item !== ipv4)));
@@ -38,7 +52,7 @@ export function ScanDeviceTable({ devices, compared, onAdd, onOpenAsset }: ScanD
 
   return (
     <>
-      {addable.length > 0 ? (
+      {unlinked.length > 0 ? (
         <div className="flex items-center gap-3 px-4 pb-4">
           <Button size="sm" disabled={adding || selected.length === 0} onClick={() => void add()}>
             Add to Inventory
@@ -46,7 +60,7 @@ export function ScanDeviceTable({ devices, compared, onAdd, onOpenAsset }: ScanD
           <span className="text-sm text-muted-foreground">
             {selected.length === 0
               ? 'Select the devices to add.'
-              : `${selected.length} of ${addable.length} selected`}
+              : `${selected.length} of ${unlinked.length} selected`}
           </span>
         </div>
       ) : null}
@@ -54,10 +68,10 @@ export function ScanDeviceTable({ devices, compared, onAdd, onOpenAsset }: ScanD
         <TableHeader>
           <TableRow>
             <TableHead className="w-10">
-              {addable.length > 0 ? (
+              {newIps.length > 0 ? (
                 <Checkbox
-                  checked={selected.length === addable.length}
-                  onCheckedChange={(value) => setSelected(value ? addable : [])}
+                  checked={newIps.every((ipv4) => selected.includes(ipv4))}
+                  onCheckedChange={(value) => setSelected(value ? newIps : [])}
                   aria-label="Select all devices that are not in the inventory"
                 />
               ) : null}
@@ -81,9 +95,10 @@ export function ScanDeviceTable({ devices, compared, onAdd, onOpenAsset }: ScanD
             </TableRow>
           ) : null}
           {devices.map((device) => (
-            <TableRow key={device.ipv4}>
+            // An address can be listed twice when another device now uses it.
+            <TableRow key={`${device.ipv4}-${device.assetId}`}>
               <TableCell>
-                {device.status === 'new' ? (
+                {isUnlinked(device) ? (
                   <Checkbox
                     checked={selected.includes(device.ipv4)}
                     onCheckedChange={(value) => toggle(device.ipv4, Boolean(value))}
@@ -95,9 +110,19 @@ export function ScanDeviceTable({ devices, compared, onAdd, onOpenAsset }: ScanD
                 <DeviceAddress device={device} onOpenAsset={onOpenAsset} />
               </TableCell>
               <TableCell>{device.hostname ?? '—'}</TableCell>
-              <TableCell className="font-mono">{device.macAddress ?? '—'}</TableCell>
               <TableCell>
-                <ScanStatusBadge status={device.status} />
+                <span className="font-mono">{device.macAddress ?? '—'}</span>
+                <div className="text-xs text-muted-foreground">{device.macNote}</div>
+              </TableCell>
+              <TableCell>
+                <div className="flex items-center gap-2">
+                  <ScanStatusBadge status={device.status} />
+                  {onLink && isUnlinked(device) ? (
+                    <Button size="sm" variant="outline" onClick={() => onLink(device)}>
+                      {device.status === 'maybe' ? 'Confirm' : 'Link'}
+                    </Button>
+                  ) : null}
+                </div>
               </TableCell>
               {compared ? (
                 <TableCell>

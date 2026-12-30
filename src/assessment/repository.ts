@@ -126,7 +126,8 @@ export function listCurrentNotApplicable(): NotApplicableControl[] {
 /** What an administrator should confirm before starting a full assessment. */
 export function getStartOverview(): StartOverview {
   const devices = getDb()
-    .prepare('SELECT hostname, ipv4 FROM assets WHERE category_id IS NULL ORDER BY hostname, ipv4')
+    .prepare(`SELECT COALESCE(name, hostname) AS hostname, ipv4 FROM assets
+        WHERE category_id IS NULL ORDER BY hostname, ipv4`)
     .all();
   return {
     level: getFacilityLevel(),
@@ -291,7 +292,7 @@ export function startAssessment(input: StartAssessmentInput, startedBy: string):
     const addDevice = db.prepare(
       `INSERT INTO assessment_devices
          (assessment_id, asset_id, hostname, ipv4, category_name, location_name)
-       SELECT ?, a.id, a.hostname, a.ipv4, c.name, l.full_name
+       SELECT ?, a.id, COALESCE(a.name, a.hostname), a.ipv4, c.name, l.full_name
          FROM assets a
          LEFT JOIN categories c ON c.id = a.category_id
          LEFT JOIN location_names l ON l.id = a.location_id
@@ -425,14 +426,14 @@ export function listCurrentResults(): CurrentResult[] {
   return getDb()
     .prepare(
       `SELECT cur.asset_id, cur.script_id, cur.result, cur.recorded_at, cur.series_number,
-              assets.hostname, assets.ipv4, s.name AS check_name, c.code AS control_code
+              COALESCE(assets.name, assets.hostname) AS hostname, assets.ipv4, s.name AS check_name, c.code AS control_code
          FROM current_results cur
          JOIN applicable_checks ac
            ON ac.script_id = cur.script_id AND ac.asset_id = cur.asset_id
          JOIN assets ON assets.id = cur.asset_id
          JOIN assessment_scripts s ON s.id = cur.script_id
          JOIN adhics_controls c ON c.id = s.control_id
-        ORDER BY assets.hostname, assets.ipv4, c.code, s.name`,
+        ORDER BY hostname, assets.ipv4, c.code, s.name`,
     )
     .all()
     .map((row) => ({

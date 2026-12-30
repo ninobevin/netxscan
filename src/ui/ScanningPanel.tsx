@@ -13,12 +13,13 @@ import { ScanResults } from './scanning/ScanResults';
 import type { Scan } from './tasks/use-scan';
 
 type ScanningPanelProps = {
+  isAdmin: boolean;
   scan: Scan;
   task: RunningTask | null;
   onOpenAsset: (id: number) => void;
 };
 
-export function ScanningPanel({ scan, task, onOpenAsset }: ScanningPanelProps) {
+export function ScanningPanel({ isAdmin, scan, task, onOpenAsset }: ScanningPanelProps) {
   const [opened, setOpened] = useState<ScanDetail | null>(null);
 
   const open = async (id: number) => {
@@ -40,7 +41,12 @@ export function ScanningPanel({ scan, task, onOpenAsset }: ScanningPanelProps) {
         <NewScanCard scan={scan} busy={task !== null} />
         {scan.error ? <p className="text-sm text-destructive">{scan.error}</p> : null}
         {scan.result ? (
-          <ScanResults scan={scan.result} onChange={scan.setResult} onOpenAsset={onOpenAsset} />
+          <ScanResults
+            isAdmin={isAdmin}
+            scan={scan.result}
+            onChange={scan.setResult}
+            onOpenAsset={onOpenAsset}
+          />
         ) : (
           <FoundHosts hosts={scan.hosts} scanning={task?.kind === 'scan'} />
         )}
@@ -51,7 +57,12 @@ export function ScanningPanel({ scan, task, onOpenAsset }: ScanningPanelProps) {
             <Button variant="secondary" size="sm" onClick={() => setOpened(null)}>
               Back to history
             </Button>
-            <ScanResults scan={opened} onChange={setOpened} onOpenAsset={onOpenAsset} />
+            <ScanResults
+              isAdmin={isAdmin}
+              scan={opened}
+              onChange={setOpened}
+              onOpenAsset={onOpenAsset}
+            />
           </>
         ) : (
           <ScanHistory onOpen={(id) => void open(id)} />

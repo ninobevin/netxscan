@@ -34,7 +34,10 @@ import {
   TableHeader,
   TableRow,
 } from '@/components/ui/table';
+import { deviceLabel } from './assessments/format';
 import { CategoryIcon } from './CategoryIcon';
+import { DuplicateHint } from './inventory/DuplicateHint';
+import { MergeDevicesDialog } from './inventory/MergeDevicesDialog';
 import { ManageDevicesDialog } from './CatalogManageDialogs';
 import { ALL_LOCATIONS, matchesLocation, type LocationFilterValue } from './locations/location-filter';
 import { LocationFilter } from './locations/LocationFilter';
@@ -58,9 +61,10 @@ function subnet24(ip: string): string {
 type AssetManagerPanelProps = {
   session: PublicSession;
   task: RunningTask | null;
+  onOpenAsset: (id: number) => void;
 };
 
-export function AssetManagerPanel({ session, task }: AssetManagerPanelProps) {
+export function AssetManagerPanel({ session, task, onOpenAsset }: AssetManagerPanelProps) {
   const isAdmin = session.role === 'administrator';
   const [assets, setAssets] = useState<Asset[]>([]);
   const [categories, setCategories] = useState<Category[]>([]);
@@ -77,6 +81,7 @@ export function AssetManagerPanel({ session, task }: AssetManagerPanelProps) {
   const [manageDevicesOpen, setManageDevicesOpen] = useState(false);
   const [manageLocationsOpen, setManageLocationsOpen] = useState(false);
   const [locationDialogOpen, setLocationDialogOpen] = useState(false);
+  const [merging, setMerging] = useState<[Asset, Asset] | null>(null);
   const [credOpen, setCredOpen] = useState(false);
   const [winUsername, setWinUsername] = useState('');
   const [winPassword, setWinPassword] = useState('');
@@ -115,17 +120,7 @@ export function AssetManagerPanel({ session, task }: AssetManagerPanelProps) {
       });
       if (event.status !== 'checking') {
         setAssets((current) =>
-          current.map((asset) =>
-            asset.id === event.assetId
-              ? {
-                  ...asset,
-                  winrmOk: event.status === 'ok',
-                  osVersion: event.osVersion ?? asset.osVersion,
-                  macAddress: event.macAddress ?? asset.macAddress,
-                  hostname: event.hostname ?? asset.hostname,
-                }
-              : asset,
-          ),
+          current.map((asset) => (asset.id === event.assetId ? event.asset : asset)),
         );
       }
     });
@@ -166,6 +161,13 @@ export function AssetManagerPanel({ session, task }: AssetManagerPanelProps) {
   const allPageSelected =
     pageIds.length > 0 && pageIds.every((id) => selected.has(id));
   const filteredIds = filtered.map((asset) => asset.id);
+
+  const openMerge = (ids: number[]) => {
+    const [first, second] = assets.filter((asset) => ids.includes(asset.id));
+    if (first && second) {
+      setMerging([first, second]);
+    }
+  };
 
   const toggleId = (id: number, on: boolean) => {
     setSelected((current) => {
@@ -323,6 +325,14 @@ export function AssetManagerPanel({ session, task }: AssetManagerPanelProps) {
             >
               Set location
             </Button>
+            <Button
+              variant="secondary"
+              disabled={busy || selected.size !== 2}
+              title="Select two entries of the same device"
+              onClick={() => openMerge([...selected])}
+            >
+              Merge
+            </Button>
             <Button variant="secondary" onClick={() => setManageDevicesOpen(true)}>
               Device types
             </Button>
@@ -366,8 +376,8 @@ export function AssetManagerPanel({ session, task }: AssetManagerPanelProps) {
                   aria-label="Select all on this page"
                 />
               </TableHead>
-              <TableHead>IP</TableHead>
-              <TableHead>Hostname</TableHead>
+              <TableHead>Last IP</TableHead>
+              <TableHead>Name</TableHead>
               <TableHead>MAC</TableHead>
               <TableHead>Device</TableHead>
               <TableHead>Location</TableHead>
@@ -430,10 +440,34 @@ export function AssetManagerPanel({ session, task }: AssetManagerPanelProps) {
                           aria-label={`Select ${asset.ipv4}`}
                         />
                       </TableCell>
-                      <TableCell className="font-mono">{asset.ipv4}</TableCell>
-                      <TableCell>{asset.hostname ?? asset.ipv4}</TableCell>
-                      <TableCell className="font-mono text-xs">
-                        {asset.macAddress ?? '—'}
+                      <TableCell className="font-mono">
+                        <Button
+                          variant="link"
+                          className="h-auto p-0"
+                          onClick={() => onOpenAsset(asset.id)}
+                        >
+                          {asset.ipv4}
+                        </Button>
+                      </TableCell>
+                      <TableCell>
+                        {deviceLabel(asset)}
+                        {asset.name && asset.hostname ? (
+                          <p className="text-xs text-muted-foreground">{asset.hostname}</p>
+                        ) : null}
+                        <DuplicateHint
+                          asset={asset}
+                          assets={assets}
+                          onMerge={isAdmin ? openMerge : null}
+                        />
+                      </TableCell>
+                      <TableCell className="text-xs">
+                        {asset.macs.length === 0 ? '—' : null}
+                        {asset.macs.map(({ address, note }) => (
+                          <div key={address}>
+                            <span className="font-mono">{address}</span>
+                            <p className="text-muted-foreground">{note}</p>
+                          </div>
+                        ))}
                       </TableCell>
                       <TableCell>
                         {isAdmin ? (
@@ -603,6 +637,17 @@ export function AssetManagerPanel({ session, task }: AssetManagerPanelProps) {
             void refresh();
           }}
           onClose={() => setManageLocationsOpen(false)}
+        />
+      ) : null}
+      {merging ? (
+        <MergeDevicesDialog
+          devices={merging}
+          onClose={() => setMerging(null)}
+          onMerged={(nextAssets) => {
+            setAssets(nextAssets);
+            setSelected(new Set());
+            setMerging(null);
+          }}
         />
       ) : null}
       {locationDialogOpen ? (

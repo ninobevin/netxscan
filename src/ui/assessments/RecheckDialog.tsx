@@ -66,7 +66,7 @@ export function RecheckDialog({ open, onOpenChange, onStart }: RecheckDialogProp
             <SelectContent>
               {assets.map((asset) => (
                 <SelectItem key={asset.id} value={String(asset.id)}>
-                  {asset.hostname ? `${deviceLabel(asset)} (${asset.ipv4})` : asset.ipv4}
+                  {deviceLabel(asset) === asset.ipv4 ? asset.ipv4 : `${deviceLabel(asset)} (${asset.ipv4})`}
                 </SelectItem>
               ))}
             </SelectContent>

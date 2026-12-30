@@ -56,7 +56,7 @@ Locations saved before branches existed are placed in a branch named **Main bran
 | View Settings (company profile) | Yes | Yes |
 | Edit company profile | Yes | No |
 | Manage users (add / edit / delete, set level) | Yes | No |
-| Delete assets | Yes | No |
+| Name, link, merge and delete assets | Yes | No |
 | Check accessibility on selected assets (may start WinRM) | Yes | No |
 | Upload, replace, share and open documents of controls | Yes | Yes |
 | Remove documents, set the compliance result of a control | Yes | No |
@@ -69,16 +69,33 @@ Bootstrap users (password hashes in SQLite, never plaintext in git):
 
 Session lives **in memory** in the main process. Renderer uses `getSession` (and a light poll). No session cookie in Chromium storage as the source of truth.
 
+## Device identity
+
+A device is **not** its IP address, because LAN and Wi-Fi give the same laptop different ones. The app recognises a device by:
+
+1. **Hardware ID** (`hardware_id`): the BIOS UUID of a Windows PC. Only Check accessibility can read it, so a scan can't. It shows that two entries are one PC, and that a name or address now belongs to another PC. IDs that makers leave in every PC are ignored.
+2. **MAC addresses** (`asset_macs`): a device can have several. Check accessibility saves all built-in and USB network cards of a PC, so a later scan recognises it on LAN and on Wi-Fi. A scan only sees MAC addresses on its own subnet.
+3. **IP address**: only when there is no MAC address to compare, such as on another subnet, and the hostname does not contradict it.
+
+- A **private MAC** is one the device made up, as phones do on Wi-Fi. It can change, so the app only saves one when a person adds or links the device.
+- The **hostname** never matches a device alone. The scan shows *Needs confirming* and asks.
+- A MAC address that answers for several IP addresses in one scan is ignored, because some Wi-Fi extenders show their own for every device behind them.
+- `assets.ipv4` is the last address used, so two devices can have the same one.
+- An administrator can give a device a **name**, which is shown instead of its hostname, and remove a wrong MAC address or hardware ID on the device's page.
+- **Merge** joins two entries of one device. It moves scans, assessments, findings and MAC addresses to the one that is kept, and can't be undone. Where both have a result for a check, the newest counts. It is refused for two different hardware IDs, or while an assessment that covers either is in progress. Inventory points out entries that share a hardware ID or MAC address.
+
+Code: `src/scan/match-hosts.ts` (the rules), `src/assets/repository.ts`, `src/assets/merge-assets.ts` and `src/ui/inventory/`.
+
 ## Asset properties (WinRM, OS, MAC, hostname)
 
 - **WinRM** (`winrm_ok`): remoting answers.
 - **OS version** (`os_version`): when WinRM works.
-- **MAC** (`mac_address`): from WinRM when remoting works; if not, from **nmap** on that IP (nmap must be on PATH; MAC usually only on the same LAN). Keep last known values if both fail.
+- **MAC** (`mac_address`): the one used last. It comes from a scan, or from WinRM when remoting works; if not, from **nmap** on that IP (nmap must be on PATH; MAC usually only on the same LAN), unless that MAC shows another device uses the IP now. Keep last known values if both fail.
 - **Hostname** (`hostname`): from scan when `ping -a` or nmap reports a name. Check accessibility only: if WinRM is active and the row has no hostname (or the stored value is the IPv4), look up the computer **Name** in AD (`Get-ADComputer` + DNS IPs containing that IPv4) and save it. Then `Invoke-Command -ComputerName <that Name> -Credential` with a `PSCredential` from the Windows username/password collected for that run. Do not overwrite an existing hostname. Scan does not query AD.
 
 **Scan vs Asset Manager**
 
-- **Scan:** Quick = `ping -a`; Deep = nmap host discovery (`-sn`) for ICMP-silent hosts. New Asset Manager rows: `winrm_ok` false, OS/location null. MAC comes from the Windows ARP table (`arp -a`, same network only) and may be null.
+- **Scan:** Quick = `ping -a`; Deep = nmap host discovery (`-sn`) for ICMP-silent hosts. New Asset Manager rows: `winrm_ok` false, OS/location null. MAC comes from the Windows ARP table (`arp -a`, same network only) and may be null. This computer's own MAC comes from its network adapters.
 - **Device type from MAC:** when a MAC is first saved and the device type is blank, the app fills it in from the manufacturer (`src/assets/device-type-from-mac.ts`, prefixes from the `oui-data` package). Inventory shows “Guessed from MAC” until an administrator changes it (`assets.category_from_mac`). It never replaces a type someone set, and leaves unknown manufacturers blank.
 - **Asset Manager (admin) Check accessibility:** probe WinRM (may start the service). If WinRM is down, nmap for MAC only. If WinRM is up, save OS/MAC via `Invoke-Command` to a computer **name** (stored hostname, or AD Name when the row had none). Never `Invoke-Command` by IPv4.
 
@@ -102,22 +119,24 @@ Other feature IPC requires an active session with setup complete. Mutating asset
 - **Quick scan:** Main expands IPv4 targets and pings with Windows **`ping -a`** (concurrency cap).
 - **Deep scan:** One **nmap** host-discovery process (`-sn`, ICMP echo plus TCP probes on 80/443/445/3389). Finds hosts that do not answer ICMP when those ports answer. No port scan, OS, or MAC. Uses `nmap.exe` from PATH or `C:\Program Files (x86)\Nmap`.
 - Live hosts are pushed to the UI (`scan:host-found`) with IP and hostname while the scan runs.
-- Hostname: from `ping -a` on Quick; from nmap PTR/name on Deep when present. MAC: from the Windows ARP table right after the scan, so only for devices on the same network.
+- Hostname: from `ping -a` on Quick; from nmap PTR/name on Deep when present. Devices without one are then asked in five ways at once (`src/scan/hostname/`): Remote Desktop certificate, NetBIOS, mDNS, the DNS of the router, and SNMP with the `public` community. The first in that order with a name is used. Nothing signs in to a device. Names with quotes or other special characters are refused, because devices choose their own.
+- MAC: from the Windows ARP table right after the scan, so only for devices on the same network.
 - **Every scan is saved** (`scans`, `scan_hosts`), including a cancelled one. A scan that fails is not saved. nmap must print its closing line, or the scan counts as failed.
 - Each device in a scan has one result:
   - **Not in inventory**: it answered and can be selected and added.
-  - **In inventory**: it answered and its IP address is saved.
-  - **Different device**: it answered, but its MAC address is not the one saved for that IP address.
+  - **Needs confirming**: it answered and looks like an inventory device, but only by hostname or IP address. An administrator confirms it, picks another device, or adds it as new.
+  - **In inventory**: it answered and was recognised (see **Device identity**).
   - **Did not answer**: an inventory device in the scanned range that did not answer. A cancelled scan and a scan of one hostname never say this.
-- A scan updates the **hostname** and **last seen** date of saved devices that answered. The saved hostname is kept when the scan returns none or a longer form of it (`pc-1.clinic.local` for `PC-1`). Nothing is changed for a *Different device*.
-- **Add to Inventory** takes devices from the saved scan. IP addresses that are already saved are skipped. New rows copy IP, hostname and MAC; the device type is filled in from the MAC when it is known.
-- The **History** tab lists every scan. A completed scan can be **compared** with an earlier completed scan of the same range, however the range was typed. It starts with the newest one of the same type, because a Quick scan misses devices that ignore ping. Changes are: not in the earlier scan, no longer answers, different device, name changed.
+- A scan updates the **IP address**, **hostname** and **last seen** date of saved devices that answered. The saved hostname is kept when the scan returns none or a longer form of it (`pc-1.clinic.local` for `PC-1`).
+- **Add to Inventory** takes devices from the saved scan. Devices that were already recognised are skipped. New rows copy IP, hostname and MAC; the device type is filled in from the MAC when it is known.
+- An administrator can **link** any device of a scan to one in the inventory. Its MAC address is remembered, also a private one.
+- The **History** tab lists every scan. A completed scan can be **compared** with an earlier completed scan of the same range, however the range was typed. It starts with the newest one of the same type, because a Quick scan misses devices that ignore ping. Changes are: not in the earlier scan, no longer answers, IP address changed, name changed.
 - The last scan stays on the page while other screens are open. A new scan or logging out clears it from the page.
 - A scan runs as a cancellable task (see **Tasks**). Cancelling keeps the devices already found.
 
-Code: `src/scan/` (`repository.ts` saves and reads scans, `compare-scans.ts` has the comparison rules), `src/ui/scanning/`.
+Code: `src/scan/` (`repository.ts` saves and reads scans, `match-hosts.ts` recognises devices, `compare-scans.ts` has the comparison rules), `src/ui/scanning/`.
 
-IPC: `scan:host-subnet`, `scan:run` (`target` + `mode`: `ping` | `nmap`), `scan:host-found` (push), `scan:list`, `scan:get` (`id`, optional `compareWithId`), `scan:add-to-assets` (`scanId` + `ipv4s`).
+IPC: `scan:host-subnet`, `scan:run` (`target` + `mode`: `ping` | `nmap`), `scan:host-found` (push), `scan:list`, `scan:get` (`id`, optional `compareWithId`), `scan:add-to-assets` (`scanId` + `ipv4s`), `scan:link-to-asset` (admin, `scanId` + `ipv4` + `assetId`).
 
 ## Module 3 — Inventory (saved assets)
 
@@ -131,7 +150,7 @@ UI label **Inventory**. Same SQLite `assets` table and `asset:*` IPC. Administra
 - **Group by subnet** using IPv4 `/24` (first three octets). Groups are collapsible.
 - **Pagination** with a **variable page size** (10 / 25 / 50 / 100) so large inventories stay readable. Filter and grouping apply to the full list; the page is a window over that result.
 
-Columns: select, IP, hostname, MAC, device (icon + label), location, OS version, WinRM icon.
+Columns: select, last IP (opens the device's page), name, MACs with their maker, device (icon + label), location, OS version, WinRM icon.
 
 - Admin: assign device and location, manage device types and locations in dialogs (add/edit/delete), delete assets, **Check accessibility** (selected ids).
 - User: browse/filter/group/paginate; no property writes, no accessibility button.
@@ -144,7 +163,7 @@ For each selected asset:
 
 1. Probe WinRM (`Test-WSMan` on the IPv4); if down, try to start the service; probe again.
 2. If WinRM is down: set `winrm_ok` false; keep last OS; run **nmap** (`-sn`) on the IPv4 and save MAC if reported. Do **not** query AD.
-3. If WinRM is up and the row already has a hostname that is not the IPv4: `Invoke-Command -ComputerName <that name> -Credential` a `PSCredential` built from the run’s Windows username and password (piped to PowerShell on stdin, not on the command line) for OS, MAC, and `hostname`. Do not overwrite the stored hostname.
+3. If WinRM is up and the row already has a hostname that is not the IPv4: `Invoke-Command -ComputerName <that name> -Credential` a `PSCredential` built from the run’s Windows username and password (piped to PowerShell on stdin, not on the command line) for OS, hardware ID, all MACs, and `hostname`. Do not overwrite the stored hostname. If the hardware ID shows it is another PC, nothing is saved and the result says so.
 4. If WinRM is up and hostname is missing: `Get-ADComputer -Filter * -Properties DNSHostName`, resolve each `DNSHostName`, keep the computer whose DNS IPs contain this IPv4. Save **Name**. Then the same `Invoke-Command -ComputerName <Name> -Credential`. One AD enumeration per Check accessibility run, only if at least one selected asset has WinRM up and a missing name. RSAT ActiveDirectory required. If no match, hostname stays empty; do **not** `Invoke-Command` by IP (TrustedHosts).
 5. If nmap has no MAC, keep last `mac_address`.
 
@@ -152,7 +171,7 @@ It runs as a cancellable task (see **Tasks**). WinRM is probed on 8 devices at a
 
 Progress: `assets:winrm-progress`.
 
-IPC: `asset:list`, `asset:update` (admin, device), `asset:set-location` (admin, one or more assets), `asset:delete` (admin), `category:list`, `category:add`, `category:update`, `category:delete`, `location:list` (branches and locations), `location:save`, `location:delete`, `branch:save`, `branch:delete` (admin), `assets:check-accessibility`, `assets:winrm-progress`, `assets:windows-identity`.
+IPC: `asset:list`, `asset:update` (admin, device and name), `asset:merge` (admin), `asset:remove-identifier` (admin), `asset:set-location` (admin, one or more assets), `asset:delete` (admin), `category:list`, `category:add`, `category:update`, `category:delete`, `location:list` (branches and locations), `location:save`, `location:delete`, `branch:save`, `branch:delete` (admin), `assets:check-accessibility`, `assets:winrm-progress`, `assets:windows-identity`.
 
 ## Tasks
 
@@ -254,9 +273,10 @@ React  →  window.netxscan  →  preload invoke/on  →  ipcMain  →  SQLite /
 - `categories` — name unique, icon (lucide name); nine seeds with the icons above (UI label: Device)
 - `branches` — name unique (user-defined)
 - `locations` — branch_id FK, name unique within its branch (user-defined)
-- `assets` — ipv4 unique, hostname nullable, mac_address nullable, category_id nullable FK, location_id nullable FK, winrm_ok, os_version nullable, last_seen_at (last answered a scan) nullable, created_at, updated_at
+- `assets` — name nullable (given by a person), ipv4 (last used, not unique), hostname nullable, mac_address nullable (last used), hardware_id nullable, category_id nullable FK, location_id nullable FK, winrm_ok, os_version nullable, last_seen_at (last answered a scan) nullable, created_at, updated_at
+- `asset_macs` — every MAC address a device is recognised by.
 - `scans` — target as typed, scanned_range (the same for the same addresses, used to find scans to compare), mode (`ping`|`nmap`), started_by, started_at, cancelled.
-- `scan_hosts` — a scan's devices with IP, hostname and MAC at that time. `answered` is 0 for inventory devices in the range that did not answer.
+- `scan_hosts` — a scan's devices with IP, hostname and MAC at that time. `answered` is 0 for inventory devices in the range that did not answer. `asset_id` is the inventory device it was.
 - `company_profile` — single row (`id = 1`): name, address, contact, notes, logo_file, updated_at. Logo bytes live next to the SQLite file as `company-logo.png` or `.jpg`.
 - `adhics_domains` / `adhics_families` / `adhics_controls` — ADHICS V2 catalog (domains 1–11) is seeded on first launch (`app_meta.adhics_catalog_version`). Admin can edit or delete afterward. Delete blocked if children exist. Controls also store category, technical, needs_evidence, requirement and the Not applicable reason, who and when.
 - `assessment_scripts` — FK to dotted control only. name, description, runner (`winrm`|`nmap`|`manual`), severity, body.
@@ -284,10 +304,10 @@ Every screen shows data from SQLite. When there is none, it says so. Do not add 
 
 - **Inventory** (live): former Asset Manager — assign device and location, Check accessibility. Scanning **Add to Inventory**.
 - **Dashboard** — device count, open and critical findings, technical and non-technical scores, controls by overall result, recent open findings, devices with open findings.
-- **Asset detail** (opened from Dashboard, Findings or a scan) — the device's inventory details, its score and newest check results, its findings with a link to each script, and the finished assessments that covered it, each with a PDF. No ports until port scanning exists.
+- **Asset detail** (opened from Inventory, Dashboard, Findings or a scan) — the device's inventory details, its name and what it is recognised by, its score and newest check results, its findings with a link to each script, and the finished assessments that covered it, each with a PDF. No ports until port scanning exists.
 - **Findings** — live ADHICS gaps from SQLite (control ID, script title, asset, status). One finding per check and device. Only administrators acknowledge or close. No CVE/CVSS.
 - **ADHICS** — live tree seeded with ADHICS V2 (Domain 1–11). Search, filter and open a control for its requirement, settings, documents, compliance result and checks. **Edit the list** shows add/edit/delete at each level. Delete refused if children still use that id.
 - **Checks** — what to verify for each technical control, on which device types. The app adds a set of basic checks once (see Basic checks). Sample scripts from earlier versions are removed on start unless edited; the database is backed up first if they have results. Add/edit/delete. Bodies are not executed.
-- **Report** — type picker: **Overall compliance** (current state or a full assessment: scores, controls, devices, reasons), **One device** (current state or any assessment that included it), **Asset List** (hostname, MAC, device, IP, location; column order; filter branch/location/type), **Findings** (a finished assessment, Failed or Passed, grouped by control, hostname/IP/location, with the compliance results from documents), **Compliance monitoring** (open / acknowledged / closed). Every PDF and preview shows **Prepared by** as the signed-in user’s full name (IT incharge) plus position and a signature/date line. Save PDF matches the preview. Missing hostname, IP, or location shows as —.
+- **Report** — type picker: **Overall compliance** (current state or a full assessment: scores, controls, devices, reasons), **One device** (current state or any assessment that included it), **Asset List** (name or hostname, all MACs, device, IP, location; column order; filter branch/location/type), **Findings** (a finished assessment, Failed or Passed, grouped by control, hostname/IP/location, with the compliance results from documents), **Compliance monitoring** (open / acknowledged / closed). Every PDF and preview shows **Prepared by** as the signed-in user’s full name (IT incharge) plus position and a signature/date line. Save PDF matches the preview. Missing hostname, IP, or location shows as —.
 
 Live later: scripts stored in main (`%APPDATA%\NetXScan\scripts\` + SQLite metadata); WinRM runs them. Do not add that until asked.

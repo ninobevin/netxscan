@@ -80,7 +80,8 @@ export function DeviceHistoryCard({ assessments }: Pick<DeviceCompliance, 'asses
           </TableHeader>
           <TableBody>
             {assessments.map((assessment) => (
-              <TableRow key={assessment.id}>
+              // A merged device can be in one assessment twice.
+              <TableRow key={assessment.deviceId}>
                 <TableCell>
                   <div className="font-medium">{assessment.seriesNumber}</div>
                   <div className="text-xs text-muted-foreground">

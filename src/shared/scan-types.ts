@@ -35,32 +35,36 @@ export type ScanSummary = {
 
 /**
  * - new: it answered and is not in the inventory.
+ * - maybe: it answered and looks like an inventory device, but someone has to confirm it.
  * - known: it answered and is in the inventory.
- * - different: it answered, but its MAC address is not the one saved for this IP address.
  * - no_answer: it did not answer.
  */
-export type ScanDeviceStatus = 'new' | 'known' | 'different' | 'no_answer';
+export type ScanDeviceStatus = 'new' | 'maybe' | 'known' | 'no_answer';
 
 export const SCAN_STATUS_LABELS: Record<ScanDeviceStatus, string> = {
   new: 'Not in inventory',
+  maybe: 'Needs confirming',
   known: 'In inventory',
-  different: 'Different device',
   no_answer: 'Did not answer',
 };
 
-/** What changed at an IP address between two scans. */
-export type ScanChange = 'appeared' | 'gone' | 'replaced' | 'renamed';
+/** What changed for a device between two scans. */
+export type ScanChange = 'appeared' | 'gone' | 'moved' | 'renamed';
 
 export const SCAN_CHANGE_LABELS: Record<ScanChange, string> = {
   appeared: 'Not in the earlier scan',
   gone: 'No longer answers',
-  replaced: 'Different device',
+  moved: 'IP address changed',
   renamed: 'Name changed',
 };
 
 export type ScanDevice = ScanHost & {
-  /** The inventory device with this IP address, if there is one. */
+  /** "Private MAC", or who made the network card. Null when unknown. */
+  macNote: string | null;
+  /** The inventory device it is, or null when it is not linked to one. */
   assetId: number | null;
+  /** The inventory device it may be, when the status is `maybe`. */
+  suggestedAssetId: number | null;
   status: ScanDeviceStatus;
   /** Null when nothing changed, or when the scan is not compared. */
   change: ScanChange | null;
@@ -79,4 +83,4 @@ type Failure = { ok: false; error: string };
 
 export type ScanListResult = { ok: true; scans: ScanSummary[] } | Failure;
 export type ScanDetailResult = { ok: true; scan: ScanDetail } | Failure;
-export type AddToAssetsResult = { ok: true; added: number; skipped: number } | Failure;
+export type AddToAssetsResult = { ok: true; added: number } | Failure;

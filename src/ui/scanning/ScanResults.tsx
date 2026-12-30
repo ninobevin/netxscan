@@ -18,9 +18,11 @@ import {
   type ScanDevice,
 } from '../../shared/scan-types';
 import { formatDateTime } from '../assessments/format';
+import { LinkDeviceDialog } from './LinkDeviceDialog';
 import { ScanDeviceTable } from './ScanDeviceTable';
 
 type ScanResultsProps = {
+  isAdmin: boolean;
   scan: ScanDetail;
   onChange: (scan: ScanDetail) => void;
   onOpenAsset: (id: number) => void;
@@ -60,8 +62,9 @@ function noteFor({ cancelled, found, mode, comparedWith }: ScanDetail): string |
 }
 
 /** A saved scan: who answered, what is new or missing, and what changed since an earlier scan. */
-export function ScanResults({ scan, onChange, onOpenAsset }: ScanResultsProps) {
+export function ScanResults({ isAdmin, scan, onChange, onOpenAsset }: ScanResultsProps) {
   const [filter, setFilter] = useState<Filter>('all');
+  const [linking, setLinking] = useState<ScanDevice | null>(null);
   const { comparedWith, earlierScans } = scan;
   const note = noteFor(scan);
 
@@ -85,6 +88,16 @@ export function ScanResults({ scan, onChange, onOpenAsset }: ScanResultsProps) {
         ? '1 device added to the inventory.'
         : `${response.added} devices added to the inventory.`,
     );
+    await reload(comparedWith?.id);
+  };
+
+  const link = async (ipv4: string, assetId: number) => {
+    const response = await window.netxscan.linkScanToAsset(scan.id, ipv4, assetId);
+    if (!response.ok) {
+      toast.error(response.error);
+      return;
+    }
+    toast.success('Device linked. It will be recognised in the next scans.');
     await reload(comparedWith?.id);
   };
 
@@ -145,8 +158,17 @@ export function ScanResults({ scan, onChange, onOpenAsset }: ScanResultsProps) {
         devices={scan.devices.filter((device) => matches(device, filter))}
         compared={comparedWith !== null}
         onAdd={add}
+        onLink={isAdmin ? setLinking : null}
         onOpenAsset={onOpenAsset}
       />
+      {linking ? (
+        <LinkDeviceDialog
+          device={linking}
+          onAdd={() => add([linking.ipv4])}
+          onLink={(assetId) => link(linking.ipv4, assetId)}
+          onClose={() => setLinking(null)}
+        />
+      ) : null}
     </Card>
   );
 }

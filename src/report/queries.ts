@@ -74,8 +74,8 @@ export function buildAssetListPreview(query: ReportQuery): ReportPreview {
     assets = assets.filter((asset) => asset.categoryId === query.categoryId);
   }
   const rows = assets.map((asset) => ({
-    hostname: asset.hostname || '—',
-    macAddress: asset.macAddress || '—',
+    hostname: asset.name || asset.hostname || '—',
+    macAddress: asset.macs.map((mac) => mac.address).join(', ') || '—',
     device: asset.categoryName || '—',
     ipv4: asset.ipv4,
     location: asset.locationName || '—',
@@ -172,7 +172,7 @@ export function buildCompliancePreview(query: ReportQuery): ReportPreview {
   const status = query.status && query.status !== 'all' ? query.status : null;
   const sql = status
     ? `SELECT f.id, c.code AS control_code, c.title AS control_title, f.title AS finding_title,
-              f.status, COALESCE(a.hostname, '') AS hostname, COALESCE(a.ipv4, '') AS ipv4,
+              f.status, COALESCE(a.name, a.hostname, '') AS hostname, COALESCE(a.ipv4, '') AS ipv4,
               COALESCE(loc.full_name, '') AS location
          FROM findings f
          JOIN assessment_scripts s ON s.id = f.script_id
@@ -183,7 +183,7 @@ export function buildCompliancePreview(query: ReportQuery): ReportPreview {
         WHERE f.status = ?
         ORDER BY c.code, f.id`
     : `SELECT f.id, c.code AS control_code, c.title AS control_title, f.title AS finding_title,
-              f.status, COALESCE(a.hostname, '') AS hostname, COALESCE(a.ipv4, '') AS ipv4,
+              f.status, COALESCE(a.name, a.hostname, '') AS hostname, COALESCE(a.ipv4, '') AS ipv4,
               COALESCE(loc.full_name, '') AS location
          FROM findings f
          JOIN assessment_scripts s ON s.id = f.script_id

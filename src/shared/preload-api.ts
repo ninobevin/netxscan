@@ -96,8 +96,17 @@ export type NetXScanApi = {
   /** Compares it with the newest similar scan unless `compareWithId` is given. */
   getScan: (id: number, compareWithId?: number) => Promise<ScanDetailResult>;
   addScanToAssets: (scanId: number, ipv4s: string[]) => Promise<AddToAssetsResult>;
+  /** Records that a device of a scan is one already in the inventory. */
+  linkScanToAsset: (scanId: number, ipv4: string, assetId: number) => Promise<OkError>;
   listAssets: () => Promise<AssetListResult>;
-  updateAsset: (id: number, input: { categoryId: number | null }) => Promise<AssetListResult>;
+  updateAsset: (
+    id: number,
+    input: { categoryId?: number | null; name?: string | null },
+  ) => Promise<AssetListResult>;
+  /** Joins two inventory entries of one device, and deletes the second. */
+  mergeAssets: (keepId: number, removeId: number) => Promise<AssetListResult>;
+  /** Forgets a wrong MAC address or hardware ID of a device. */
+  removeAssetIdentifier: (id: number, value: string) => Promise<AssetListResult>;
   setAssetsLocation: (ids: number[], locationId: number | null) => Promise<AssetListResult>;
   deleteAssets: (ids: number[]) => Promise<AssetListResult>;
   listCategories: () => Promise<CategoryListResult>;

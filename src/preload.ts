@@ -56,9 +56,15 @@ const api: NetXScanApi = Object.freeze({
   getScan: (id, compareWithId) => ipcRenderer.invoke(ipcChannels.scanGet, { id, compareWithId }),
   addScanToAssets: (scanId, ipv4s) =>
     ipcRenderer.invoke(ipcChannels.scanAddToAssets, { scanId, ipv4s }),
+  linkScanToAsset: (scanId, ipv4, assetId) =>
+    ipcRenderer.invoke(ipcChannels.scanLinkToAsset, { scanId, ipv4, assetId }),
   listAssets: () => ipcRenderer.invoke(ipcChannels.assetList),
   updateAsset: (id, input) =>
     ipcRenderer.invoke(ipcChannels.assetUpdate, { id, ...input }),
+  mergeAssets: (keepId, removeId) =>
+    ipcRenderer.invoke(ipcChannels.assetMerge, { keepId, removeId }),
+  removeAssetIdentifier: (id, value) =>
+    ipcRenderer.invoke(ipcChannels.assetRemoveIdentifier, { id, value }),
   setAssetsLocation: (ids, locationId) =>
     ipcRenderer.invoke(ipcChannels.assetSetLocation, { ids, locationId }),
   deleteAssets: (ids) => ipcRenderer.invoke(ipcChannels.assetDelete, { ids }),

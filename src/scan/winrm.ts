@@ -2,8 +2,9 @@ import os from 'node:os';
 import { asString } from '../ipc/payload';
 import { runPowerShell, tryProcess } from './run-process';
 
+/** Doubles quotes, including the curly ones that PowerShell treats the same way. */
 function computerArg(host: string): string {
-  return host.replace(/'/g, "''");
+  return host.replace(/['‘’‚‛]/g, '$&$&');
 }
 
 export function isIpv4Literal(value: string): boolean {
@@ -23,9 +24,21 @@ export function windowsIdentity(): string {
 
 export type WinrmDetails = {
   osVersion: string | null;
-  macAddress: string | null;
   hostname: string | null;
+  /** The ID stored in the PC itself. It is the same on every network and after a reinstall. */
+  hardwareId: string | null;
+  /** Every built-in or USB network card, such as LAN and Wi-Fi, with the one in use first. */
+  macAddresses: string[];
 };
+
+/** IDs that some makers leave in every PC, so they don't identify one. */
+const PLACEHOLDER_ID = /^(0+|F+|03000200040005000006000700080009)$/;
+
+export function parseHardwareId(raw: string): string | null {
+  const id = raw.trim().toUpperCase();
+  const digits = id.replace(/-/g, '');
+  return digits.length === 32 && !PLACEHOLDER_ID.test(digits) ? id : null;
+}
 
 function parseRemoteHostname(raw: string, ipv4: string): string | null {
   const line = raw
@@ -52,8 +65,11 @@ function parseRemoteInfo(raw: string, ipv4: string): WinrmDetails | null {
     const info = JSON.parse(raw.slice(start, end + 1)) as Record<string, unknown>;
     return {
       osVersion: asString(info.os).trim() || null,
-      macAddress: asString(info.mac).trim().toUpperCase() || null,
       hostname: parseRemoteHostname(asString(info.hostname), ipv4),
+      hardwareId: parseHardwareId(asString(info.id)),
+      macAddresses: (Array.isArray(info.macs) ? info.macs : [])
+        .map((mac) => asString(mac).trim().toUpperCase())
+        .filter(Boolean),
     };
   } catch {
     return null;
@@ -110,12 +126,14 @@ export async function invokeWinrmDetails(
         'param($want)',
         "$o = Get-CimInstance Win32_OperatingSystem",
         "$os = ($o.Caption + ' ' + $o.Version).Trim()",
-        '$cfgs = @(Get-CimInstance Win32_NetworkAdapterConfiguration | Where-Object { $_.MACAddress })',
-        '$m = $cfgs | Where-Object { $_.IPAddress -contains $want } | Select-Object -First 1',
-        "$mac = if ($m) { $m.MACAddress } elseif ($cfgs.Count -gt 0) { $cfgs[0].MACAddress } else { '' }",
+        '$inUse = Get-CimInstance Win32_NetworkAdapterConfiguration | Where-Object { $_.IPAddress -contains $want } | Select-Object -First 1',
+        // Virtual cards, such as those of a VPN, can have the same address on many computers.
+        "$cards = @(Get-CimInstance Win32_NetworkAdapter | Where-Object { $_.MACAddress -and $_.PNPDeviceID -match '^(PCI|USB|SD|VMBUS)\\\\' })",
+        '$macs = @($cards | Sort-Object { $_.MACAddress -ne $inUse.MACAddress } | ForEach-Object { $_.MACAddress })',
+        '$id = [string](Get-CimInstance Win32_ComputerSystemProduct).UUID',
         '$hn = (hostname | Out-String).Trim()',
         'if (-not $hn) { $hn = [string]$env:COMPUTERNAME }',
-        '[ordered]@{ os = $os; mac = $mac; hostname = $hn } | ConvertTo-Json -Compress',
+        '[ordered]@{ os = $os; hostname = $hn; id = $id; macs = $macs } | ConvertTo-Json -Compress',
       ].join('; '),
       `-ArgumentList '${ip}' `,
     ),

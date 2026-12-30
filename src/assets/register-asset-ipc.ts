@@ -9,14 +9,18 @@ import {
   getAssetById,
   listAssets,
   listCategories,
+  removeIdentifier,
   updateAsset,
   updateCategory,
 } from './repository';
 import { errorMessage } from '../ipc/error-message';
+import { handle } from '../ipc/handle';
+import { asNumber, asString } from '../ipc/payload';
 import { windowsIdentity } from '../scan/winrm';
 import { runTask } from '../tasks/task-runner';
 import { sendTaskStatus } from '../tasks/send-task-status';
 import { checkAccessibility } from './check-accessibility';
+import { mergeAssets } from './merge-assets';
 
 export function registerAssetIpc(): void {
   ipcMain.handle(ipcChannels.assetList, () => {
@@ -52,7 +56,9 @@ export function registerAssetIpc(): void {
     ) {
       return { ok: false, error: 'Invalid device.' };
     }
+    const name = (payload as { name?: unknown }).name;
     const asset = updateAsset(id, {
+      ...(name !== undefined ? { name: asString(name) } : {}),
       ...(categoryId !== undefined ? { categoryId } : {}),
     });
     if (!asset) {
@@ -62,6 +68,18 @@ export function registerAssetIpc(): void {
     } catch (error) {
       return { ok: false, error: errorMessage(error) };
     }
+  });
+
+  handle(ipcChannels.assetMerge, (input) => {
+    requireRole('administrator');
+    mergeAssets(asNumber(input.keepId) ?? 0, asNumber(input.removeId) ?? 0);
+    return { assets: listAssets() };
+  });
+
+  handle(ipcChannels.assetRemoveIdentifier, (input) => {
+    requireRole('administrator');
+    removeIdentifier(asNumber(input.id) ?? 0, asString(input.value));
+    return { assets: listAssets() };
   });
 
   ipcMain.handle(ipcChannels.assetDelete, (_event, payload: unknown) => {
@@ -189,7 +207,7 @@ export function registerAssetIpc(): void {
 
     try {
       const assets = ids.map(getAssetById).filter((asset) => asset !== null);
-      let unreadable = 0;
+      let counts = { unreadable: 0, replaced: 0 };
       const { cancelled } = await runTask(
         {
           kind: 'accessibility',
@@ -198,15 +216,12 @@ export function registerAssetIpc(): void {
           onStatus: sendTaskStatus(event.sender),
         },
         async (task) => {
-          ({ unreadable } = await checkAccessibility(
-            assets,
-            { username, password },
-            task,
-            (progress) => event.sender.send(ipcChannels.assetsWinrmProgress, progress),
-          ));
+          counts = await checkAccessibility(assets, { username, password }, task, (progress) =>
+            event.sender.send(ipcChannels.assetsWinrmProgress, progress),
+          );
         },
       );
-      return { ok: true, assets: listAssets(), cancelled, unreadable };
+      return { ok: true, assets: listAssets(), cancelled, ...counts };
     } catch (error) {
       return { ok: false, error: errorMessage(error) };
     }

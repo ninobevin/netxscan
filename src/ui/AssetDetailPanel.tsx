@@ -15,10 +15,12 @@ import type { Asset } from '../shared/asset-types';
 import type { DeviceCompliance } from '../shared/compliance-types';
 import { DeviceHistoryCard, DeviceScoreCard } from './assessments/DeviceComplianceCards';
 import { deviceLabel, formatDateTime } from './assessments/format';
+import { DeviceIdentityCard } from './inventory/DeviceIdentityCard';
 import { SeverityBadge } from './SeverityBadge';
 
 type AssetDetailPanelProps = {
   assetId: number;
+  isAdmin: boolean;
   onBack: () => void;
   onOpenScripts: (controlCode: string) => void;
 };
@@ -29,7 +31,12 @@ type DeviceData = {
   compliance: DeviceCompliance;
 };
 
-export function AssetDetailPanel({ assetId, onBack, onOpenScripts }: AssetDetailPanelProps) {
+export function AssetDetailPanel({
+  assetId,
+  isAdmin,
+  onBack,
+  onOpenScripts,
+}: AssetDetailPanelProps) {
   const [data, setData] = useState<DeviceData | null>(null);
   const [error, setError] = useState<string | null>(null);
 
@@ -73,6 +80,11 @@ export function AssetDetailPanel({ assetId, onBack, onOpenScripts }: AssetDetail
       {data ? (
         <>
           <DeviceCard asset={data.asset} />
+          <DeviceIdentityCard
+            asset={data.asset}
+            isAdmin={isAdmin}
+            onChange={(asset) => setData({ ...data, asset })}
+          />
           <DeviceScoreCard assetId={data.asset.id} current={data.compliance.current} />
           <FindingsCard findings={data.findings} onOpenScripts={onOpenScripts} />
           <DeviceHistoryCard assessments={data.compliance.assessments} />
@@ -87,14 +99,14 @@ function DeviceCard({ asset }: { asset: Asset }) {
     <Card>
       <CardHeader className="p-4">
         <CardTitle className="text-lg">{deviceLabel(asset)}</CardTitle>
-        <CardDescription>{asset.ipv4}</CardDescription>
+        <CardDescription>Last IP address: {asset.ipv4}</CardDescription>
       </CardHeader>
       <CardContent className="p-4 pt-0">
         <dl className="grid gap-3 text-sm sm:grid-cols-2">
           <Field label="Device type" value={asset.categoryName} />
           <Field label="Location" value={asset.locationName} />
           <Field label="OS version" value={asset.osVersion} />
-          <Field label="MAC address" value={asset.macAddress} />
+          <Field label="Hostname" value={asset.hostname} />
           <Field label="WinRM" value={asset.winrmOk ? 'Available' : 'Not available'} />
           <Field
             label="Last seen in a scan"
