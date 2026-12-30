@@ -17,7 +17,6 @@ import {
   DialogHeader,
   DialogTitle,
 } from '@/components/ui/dialog';
-import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import {
   Select,
@@ -36,6 +35,7 @@ import {
 } from '@/components/ui/table';
 import { deviceLabel } from './assessments/format';
 import { CategoryIcon } from './CategoryIcon';
+import { DomainSelect } from './inventory/DomainSelect';
 import { DuplicateHint } from './inventory/DuplicateHint';
 import { MergeDevicesDialog } from './inventory/MergeDevicesDialog';
 import { ManageDevicesDialog } from './CatalogManageDialogs';
@@ -44,12 +44,16 @@ import { LocationFilter } from './locations/LocationFilter';
 import { LocationSelect } from './locations/LocationSelect';
 import { ManageLocationsDialog } from './locations/ManageLocationsDialog';
 import { SetLocationDialog } from './locations/SetLocationDialog';
+import { WindowsLoginFields } from './WindowsLoginFields';
 import { showSaveSuccess } from './show-save-success';
 import { showAccessibilityResult } from './tasks/show-accessibility-result';
 import type { Asset, Category } from '../shared/asset-types';
 import type { PublicSession } from '../shared/auth-types';
 import type { Branch, Location } from '../shared/location-types';
+import type { WindowsLogin } from '../shared/run-types';
 import type { RunningTask } from '../shared/task-types';
+
+const NO_LOGIN: WindowsLogin = { username: '', password: '' };
 
 const PAGE_SIZES = [10, 25, 50, 100] as const;
 
@@ -83,8 +87,7 @@ export function AssetManagerPanel({ session, task, onOpenAsset }: AssetManagerPa
   const [locationDialogOpen, setLocationDialogOpen] = useState(false);
   const [merging, setMerging] = useState<[Asset, Asset] | null>(null);
   const [credOpen, setCredOpen] = useState(false);
-  const [winUsername, setWinUsername] = useState('');
-  const [winPassword, setWinPassword] = useState('');
+  const [login, setLogin] = useState<WindowsLogin>(NO_LOGIN);
   const [deleting, setDeleting] = useState(false);
   const busy = deleting || task?.kind === 'accessibility';
 
@@ -190,6 +193,16 @@ export function AssetManagerPanel({ session, task, onOpenAsset }: AssetManagerPa
     }
   };
 
+  const onDomainChange = async (id: number, inDomain: boolean | null) => {
+    const result = await window.netxscan.updateAsset(id, { inDomain });
+    if (!result.ok) {
+      toast.error(result.error);
+      return;
+    }
+    setAssets(result.assets);
+    showSaveSuccess();
+  };
+
   const onLocationChange = async (id: number, locationId: number | null) => {
     const result = await window.netxscan.setAssetsLocation([id], locationId);
     if (!result.ok) {
@@ -211,21 +224,20 @@ export function AssetManagerPanel({ session, task, onOpenAsset }: AssetManagerPa
       return;
     }
     const identity = await window.netxscan.getWindowsIdentity();
-    setWinUsername(identity.ok ? identity.username : '');
-    setWinPassword('');
+    setLogin({ ...NO_LOGIN, username: identity.ok ? identity.username : '' });
     setMessage(null);
     setCredOpen(true);
   };
 
   const onCheck = async () => {
-    const username = winUsername.trim();
-    const password = winPassword;
+    const { password } = login;
+    const username = login.username.trim();
     if (!username || !password) {
       setMessage('Windows username and password are required.');
       return;
     }
     setCredOpen(false);
-    setWinPassword('');
+    setLogin(NO_LOGIN);
     const result = await window.netxscan.checkAccessibility([...selected], username, password);
     setChecking(new Set());
     if (result.ok) {
@@ -383,12 +395,13 @@ export function AssetManagerPanel({ session, task, onOpenAsset }: AssetManagerPa
               <TableHead>Location</TableHead>
               <TableHead>OS</TableHead>
               <TableHead>WinRM</TableHead>
+              <TableHead>In domain</TableHead>
             </TableRow>
           </TableHeader>
           <TableBody>
             {groups.length === 0 ? (
               <TableRow>
-                <TableCell className="py-8 text-center text-muted-foreground" colSpan={8}>
+                <TableCell className="py-8 text-center text-muted-foreground" colSpan={9}>
                   No saved assets. Add hosts from Scanning.
                 </TableCell>
               </TableRow>
@@ -397,7 +410,7 @@ export function AssetManagerPanel({ session, task, onOpenAsset }: AssetManagerPa
                 const closed = collapsed.has(subnet);
                 const header = (
                   <TableRow key={`${subnet}-h`} className="bg-muted/40 hover:bg-muted/40">
-                    <TableCell colSpan={8}>
+                    <TableCell colSpan={9}>
                       <button
                         type="button"
                         className="inline-flex items-center gap-2 text-sm font-medium"
@@ -533,6 +546,13 @@ export function AssetManagerPanel({ session, task, onOpenAsset }: AssetManagerPa
                           <XCircle className="h-4 w-4 text-muted-foreground" />
                         )}
                       </TableCell>
+                      <TableCell>
+                        <DomainSelect
+                          asset={asset}
+                          canEdit={isAdmin}
+                          onChange={(inDomain) => void onDomainChange(asset.id, inDomain)}
+                        />
+                      </TableCell>
                     </TableRow>
                   )),
                 ];
@@ -569,7 +589,7 @@ export function AssetManagerPanel({ session, task, onOpenAsset }: AssetManagerPa
         onOpenChange={(open) => {
           setCredOpen(open);
           if (!open) {
-            setWinPassword('');
+            setLogin(NO_LOGIN);
           }
         }}
       >
@@ -581,32 +601,12 @@ export function AssetManagerPanel({ session, task, onOpenAsset }: AssetManagerPa
               saved.
             </DialogDescription>
           </DialogHeader>
-          <div className="space-y-3">
-            <div className="space-y-2">
-              <Label htmlFor="winrm-user">Username</Label>
-              <Input
-                id="winrm-user"
-                value={winUsername}
-                onChange={(event) => setWinUsername(event.target.value)}
-                autoComplete="username"
-              />
-            </div>
-            <div className="space-y-2">
-              <Label htmlFor="winrm-password">Password</Label>
-              <Input
-                id="winrm-password"
-                type="password"
-                value={winPassword}
-                onChange={(event) => setWinPassword(event.target.value)}
-                autoComplete="current-password"
-              />
-            </div>
-          </div>
+          <WindowsLoginFields login={login} onChange={setLogin} />
           <DialogFooter>
             <Button
               variant="secondary"
               onClick={() => {
-                setWinPassword('');
+                setLogin(NO_LOGIN);
                 setCredOpen(false);
               }}
             >

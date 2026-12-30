@@ -8,13 +8,19 @@ import type {
   AssessmentSummary,
   StartAssessmentInput,
 } from '../shared/assessment-types';
+import type { RunningTask } from '../shared/task-types';
 import { AssessmentDetailView } from './assessments/AssessmentDetailView';
 import { AssessmentList } from './assessments/AssessmentList';
 import { CurrentResults } from './assessments/CurrentResults';
 import { RecheckDialog } from './assessments/RecheckDialog';
 import { StartFullDialog } from './assessments/StartFullDialog';
 
-export function AssessmentsPanel({ session }: { session: PublicSession }) {
+type AssessmentsPanelProps = {
+  session: PublicSession;
+  task: RunningTask | null;
+};
+
+export function AssessmentsPanel({ session, task }: AssessmentsPanelProps) {
   const canEdit = session.role === 'administrator';
   const [assessments, setAssessments] = useState<AssessmentSummary[]>([]);
   const [opened, setOpened] = useState<AssessmentDetail | null>(null);
@@ -59,6 +65,7 @@ export function AssessmentsPanel({ session }: { session: PublicSession }) {
       <AssessmentDetailView
         assessment={opened}
         canEdit={canEdit}
+        task={task}
         onChange={setOpened}
         onBack={() => {
           setOpened(null);

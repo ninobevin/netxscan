@@ -1,8 +1,12 @@
 import type { ScanChange, ScanDevice } from '../shared/scan-types';
 
-/** Whether two names are the same computer. A scan can return `PC-1` or `pc-1.clinic.local`. */
+/** The computer's own name, so `PC-1` and `pc-1.clinic.local` give the same. */
+export function shortName(name: string): string {
+  return name.trim().toLowerCase().split('.')[0];
+}
+
+/** Whether two names are the same computer. */
 export function isSameName(a: string, b: string): boolean {
-  const shortName = (name: string) => name.trim().toLowerCase().split('.')[0];
   return shortName(a) === shortName(b);
 }
 

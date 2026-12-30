@@ -18,6 +18,7 @@ import { migrateDeviceIdentity } from './device-identity';
 import { migrateEvidence } from './evidence-tables';
 import { migrateReportColumns } from './report-columns';
 import { removeSampleData } from './remove-sample-data';
+import { migrateDomainColumn } from './domain-column';
 import { migrateScans } from './scan-tables';
 import { createViews, dropViews } from './views';
 
@@ -298,7 +299,7 @@ export function runMigrations(db: AppDatabase): void {
       ipv4 TEXT NOT NULL,
       category_name TEXT,
       location_name TEXT,
-      not_checked_reason TEXT CHECK (not_checked_reason IN ('offline', 'no_remote_access'))
+      not_checked_reason TEXT
     );
 
     CREATE TABLE IF NOT EXISTS assessment_results (
@@ -450,6 +451,7 @@ export function runMigrations(db: AppDatabase): void {
   migrateReportColumns(db);
   migrateScans(db);
   migrateDeviceIdentity(db);
+  migrateDomainColumn(db);
   createViews(db);
   recordControlsForOpenAssessments();
   removeSampleData(db);

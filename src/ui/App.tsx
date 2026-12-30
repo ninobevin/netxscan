@@ -240,7 +240,7 @@ export function App() {
             onOpenScripts={openScripts}
           />
         ) : view === 'assessments' ? (
-          <AssessmentsPanel session={session} />
+          <AssessmentsPanel session={session} task={task} />
         ) : view === 'findings' ? (
           <FindingsPanel session={session} onOpenAsset={(id) => openAsset(id, 'findings')} />
         ) : view === 'adhics' ? (

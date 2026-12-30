@@ -1,23 +1,18 @@
 import type { Asset, WinrmProgress } from '../shared/asset-types';
-import { lookupAdComputerNames } from '../scan/ad-computer';
+import { lookupAdComputers } from '../scan/ad-computer';
 import { lookupMacWithNmap } from '../scan/nmap-mac';
 import { mapPool } from '../scan/pool';
 import {
   invokeWinrmDetails,
-  isIpv4Literal,
   testWinrm,
   type WinrmCredential,
   type WinrmDetails,
 } from '../scan/winrm';
 import type { TaskContext } from '../tasks/task-runner';
-import { getAssetById, listAssets, updateWinrm } from './repository';
+import { computerName, isReplaced } from './identify-pc';
+import { getAssetById, listAssets, updateAsset, updateWinrm } from './repository';
 
 const PROBES_AT_ONCE = 8;
-
-function computerName(asset: Asset): string | null {
-  const name = asset.hostname?.trim() ?? '';
-  return name && !isIpv4Literal(name) ? name : null;
-}
 
 /** nmap only knows the IP address, so its MAC can be that of another device using it now. */
 function isOwnMac(asset: Asset, macAddress: string): boolean {
@@ -27,18 +22,10 @@ function isOwnMac(asset: Asset, macAddress: string): boolean {
   return !listAssets().some(({ macs }) => macs.some(({ address }) => address === macAddress));
 }
 
-/** Whether the details came from another computer that now uses the device's name or address. */
-function isReplaced(asset: Asset, details: WinrmDetails): boolean {
-  if (asset.hardwareId && details.hardwareId) {
-    return asset.hardwareId !== details.hardwareId;
-  }
-  const foundByAddress = !computerName(asset) && asset.macs.length > 0;
-  return foundByAddress && !asset.macs.some(({ address }) => details.macAddresses.includes(address));
-}
-
 /**
  * Checks which devices answer WinRM, then reads the details of those that do. Each device is
  * saved as soon as it is done, so cancelling keeps the devices already checked.
+ * Devices with a name are also looked up in Active Directory, to save if they are in the domain.
  * Returns how many devices answered but did not let the app read their details, and how many
  * turned out to be another computer.
  */
@@ -69,13 +56,22 @@ export async function checkAccessibility(
   });
 
   const unnamed = reachable.filter((asset) => !computerName(asset)).map((asset) => asset.ipv4);
-  const adNames = await lookupAdComputerNames(unnamed, signal);
+  const domain = await lookupAdComputers(unnamed, signal);
+  const nameOf = (asset: Asset) =>
+    computerName(asset) ?? domain?.nameByAddress.get(asset.ipv4) ?? null;
+  // A failed lookup, or a device without a name, says nothing about the domain.
+  for (const asset of domain ? assets : []) {
+    const name = nameOf(asset);
+    if (name) {
+      updateAsset(asset.id, { inDomain: domain?.hasName(name) });
+    }
+  }
 
   // One at a time, because a wrong password on many devices at once can lock the account.
   let unreadable = 0;
   let replaced = 0;
   for (const asset of reachable) {
-    const name = computerName(asset) ?? adNames.get(asset.ipv4);
+    const name = nameOf(asset);
     const details = name ? await invokeWinrmDetails(name, asset.ipv4, credential, signal) : null;
     if (details && isReplaced(asset, details)) {
       replaced += 1;

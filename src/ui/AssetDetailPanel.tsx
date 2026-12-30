@@ -16,6 +16,7 @@ import type { DeviceCompliance } from '../shared/compliance-types';
 import { DeviceHistoryCard, DeviceScoreCard } from './assessments/DeviceComplianceCards';
 import { deviceLabel, formatDateTime } from './assessments/format';
 import { DeviceIdentityCard } from './inventory/DeviceIdentityCard';
+import { domainLabel } from './inventory/DomainSelect';
 import { SeverityBadge } from './SeverityBadge';
 
 type AssetDetailPanelProps = {
@@ -108,6 +109,7 @@ function DeviceCard({ asset }: { asset: Asset }) {
           <Field label="OS version" value={asset.osVersion} />
           <Field label="Hostname" value={asset.hostname} />
           <Field label="WinRM" value={asset.winrmOk ? 'Available' : 'Not available'} />
+          <Field label="In the domain" value={domainLabel(asset.inDomain)} />
           <Field
             label="Last seen in a scan"
             value={asset.lastSeenAt ? formatDateTime(asset.lastSeenAt) : null}

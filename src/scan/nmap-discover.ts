@@ -1,6 +1,6 @@
 import type { FoundHost } from '../shared/scan-types';
 import { nmapExecutable } from './nmap-path';
-import { runProcess } from './run-process';
+import { runProcess, tryProcess } from './run-process';
 
 export function nmapTargetSpec(input: string): string {
   const raw = input.trim();
@@ -40,13 +40,23 @@ export function parseNmapReportLine(line: string): FoundHost | null {
   return null;
 }
 
+const DISCOVERY_ARGS = ['-sn', '-PE', '-PS80,443,445,3389', '--max-retries', '1', '-oG', '-'];
+
+/** Whether one device answers. Without nmap, the answer is no. */
+export async function answersNmap(ipv4: string, signal: AbortSignal): Promise<boolean> {
+  const output = await tryProcess(nmapExecutable(), [...DISCOVERY_ARGS, ipv4], {
+    signal,
+    timeoutMs: 15000,
+  });
+  return output.split(/\r?\n/).some((line) => parseNmapReportLine(line) !== null);
+}
+
 /** Runs until nmap finishes or the user cancels. */
 export async function discoverHostsWithNmap(
   targetSpec: string,
   signal: AbortSignal,
   onHost: (host: FoundHost) => void,
 ): Promise<void> {
-  const args = ['-sn', '-PE', '-PS80,443,445,3389', '--max-retries', '1', '-oG', '-', targetSpec];
   let output = '';
   let buffer = '';
   const seen = new Set<string>();
@@ -65,7 +75,7 @@ export async function discoverHostsWithNmap(
   };
 
   try {
-    output = await runProcess(nmapExecutable(), args, { signal, onOutput: readLines });
+    output = await runProcess(nmapExecutable(), [...DISCOVERY_ARGS, targetSpec], { signal, onOutput: readLines });
   } catch (error) {
     if ((error as NodeJS.ErrnoException).code === 'ENOENT') {
       throw new Error('nmap was not found on PATH.');

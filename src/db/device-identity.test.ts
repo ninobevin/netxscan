@@ -109,3 +109,13 @@ it('changes nothing the next time the app starts', () => {
   runMigrations(db);
   expect(dump()).toEqual(before);
 });
+
+it('accepts the newer reasons for not checking a device', () => {
+  db.exec(`
+    INSERT INTO assessments (id, series_number, type, started_by, started_at)
+      VALUES (90, 'ASM-2020-0090', 'full', 'admin', '');
+    INSERT INTO assessment_devices (assessment_id, ipv4, not_checked_reason)
+      VALUES (90, '10.0.0.4', 'not_in_domain');
+  `);
+  expect(listAssets()[0].inDomain).toBeNull();
+});

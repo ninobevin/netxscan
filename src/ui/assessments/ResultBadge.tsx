@@ -1,4 +1,5 @@
 import { Badge } from '@/components/ui/badge';
+import { cn } from '@/lib/utils';
 import type { CheckResult } from '../../shared/assessment-types';
 
 const RESULT_STYLES: Record<CheckResult, { label: string; className: string }> = {
@@ -16,7 +17,10 @@ type ResultBadgeProps = {
 export function ResultBadge({ result, count }: ResultBadgeProps) {
   const label = result ? RESULT_STYLES[result].label : 'Not assessed';
   return (
-    <Badge variant="outline" className={result ? RESULT_STYLES[result].className : undefined}>
+    <Badge
+      variant="outline"
+      className={cn('whitespace-nowrap', result && RESULT_STYLES[result].className)}
+    >
       {count === undefined ? label : `${count} ${label}`}
     </Badge>
   );

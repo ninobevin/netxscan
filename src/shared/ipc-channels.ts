@@ -69,6 +69,8 @@ export const ipcChannels = {
   assessmentSetNotCheckedReason: 'assessment:set-not-checked-reason',
   assessmentFinish: 'assessment:finish',
   assessmentDiscard: 'assessment:discard',
+  runOverview: 'run-checks:overview',
+  runStart: 'run-checks:start',
   assessmentCurrentResults: 'assessment:current-results',
   assessmentResultHistory: 'assessment:result-history',
   documentList: 'document:list',

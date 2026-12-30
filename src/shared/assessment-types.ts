@@ -5,13 +5,33 @@ import type { ControlReview } from './evidence-types';
 export type AssessmentType = 'full' | 'device';
 export type RecheckScope = 'all' | 'failed';
 export type CheckResult = 'pass' | 'fail' | 'error';
+export type ResultSource = 'manual' | 'script';
 /** A person can only mark Pass or Fail. Error is for scripts that could not finish. */
 export type ManualResult = 'pass' | 'fail';
-export type NotCheckedReason = 'offline' | 'no_remote_access';
+/**
+ * Why some or all checks on a device were not done:
+ * - no_remote_access: WinRM did not answer, or did not accept the login.
+ * - not_in_domain, domain_not_known: Windows scripts only run on PCs in the domain.
+ * - address_changed: another device now uses its name or IP address.
+ */
+export type NotCheckedReason =
+  | 'offline'
+  | 'no_remote_access'
+  | 'not_in_domain'
+  | 'domain_not_known'
+  | 'address_changed';
+
+export const SOURCE_LABELS: Record<ResultSource, string> = {
+  manual: 'By hand',
+  script: 'By NetXScan',
+};
 
 export const NOT_CHECKED_REASON_LABELS: Record<NotCheckedReason, string> = {
   offline: 'Offline',
   no_remote_access: 'No remote access',
+  not_in_domain: 'Not in the domain',
+  domain_not_known: 'Domain not known',
+  address_changed: 'Another device at its address',
 };
 
 export const ALL_METHODS = Object.keys(METHOD_LABELS) as ScriptRunner[];
@@ -78,6 +98,8 @@ export type AssessmentCheck = {
   severity: FindingSeverity | null;
   result: CheckResult | null;
   summary: string;
+  /** Whether a person marked the result or a script returned it. */
+  source: ResultSource;
   recordedAt: string | null;
 };
 

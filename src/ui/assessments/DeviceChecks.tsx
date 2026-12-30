@@ -23,7 +23,7 @@ import type {
   NotCheckedReason,
 } from '../../shared/assessment-types';
 import { METHOD_LABELS } from '../../shared/adhics-types';
-import { NOT_CHECKED_REASON_LABELS } from '../../shared/assessment-types';
+import { NOT_CHECKED_REASON_LABELS, SOURCE_LABELS } from '../../shared/assessment-types';
 import { SaveReportButton } from '../reports/SaveReportButton';
 import { deviceLabel } from './format';
 import { ResultBadge } from './ResultBadge';
@@ -116,10 +116,15 @@ export function DeviceChecks({
                   {check.instructions ? (
                     <div className="whitespace-pre-line text-xs">{check.instructions}</div>
                   ) : null}
-                  {check.summary ? <div className="text-xs">{check.summary}</div> : null}
                 </TableCell>
                 <TableCell>
                   <ResultBadge result={check.result} />
+                  {check.result ? (
+                    <div className="mt-1 text-xs text-muted-foreground">
+                      {SOURCE_LABELS[check.source]}
+                    </div>
+                  ) : null}
+                  {check.summary ? <div className="mt-1 text-xs">{check.summary}</div> : null}
                 </TableCell>
                 {editable ? (
                   <TableCell>
@@ -149,7 +154,7 @@ export function DeviceChecks({
                 onReasonChange(device.id, value === NO_REASON ? null : (value as NotCheckedReason))
               }
             >
-              <SelectTrigger id="not-checked-reason" className="w-[200px]">
+              <SelectTrigger id="not-checked-reason" className="w-[260px]">
                 <SelectValue />
               </SelectTrigger>
               <SelectContent>

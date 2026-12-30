@@ -92,10 +92,11 @@ function invokeCommandWithCredential(
   ].join('; ');
 }
 
-async function probeTestWsman(ipv4: string, signal: AbortSignal): Promise<boolean> {
-  const ip = computerArg(ipv4);
+/** Whether WinRM answers on a computer, given by name or IP address. Changes nothing on it. */
+export async function answersWinrm(computer: string, signal: AbortSignal): Promise<boolean> {
+  const name = computerArg(computer);
   const test = await runPowerShell(
-    `try { Test-WSMan -ComputerName '${ip}' -ErrorAction Stop | Out-Null; 'OK' } catch { 'FAIL' }`,
+    `try { Test-WSMan -ComputerName '${name}' -ErrorAction Stop | Out-Null; 'OK' } catch { 'FAIL' }`,
     { signal, timeoutMs: 8000 },
   );
   return test === 'OK';
@@ -103,11 +104,11 @@ async function probeTestWsman(ipv4: string, signal: AbortSignal): Promise<boolea
 
 /** Tests WinRM, and tries to start it on the computer when it doesn't answer. */
 export async function testWinrm(ipv4: string, signal: AbortSignal): Promise<boolean> {
-  if (await probeTestWsman(ipv4, signal)) {
+  if (await answersWinrm(ipv4, signal)) {
     return true;
   }
   await tryProcess('sc.exe', [`\\\\${ipv4}`, 'start', 'WinRM'], { signal, timeoutMs: 8000 });
-  return probeTestWsman(ipv4, signal);
+  return answersWinrm(ipv4, signal);
 }
 
 /** Reads details by computer name, never by IP address. Null when they could not be read. */

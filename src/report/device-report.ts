@@ -1,7 +1,7 @@
 import { getAssessment } from '../assessment/repository';
 import { getAssessmentState, getCurrentState } from '../compliance/state';
 import type { CheckResult } from '../shared/assessment-types';
-import { NOT_CHECKED_REASON_LABELS } from '../shared/assessment-types';
+import { NOT_CHECKED_REASON_LABELS, SOURCE_LABELS } from '../shared/assessment-types';
 import type { ReportPreview } from '../shared/report-types';
 import { coverageLabels, formatUtc, preparedBy } from './report-parts';
 
@@ -53,6 +53,7 @@ export function buildDeviceReport(
           { key: 'check', label: 'Check', width: 2 },
           { key: 'severity', label: 'Severity' },
           { key: 'result', label: 'Result', width: 1.1 },
+          { key: 'source', label: 'How', width: 1.1 },
           { key: 'date', label: 'Date', width: 1.5 },
         ],
         rows: device.checks.map((check) => ({
@@ -60,6 +61,7 @@ export function buildDeviceReport(
           check: check.checkName,
           severity: check.severity ?? '',
           result: check.result ? RESULT_LABELS[check.result] : 'Not assessed',
+          source: check.result && check.source ? SOURCE_LABELS[check.source] : '',
           date: check.recordedAt ? formatUtc(check.recordedAt) : '',
         })),
       },
