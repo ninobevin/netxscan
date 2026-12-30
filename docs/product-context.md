@@ -10,7 +10,7 @@ Source of truth for the current rebuild. Later modules will append here. Stack: 
 The app is a clinic network inventory. It runs on a **domain-administrator** Windows workstation, so domain-joined PCs can be reached with PowerShell remoting (`Enter-PSSession -ComputerName …`) using the logged-on account.
 
 - **Domain-joined** assets: WinRM / PowerShell remoting for accessibility (and later, uniform assessment scripts).
-- **Not domain-joined** (cameras, NVR, switches, firewalls, workgroup PCs): this pass only stores them and shows WinRM as not OK. **Nmap** (ports/services) comes later.
+- **Not domain-joined** (cameras, NVR, switches, firewalls, workgroup PCs): WinRM is not used. **nmap** checks that suit the device type run instead (see Basic checks).
 - Assessment scripts share a **uniform return shape** (see Running checks).
 
 ## Device types
@@ -30,6 +30,8 @@ Built-in (seeded, not deleted by the app):
 | Mobile device | `Smartphone` |
 | Printer | `Printer` |
 | Biometric device | `Fingerprint` |
+| NAS | `Server` |
+| Other device | `Tag` |
 
 Administrators can **add, edit, and delete** device types from an Inventory dialog (name plus an icon from the allowlist). Default icon is `Tag`. Built-in types cannot be deleted. Deleting a custom type clears `category_id` on assets that used it. Device type is optional until an admin assigns one.
 
@@ -243,7 +245,22 @@ Code: `src/compliance/` (rules and state), `src/report/` (reports and PDF) and `
 ## Basic checks
 
 - The app adds starting checks for the Basic and Transitional technical controls: WinRM scripts for Windows PCs, nmap checks for anything on the network, and manual checks where a script cannot tell. AM 4.4 has none until there is a device type for medical devices.
-- They are added **once** (`app_meta.basic_checks_added`). Deleted or edited checks are never restored. A check is skipped if its control already has one with the same name, or is non-technical.
+- Each device type gets only the nmap checks that suit it (`src/adhics/basic-checks/nmap-checks.ts`). An administrator can change this per check on the Checks page:
+
+| nmap check | Device types |
+|---|---|
+| FTP and Telnet are off | All except Mobile device |
+| Admin web page offers HTTPS | All except workstations and Mobile device (NAS has its own check, with its own ports) |
+| No insecure remote access ports (VNC, rsh) | Workstations, Printer, Managed Switch, NVR, NAS, Other device |
+| SMB 1 is not offered on the network | Workstations, NAS |
+| Remote Desktop asks for sign-in first | Workstations |
+| SNMP does not use the default password | Printer, Managed Switch, Firewall, NAS, Other device |
+| SSH does not accept version 1 | Managed Switch, Firewall, NAS |
+| Cisco Smart Install is off | Managed Switch |
+| Camera maintenance ports are closed | CCTV Camera, NVR |
+
+- The SNMP check scans UDP, which on Windows needs Npcap (the nmap installer includes it).
+- They are added **once** per version (`app_meta.basic_checks_added` holds the version). Deleted or edited checks are never restored. A check is skipped if its control already has one with the same name, or is non-technical.
 - Scripts only **read** settings. Each returns JSON with `controlId`, `result` (`pass`, `fail` or `error`), `summary` and `evidence`. Error means the check could not finish.
 - A few limits are the facility's choice and are set at the top of the script: approved administrators, days since the last update, and minutes before the screen locks.
 - `Windows version is supported` holds a table of Microsoft's end dates, which needs new versions added.
@@ -315,7 +332,7 @@ React  →  window.netxscan  →  preload invoke/on  →  ipcMain  →  SQLite /
 ## Data (SQLite)
 
 - `users` — username unique, password_hash, role (`administrator` | `user`), must_change_password, totp_secret, totp_enabled, full_name, address, contact, email, position
-- `categories` — name unique, icon (lucide name); nine seeds with the icons above (UI label: Device)
+- `categories` — name unique, icon (lucide name); eleven seeds with the icons above (UI label: Device)
 - `branches` — name unique (user-defined)
 - `locations` — branch_id FK, name unique within its branch (user-defined)
 - `assets` — name nullable (given by a person), ipv4 (last used, not unique), hostname nullable, mac_address nullable (last used), hardware_id nullable, category_id nullable FK, location_id nullable FK, winrm_ok, in_domain nullable (null is not known), os_version nullable, last_seen_at (last answered a scan) nullable, created_at, updated_at

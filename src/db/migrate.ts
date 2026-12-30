@@ -32,6 +32,8 @@ const SEED_CATEGORIES: Array<{ name: string; icon: string }> = [
   { name: 'Mobile device', icon: 'Smartphone' },
   { name: 'Printer', icon: 'Printer' },
   { name: 'Biometric device', icon: 'Fingerprint' },
+  { name: 'NAS', icon: 'Server' },
+  { name: 'Other device', icon: 'Tag' },
 ];
 
 function columnNames(db: AppDatabase, table: string): string[] {
