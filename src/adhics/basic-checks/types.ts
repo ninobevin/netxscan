@@ -4,6 +4,8 @@ import type { AdhicsScript } from '../../shared/adhics-types';
 export type BasicCheck = Pick<AdhicsScript, 'name' | 'description' | 'runner' | 'severity' | 'body'> & {
   controlCode: string;
   deviceTypes: string[];
+  /** The version of the basic checks that first had it. Left out for version 1. */
+  addedIn?: number;
 };
 
 export const WINDOWS_PCS = ['Workstation (PC)', 'Workstation (Laptop)'];
@@ -16,4 +18,6 @@ export const NETWORK_DEVICES = [
   'Firewall',
   'Printer',
   'Biometric device',
+  'NAS',
+  'Other device',
 ];

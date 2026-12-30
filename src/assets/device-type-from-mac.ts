@@ -16,6 +16,10 @@ const RULES: Array<{ manufacturer: RegExp; deviceType: string }> = [
     deviceType: 'CCTV Camera',
   },
   {
+    manufacturer: /^(synology|qnap|asustor)/i,
+    deviceType: 'NAS',
+  },
+  {
     manufacturer: /^(fortinet|sonicwall|palo alto net|sophos|watchguard tech|check point|barracuda)/i,
     deviceType: 'Firewall',
   },

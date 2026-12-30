@@ -39,6 +39,7 @@ describe('the device type for a MAC address', () => {
     [CANON_PRINTER, 'Printer'],
     ['00:17:FC:00:00:01', 'Biometric device'],
     ['00:09:0F:00:00:01', 'Firewall'],
+    ['00:11:32:00:00:01', 'NAS'],
     ['00:00:0C:00:00:01', 'Managed Switch'],
     ['00:14:22:00:00:01', 'Workstation (PC)'],
     ['00-03-93-00-00-01', 'Mobile device'],

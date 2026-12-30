@@ -58,7 +58,7 @@ const CHECKS: ManualCheck[] = [
     description:
       'List the accounts used on the device. Pass: each one belongs to one named person, and none is shared.',
     severity: 'high',
-    deviceTypes: [...WINDOWS_PCS, 'NVR', 'Managed Switch', 'Firewall'],
+    deviceTypes: [...WINDOWS_PCS, 'NVR', 'Managed Switch', 'Firewall', 'NAS'],
   },
   {
     controlCode: 'CO 2.1',
@@ -74,7 +74,7 @@ const CHECKS: ManualCheck[] = [
     description:
       'Look at the last backup of the data or configuration. Pass: it finished on schedule and is stored away from this device. Mark a computer that stores no essential data as Pass.',
     severity: 'high',
-    deviceTypes: [...WINDOWS_PCS, 'NVR', 'Managed Switch', 'Firewall'],
+    deviceTypes: [...WINDOWS_PCS, 'NVR', 'Managed Switch', 'Firewall', 'NAS'],
   },
   {
     controlCode: 'CO 6.3',

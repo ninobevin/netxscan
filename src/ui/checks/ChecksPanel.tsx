@@ -100,7 +100,7 @@ export function ChecksPanel({ session, focusControlCode }: ChecksPanelProps) {
 
   const search = query.trim().toLowerCase();
   const shown = checks.filter((check) =>
-    `${check.controlCode} ${check.name}`.toLowerCase().includes(search),
+    `${check.controlCode} ${check.name} ${deviceTypeNames(check)}`.toLowerCase().includes(search),
   );
 
   return (
@@ -118,7 +118,7 @@ export function ChecksPanel({ session, focusControlCode }: ChecksPanelProps) {
         <Input
           className="max-w-xs"
           aria-label="Search checks"
-          placeholder="Search by control or name"
+          placeholder="Control, name or device type"
           value={query}
           onChange={(event) => setQuery(event.target.value)}
         />
