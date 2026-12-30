@@ -15,6 +15,7 @@ import type {
   FindingStatus,
   LeafControlOption,
   ScriptRunner,
+  ScriptInput,
 } from '../shared/adhics-types';
 import { CATEGORY_LABELS } from '../shared/adhics-types';
 import { serviceDependency } from './control-details';
@@ -66,6 +67,9 @@ function mapScript(row: Record<string, unknown>): AdhicsScript {
     enabled: Number(row.enabled) === 1,
     timeoutSec: num(row.timeout_sec),
     body: str(row.body),
+    aiApproval: row.ai_approved_by
+      ? { by: str(row.ai_approved_by), at: str(row.ai_approved_at) }
+      : null,
   };
 }
 
@@ -201,7 +205,7 @@ export function listScripts(): AdhicsScript[] {
   return getDb()
     .prepare(
       `SELECT s.id, s.control_id, c.code AS control_code, s.name, s.description, s.runner,
-              s.severity, s.enabled, s.timeout_sec, s.body,
+              s.severity, s.enabled, s.timeout_sec, s.body, s.ai_approved_by, s.ai_approved_at,
               (SELECT GROUP_CONCAT(t.category_id) FROM script_device_types t
                 WHERE t.script_id = s.id) AS device_type_ids
          FROM assessment_scripts s
@@ -356,8 +360,6 @@ function requireTechnicalControl(controlId: number): void {
   }
 }
 
-export type ScriptInput = Omit<AdhicsScript, 'id' | 'controlCode'> & { id?: number };
-
 function saveDeviceTypes(scriptId: number, deviceTypeIds: number[]): void {
   const db = getDb();
   db.prepare('DELETE FROM script_device_types WHERE script_id = ?').run(scriptId);
@@ -367,7 +369,11 @@ function saveDeviceTypes(scriptId: number, deviceTypeIds: number[]): void {
   new Set(deviceTypeIds).forEach((id) => insert.run(scriptId, id));
 }
 
-export function saveScript(input: ScriptInput): AdhicsScript[] {
+/** `approvedAiBy` is who approved the script, when the AI just wrote it. */
+export function saveScript(
+  input: ScriptInput,
+  approvedAiBy: string | null = null,
+): AdhicsScript[] {
   const name = input.name.trim();
   if (!name) {
     throw new Error('Check name is required.');
@@ -417,6 +423,12 @@ export function saveScript(input: ScriptInput): AdhicsScript[] {
         .run(...values).lastInsertRowid;
     }
     saveDeviceTypes(id, input.deviceTypeIds);
+    if (approvedAiBy || input.runner === 'manual') {
+      const approvedAt = approvedAiBy && new Date().toISOString();
+      db.prepare(
+        'UPDATE assessment_scripts SET ai_approved_by = ?, ai_approved_at = ? WHERE id = ?',
+      ).run(approvedAiBy, approvedAt, id);
+    }
   });
   save(undefined);
   return listScripts();

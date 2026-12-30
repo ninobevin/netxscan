@@ -76,6 +76,7 @@ export function migrateControlSetup(db: AppDatabase): void {
   if (!hasSeverity) {
     rebuildScriptsTable(db);
   }
+  addMissingColumns(db, 'assessment_scripts', { ai_approved_by: 'TEXT', ai_approved_at: 'TEXT' });
 
   db.exec(`
     CREATE TABLE IF NOT EXISTS script_device_types (

@@ -41,7 +41,6 @@ import type {
 import type { ReportPreviewResult, ReportQuery, ReportSaveResult } from './report-types';
 import type {
   AdhicsFindingListResult,
-  AdhicsScript,
   AdhicsScriptListResult,
   AdhicsTreeResult,
   ControlCategory,
@@ -49,7 +48,14 @@ import type {
   FacilityLevelResult,
   FindingStatus,
   LeafControlOption,
+  ScriptInput,
 } from './adhics-types';
+import type {
+  AiProvider,
+  AiSettingsResult,
+  ScriptRequest,
+  WriteScriptResult,
+} from './ai-types';
 import type {
   AssessmentDetailResult,
   AssessmentListResult,
@@ -159,10 +165,18 @@ export type NetXScanApi = {
   }) => Promise<AdhicsTreeResult>;
   setNotApplicable: (id: number, reason: string | null) => Promise<AdhicsTreeResult>;
   listAssessmentScripts: () => Promise<AdhicsScriptListResult>;
-  saveAssessmentScript: (
-    input: Omit<AdhicsScript, 'id' | 'controlCode'> & { id?: number },
-  ) => Promise<AdhicsScriptListResult>;
+  saveAssessmentScript: (input: ScriptInput) => Promise<AdhicsScriptListResult>;
   deleteAssessmentScript: (id: number) => Promise<AdhicsScriptListResult>;
+  getAiSettings: () => Promise<AiSettingsResult>;
+  /** Checks that the key works, then saves it. An empty key keeps the saved one. */
+  saveAiSettings: (input: {
+    provider: AiProvider;
+    model: string;
+    apiKey: string;
+  }) => Promise<AiSettingsResult>;
+  removeAiKey: () => Promise<AiSettingsResult>;
+  /** Returns a script to review. It is not saved. */
+  writeScriptWithAi: (request: ScriptRequest) => Promise<WriteScriptResult>;
   listAssessments: () => Promise<AssessmentListResult>;
   getAssessment: (id: number) => Promise<AssessmentDetailResult>;
   getStartOverview: () => Promise<StartOverviewResult>;

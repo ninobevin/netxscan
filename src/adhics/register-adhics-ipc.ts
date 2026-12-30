@@ -147,7 +147,7 @@ export function registerAdhicsIpc(): void {
 
   ipcMain.handle(ipcChannels.scriptSave, (_event, payload: unknown) => {
     try {
-      requireRole('administrator');
+      const { username } = requireRole('administrator');
       const input = asBody(payload);
       const controlId = asNumber(input.controlId);
       if (!controlId) {
@@ -155,20 +155,23 @@ export function registerAdhicsIpc(): void {
       }
       return {
         ok: true,
-        scripts: saveScript({
-          id: asNumber(input.id),
-          controlId,
-          name: asString(input.name),
-          description: asString(input.description),
-          runner: asString(input.runner) as ScriptRunner,
-          severity: asString(input.severity) as FindingSeverity,
-          deviceTypeIds: Array.isArray(input.deviceTypeIds)
-            ? input.deviceTypeIds.map(Number).filter(Number.isInteger)
-            : [],
-          enabled: Boolean(input.enabled),
-          timeoutSec: asNumber(input.timeoutSec) ?? 30,
-          body: asString(input.body),
-        }),
+        scripts: saveScript(
+          {
+            id: asNumber(input.id),
+            controlId,
+            name: asString(input.name),
+            description: asString(input.description),
+            runner: asString(input.runner) as ScriptRunner,
+            severity: asString(input.severity) as FindingSeverity,
+            deviceTypeIds: Array.isArray(input.deviceTypeIds)
+              ? input.deviceTypeIds.map(Number).filter(Number.isInteger)
+              : [],
+            enabled: Boolean(input.enabled),
+            timeoutSec: asNumber(input.timeoutSec) ?? 30,
+            body: asString(input.body),
+          },
+          input.approvedAi === true ? username : null,
+        ),
       };
     } catch (error) {
       return { ok: false, error: errorMessage(error) };

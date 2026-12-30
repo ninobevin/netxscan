@@ -3,6 +3,7 @@ import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { showSaveSuccess } from './show-save-success';
+import { AiSettingsCard } from './AiSettingsCard';
 import { CompanyLogo } from './CompanyLogo';
 import { FacilityLevelCard } from './FacilityLevelCard';
 import { UserManagementSection } from './UserManagementSection';
@@ -89,7 +90,7 @@ export function SettingsPanel({ session, onSessionRefresh, onCompanyChange }: Se
     <div className="space-y-4">
       <div>
         <h2 className="text-lg font-semibold">Settings</h2>
-        <p className="text-sm text-muted-foreground">Company profile, ADHICS control categories and user accounts.</p>
+        <p className="text-sm text-muted-foreground">Company profile, ADHICS control categories, AI assistant and user accounts.</p>
       </div>
       <div className="max-w-xl space-y-4 rounded-xl border bg-card p-6">
         <h3 className="text-base font-semibold">Company profile</h3>
@@ -166,6 +167,7 @@ export function SettingsPanel({ session, onSessionRefresh, onCompanyChange }: Se
         )}
       </div>
       <FacilityLevelCard isAdmin={isAdmin} />
+      {isAdmin ? <AiSettingsCard /> : null}
       {isAdmin ? (
         <div className="max-w-3xl">
           <UserManagementSection session={session} onSessionRefresh={onSessionRefresh} />
