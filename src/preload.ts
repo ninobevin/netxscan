@@ -109,6 +109,10 @@ const api: NetXScanApi = Object.freeze({
     ipcRenderer.invoke(ipcChannels.assessmentRecordResult, { resultId, result }),
   setNotCheckedReason: (deviceId, reason) =>
     ipcRenderer.invoke(ipcChannels.assessmentSetNotCheckedReason, { deviceId, reason }),
+  getRunOverview: (assessmentId) =>
+    ipcRenderer.invoke(ipcChannels.runOverview, { assessmentId }),
+  runChecks: (assessmentId, login) =>
+    ipcRenderer.invoke(ipcChannels.runStart, { assessmentId, ...login }),
   finishAssessment: (id) => ipcRenderer.invoke(ipcChannels.assessmentFinish, { id }),
   discardAssessment: (id) => ipcRenderer.invoke(ipcChannels.assessmentDiscard, { id }),
   listDocuments: (controlId) => ipcRenderer.invoke(ipcChannels.documentList, { controlId }),

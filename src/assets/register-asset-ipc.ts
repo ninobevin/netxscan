@@ -57,9 +57,11 @@ export function registerAssetIpc(): void {
       return { ok: false, error: 'Invalid device.' };
     }
     const name = (payload as { name?: unknown }).name;
+    const inDomain = (payload as { inDomain?: unknown }).inDomain;
     const asset = updateAsset(id, {
       ...(name !== undefined ? { name: asString(name) } : {}),
       ...(categoryId !== undefined ? { categoryId } : {}),
+      ...(inDomain === null || typeof inDomain === 'boolean' ? { inDomain } : {}),
     });
     if (!asset) {
       return { ok: false, error: 'Asset not found.' };

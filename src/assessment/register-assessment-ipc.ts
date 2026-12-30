@@ -9,6 +9,7 @@ import type {
   NotCheckedReason,
   StartAssessmentInput,
 } from '../shared/assessment-types';
+import { getRunningTask } from '../tasks/task-runner';
 import {
   discardAssessment,
   finishAssessment,
@@ -28,6 +29,14 @@ function requireId(value: unknown): number {
     throw new Error('Id is required.');
   }
   return id;
+}
+
+/** An assessment can't end while its checks are still saving results. */
+function requireNoChecksRunning(): void {
+  const task = getRunningTask();
+  if (task?.kind === 'checks') {
+    throw new Error(`${task.label} is running. Wait for it to finish or cancel it.`);
+  }
 }
 
 function parseStartInput(payload: unknown): StartAssessmentInput {
@@ -109,11 +118,13 @@ export function registerAssessmentIpc(): void {
 
   handle(ipcChannels.assessmentFinish, (payload) => {
     requireRole('administrator');
+    requireNoChecksRunning();
     return { assessment: finishAssessment(requireId(asBody(payload).id)) };
   });
 
   handle(ipcChannels.assessmentDiscard, (payload) => {
     requireRole('administrator');
+    requireNoChecksRunning();
     return { assessments: discardAssessment(requireId(asBody(payload).id)) };
   });
 }

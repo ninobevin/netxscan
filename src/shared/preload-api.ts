@@ -29,6 +29,7 @@ import type {
   ScanListResult,
   ScanMode,
 } from './scan-types';
+import type { RunChecksResult, RunOverviewResult, WindowsLogin } from './run-types';
 import type { RunningTask } from './task-types';
 import type { LocationListResult } from './location-types';
 import type {
@@ -101,7 +102,7 @@ export type NetXScanApi = {
   listAssets: () => Promise<AssetListResult>;
   updateAsset: (
     id: number,
-    input: { categoryId?: number | null; name?: string | null },
+    input: { categoryId?: number | null; name?: string | null; inDomain?: boolean | null },
   ) => Promise<AssetListResult>;
   /** Joins two inventory entries of one device, and deletes the second. */
   mergeAssets: (keepId: number, removeId: number) => Promise<AssetListResult>;
@@ -174,6 +175,9 @@ export type NetXScanApi = {
     deviceId: number,
     reason: NotCheckedReason | null,
   ) => Promise<AssessmentDetailResult>;
+  getRunOverview: (assessmentId: number) => Promise<RunOverviewResult>;
+  /** Runs the scripts and nmap checks that have no Pass or Fail yet. The login is not saved. */
+  runChecks: (assessmentId: number, login: WindowsLogin) => Promise<RunChecksResult>;
   finishAssessment: (id: number) => Promise<AssessmentDetailResult>;
   discardAssessment: (id: number) => Promise<AssessmentListResult>;
   listDocuments: (controlId: number) => Promise<DocumentListResult>;

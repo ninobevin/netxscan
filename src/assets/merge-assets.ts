@@ -2,6 +2,10 @@ import { getDb } from '../db/client';
 import type { Asset } from '../shared/asset-types';
 import { getAssetById } from './repository';
 
+function toNumber(value: boolean | null): number | null {
+  return value === null ? null : Number(value);
+}
+
 function requireAsset(id: number): Asset {
   const asset = getAssetById(id);
   if (!asset) {
@@ -90,7 +94,7 @@ export function mergeAssets(keepId: number, removeId: number): void {
     db.prepare(
       `UPDATE assets
           SET name = ?, hostname = ?, category_id = ?, category_from_mac = ?, location_id = ?,
-              os_version = ?, hardware_id = ?, winrm_ok = ?, ipv4 = ?, mac_address = ?,
+              os_version = ?, hardware_id = ?, winrm_ok = ?, in_domain = ?, ipv4 = ?, mac_address = ?,
               last_seen_at = ?, updated_at = ?
         WHERE id = ?`,
     ).run(
@@ -102,6 +106,7 @@ export function mergeAssets(keepId: number, removeId: number): void {
       keep.osVersion ?? remove.osVersion,
       keep.hardwareId ?? remove.hardwareId,
       lastSeen.winrmOk ? 1 : 0,
+      toNumber(keep.inDomain ?? remove.inDomain),
       lastSeen.ipv4,
       lastSeen.macAddress ?? keep.macAddress ?? remove.macAddress,
       lastSeen.lastSeenAt,

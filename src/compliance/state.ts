@@ -2,7 +2,7 @@ import { getFacilityLevel } from '../adhics/control-settings';
 import { getAssessment, listCurrentNotApplicable } from '../assessment/repository';
 import { getDb } from '../db/client';
 import type { FindingSeverity } from '../shared/adhics-types';
-import type { CheckResult } from '../shared/assessment-types';
+import type { CheckResult, ResultSource } from '../shared/assessment-types';
 import { ALL_METHODS } from '../shared/assessment-types';
 import type {
   CheckedDevice,
@@ -26,12 +26,13 @@ function listCurrentDevices(): CheckedDevice[] {
   const checks = new Map<number, DeviceCheck[]>();
   const rows = getDb()
     .prepare(
-      `SELECT ac.asset_id, c.code, c.title, s.name, s.severity, cur.result, cur.recorded_at
+      `SELECT ac.asset_id, c.code, c.title, s.name, s.severity, cur.result, cur.recorded_at, r.source
          FROM applicable_checks ac
          JOIN assessment_scripts s ON s.id = ac.script_id AND s.enabled = 1
          JOIN adhics_controls c ON c.id = s.control_id
          LEFT JOIN current_results cur
            ON cur.script_id = ac.script_id AND cur.asset_id = ac.asset_id
+         LEFT JOIN assessment_results r ON r.id = cur.id
         ORDER BY c.id, s.name`,
     )
     .all();
@@ -44,6 +45,7 @@ function listCurrentDevices(): CheckedDevice[] {
       severity: row.severity as FindingSeverity,
       result: row.result as CheckResult | null,
       recordedAt: text(row.recorded_at),
+      source: row.source as ResultSource | null,
     };
     checks.set(assetId, [...(checks.get(assetId) ?? []), check]);
   }

@@ -222,8 +222,9 @@ export function CheckDialog({
                   onChange={(event) => setDraft({ ...draft, body: event.target.value })}
                 />
                 <p className="text-xs text-muted-foreground">
-                  <code>{'{{ComputerName}}'}</code> is replaced with the device. NetXScan does not
-                  run scripts yet, so record the result on the Assessments page.
+                  <code>{'{{ComputerName}}'}</code> is replaced with the device. The script must
+                  return JSON with a result of pass, fail or error and a short summary. It runs
+                  when an administrator clicks Run checks in an assessment, so read it first.
                 </p>
               </div>
               <div className="space-y-2">

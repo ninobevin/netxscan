@@ -5,6 +5,7 @@ import type {
   NotApplicableControl,
   NotCheckedReason,
   ResultCounts,
+  ResultSource,
 } from './assessment-types';
 
 /** The overall result of a control, from its checks, its documents or both. */
@@ -30,6 +31,8 @@ export type DeviceCheck = {
   severity: FindingSeverity | null;
   result: CheckResult | null;
   recordedAt: string | null;
+  /** Null when there is no result. */
+  source: ResultSource | null;
 };
 
 export type CheckedDevice = {

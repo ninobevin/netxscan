@@ -3,7 +3,7 @@
 Source of truth for the current rebuild. Later modules will append here. Stack: Electron Forge, Vite, React, TypeScript, Tailwind, secure IPC (`window.netxscan` only). Renderer has no Node.
 
 **This pass:** Authentication, Scanning, Inventory, company Settings, ADHICS catalog, assessment scripts metadata, findings, compliance PDF.  
-**Not this pass:** NVD, audit, live PowerShell/Nmap assessment execution. Nmap in Scanning is host discovery only (no ports). Nmap is also a MAC fallback on Check accessibility.
+**Not this pass:** NVD, audit. Nmap in Scanning is host discovery only (no ports). Nmap is also a MAC fallback on Check accessibility.
 
 ## Background
 
@@ -11,7 +11,7 @@ The app is a clinic network inventory. It runs on a **domain-administrator** Win
 
 - **Domain-joined** assets: WinRM / PowerShell remoting for accessibility (and later, uniform assessment scripts).
 - **Not domain-joined** (cameras, NVR, switches, firewalls, workgroup PCs): this pass only stores them and shows WinRM as not OK. **Nmap** (ports/services) comes later.
-- Assessment scripts will share a **uniform return shape**. That module is specified later; do not invent script runners now.
+- Assessment scripts share a **uniform return shape** (see Running checks).
 
 ## Device types
 
@@ -150,7 +150,7 @@ UI label **Inventory**. Same SQLite `assets` table and `asset:*` IPC. Administra
 - **Group by subnet** using IPv4 `/24` (first three octets). Groups are collapsible.
 - **Pagination** with a **variable page size** (10 / 25 / 50 / 100) so large inventories stay readable. Filter and grouping apply to the full list; the page is a window over that result.
 
-Columns: select, last IP (opens the device's page), name, MACs with their maker, device (icon + label), location, OS version, WinRM icon.
+Columns: select, last IP (opens the device's page), name, MACs with their maker, device (icon + label), location, OS version, WinRM icon, In domain (administrators can change it).
 
 - Admin: assign device and location, manage device types and locations in dialogs (add/edit/delete), delete assets, **Check accessibility** (selected ids).
 - User: browse/filter/group/paginate; no property writes, no accessibility button.
@@ -162,10 +162,11 @@ IPC payload is selected asset **ids** plus Windows **username** and **password**
 For each selected asset:
 
 1. Probe WinRM (`Test-WSMan` on the IPv4); if down, try to start the service; probe again.
-2. If WinRM is down: set `winrm_ok` false; keep last OS; run **nmap** (`-sn`) on the IPv4 and save MAC if reported. Do **not** query AD.
+2. If WinRM is down: set `winrm_ok` false; keep last OS; run **nmap** (`-sn`) on the IPv4 and save MAC if reported. Do not look up a missing hostname.
 3. If WinRM is up and the row already has a hostname that is not the IPv4: `Invoke-Command -ComputerName <that name> -Credential` a `PSCredential` built from the run’s Windows username and password (piped to PowerShell on stdin, not on the command line) for OS, hardware ID, all MACs, and `hostname`. Do not overwrite the stored hostname. If the hardware ID shows it is another PC, nothing is saved and the result says so.
-4. If WinRM is up and hostname is missing: `Get-ADComputer -Filter * -Properties DNSHostName`, resolve each `DNSHostName`, keep the computer whose DNS IPs contain this IPv4. Save **Name**. Then the same `Invoke-Command -ComputerName <Name> -Credential`. One AD enumeration per Check accessibility run, only if at least one selected asset has WinRM up and a missing name. RSAT ActiveDirectory required. If no match, hostname stays empty; do **not** `Invoke-Command` by IP (TrustedHosts).
-5. If nmap has no MAC, keep last `mac_address`.
+4. Read the computers in AD once per run and set **In domain** from the hostname. If AD can't be read, keep the value as it was, never set No.
+5. If WinRM is up and hostname is missing: `Get-ADComputer -Filter * -Properties DNSHostName`, resolve each `DNSHostName`, keep the computer whose DNS IPs contain this IPv4. Save **Name**. Then the same `Invoke-Command -ComputerName <Name> -Credential`. It uses the same AD list as step 4. RSAT ActiveDirectory required. If no match, hostname stays empty; do **not** `Invoke-Command` by IP (TrustedHosts).
+6. If nmap has no MAC, keep last `mac_address`.
 
 It runs as a cancellable task (see **Tasks**). WinRM is probed on 8 devices at a time. Details are read one device at a time, because a wrong password on many devices at once can lock the account. Each device is saved as soon as it is done, so cancelling keeps those. When devices answer but their details can't be read, the result says how many and suggests checking the username and password.
 
@@ -175,7 +176,7 @@ IPC: `asset:list`, `asset:update` (admin, device and name), `asset:merge` (admin
 
 ## Tasks
 
-Long work runs as a **task**, and only **one task runs at a time**. Starting another is refused with a message that names the running one. The tasks are Quick scan, Deep scan and Check accessibility. The script runner will be one too. Marking an assessment by hand is not a task, so an open assessment does not block a scan.
+Long work runs as a **task**, and only **one task runs at a time**. Starting another is refused with a message that names the running one. The tasks are Quick scan, Deep scan, Check accessibility and Run checks. Marking an assessment by hand is not a task, so an open assessment does not block a scan.
 
 - A bar on every screen shows the running task, its progress and **Cancel**. nmap does not report progress, so Deep scan shows none.
 - Cancelling stops the running ping, nmap or PowerShell programs and keeps what was already found or saved.
@@ -246,9 +247,38 @@ Code: `src/compliance/` (rules and state), `src/report/` (reports and PDF) and `
 - Scripts only **read** settings. Each returns JSON with `controlId`, `result` (`pass`, `fail` or `error`), `summary` and `evidence`. Error means the check could not finish.
 - A few limits are the facility's choice and are set at the top of the script: approved administrators, days since the last update, and minutes before the screen locks.
 - `Windows version is supported` holds a table of Microsoft's end dates, which needs new versions added.
-- Scripts are stored, not run. Until the script runner exists, a person marks the result, using the "By hand" steps in the description.
+- **Run checks** runs them (see Running checks). A person can still mark a result, using the "By hand" steps in the description.
 
 Code: `src/adhics/basic-checks/` (the checks) and `src/db/add-basic-checks.ts` (adds them).
+
+## Running checks
+
+An administrator clicks **Run checks** in an assessment that is in progress. NetXScan runs the WinRM scripts and nmap checks that have no Pass or Fail yet. An Error is tried again. Manual checks, and results someone marked, are left alone.
+
+It runs as a cancellable task (see **Tasks**), so it can't start while a scan, an accessibility check or another run is going. Each result is saved at once, so cancelling keeps what is done. The assessment can't be finished or discarded while its checks run.
+
+| Result | Meaning | Effect when the assessment is finished |
+| --- | --- | --- |
+| Pass | The device meets the check | Closes an open finding |
+| Fail | It does not | Opens a finding |
+| Error | The script started but could not finish, or its answer was unreadable | None. The last Pass or Fail stays current |
+
+A check that is skipped stays *Not assessed*, and the device shows why:
+
+- **Offline**: it does not answer ping, nmap or WinRM. Nothing runs.
+- **Not in the domain** / **Domain not known**: only its Windows scripts are skipped. nmap checks still run.
+- **No remote access**: WinRM does not answer or did not accept the login. Only its Windows scripts are skipped.
+- **Another device at its address**: its hardware ID or MAC address shows that another device now uses its name or IP address.
+
+How it works:
+
+- **In domain** (`assets.in_domain`: yes, no or not known) is set by Check accessibility, which looks for the hostname in Active Directory. If the lookup fails, the value is kept. An administrator can change it in Inventory.
+- Windows scripts run by **hostname**, never by the last known IP address. Before any script, the app signs in once and compares the hardware ID. It signs in to one PC at a time, and stops the run after 3 refused logins if none was accepted, so a wrong password does not lock the account.
+- The Windows login is used for that run and never saved. It goes to PowerShell on stdin with the script, not on the command line. nmap checks don't get it.
+- The runner adds the login to every `Invoke-Command`, so a script must not ask for credentials. `{{ComputerName}}` is replaced only with letters, digits, dots, hyphens and underscores, because hostnames come from the network.
+- A script returns JSON with `result` (`pass`, `fail` or `error`) and a short `summary`. The assessment stores both, and that the result came from a script. Reports show it as **By NetXScan** or **By hand**. `evidence` is not stored.
+
+Code: `src/run-checks/` (`run-checks.ts` decides what runs, `run-script.ts` runs one script, `find-devices.ts` finds and verifies devices). IPC (admin): `run-checks:overview`, `run-checks:start`.
 
 ## UI
 
@@ -273,7 +303,7 @@ React  →  window.netxscan  →  preload invoke/on  →  ipcMain  →  SQLite /
 - `categories` — name unique, icon (lucide name); nine seeds with the icons above (UI label: Device)
 - `branches` — name unique (user-defined)
 - `locations` — branch_id FK, name unique within its branch (user-defined)
-- `assets` — name nullable (given by a person), ipv4 (last used, not unique), hostname nullable, mac_address nullable (last used), hardware_id nullable, category_id nullable FK, location_id nullable FK, winrm_ok, os_version nullable, last_seen_at (last answered a scan) nullable, created_at, updated_at
+- `assets` — name nullable (given by a person), ipv4 (last used, not unique), hostname nullable, mac_address nullable (last used), hardware_id nullable, category_id nullable FK, location_id nullable FK, winrm_ok, in_domain nullable (null is not known), os_version nullable, last_seen_at (last answered a scan) nullable, created_at, updated_at
 - `asset_macs` — every MAC address a device is recognised by.
 - `scans` — target as typed, scanned_range (the same for the same addresses, used to find scans to compare), mode (`ping`|`nmap`), started_by, started_at, cancelled.
 - `scan_hosts` — a scan's devices with IP, hostname and MAC at that time. `answered` is 0 for inventory devices in the range that did not answer. `asset_id` is the inventory device it was.
@@ -288,7 +318,7 @@ React  →  window.netxscan  →  preload invoke/on  →  ipcMain  →  SQLite /
 - `control_reviews` — each compliance result given to a control (`compliant`|`partial`|`not_compliant`), with note, reviewed_by and reviewed_at. The newest is the current one.
 - `review_documents` — the document versions a result was based on.
 - `assessments` — series number (`ASM-YYYY-NNNN`, restarts each year), type (`full`|`device`), scope (`all`|`failed`), started_by, started_at, finished_at, level (highest ADHICS category covered). Finished assessments are locked.
-- `assessment_devices` — the devices in an assessment, with a copy of name, IP, type and location. Optional reason a device could not be checked (`offline`|`no_remote_access`).
+- `assessment_devices` — the devices in an assessment, with a copy of name, IP, type and location. Optional reason a device could not be checked (`offline`|`no_remote_access`|`not_in_domain`|`domain_not_known`|`address_changed`).
 - `assessment_results` — one row per check and device, created empty when the assessment starts, with a copy of the control, check name and severity. result is `pass`|`fail`|`error`, or null for not assessed.
 - `findings` — one row per check and device. status open/acknowledged/closed.
 
@@ -296,7 +326,7 @@ IPC: `adhics:tree`, `adhics:save-domain`, `adhics:delete-domain`, `adhics:save-f
 
 ## Later (do not build now)
 
-Nmap ports/OS as a live module, NVD/CVE placement, audit trail, live PowerShell/Nmap script runner.
+Nmap ports/OS as a live module, NVD/CVE placement, audit trail.
 
 ## Screens
 
@@ -307,7 +337,6 @@ Every screen shows data from SQLite. When there is none, it says so. Do not add 
 - **Asset detail** (opened from Inventory, Dashboard, Findings or a scan) — the device's inventory details, its name and what it is recognised by, its score and newest check results, its findings with a link to each script, and the finished assessments that covered it, each with a PDF. No ports until port scanning exists.
 - **Findings** — live ADHICS gaps from SQLite (control ID, script title, asset, status). One finding per check and device. Only administrators acknowledge or close. No CVE/CVSS.
 - **ADHICS** — live tree seeded with ADHICS V2 (Domain 1–11). Search, filter and open a control for its requirement, settings, documents, compliance result and checks. **Edit the list** shows add/edit/delete at each level. Delete refused if children still use that id.
-- **Checks** — what to verify for each technical control, on which device types. The app adds a set of basic checks once (see Basic checks). Sample scripts from earlier versions are removed on start unless edited; the database is backed up first if they have results. Add/edit/delete. Bodies are not executed.
+- **Checks** — what to verify for each technical control, on which device types. The app adds a set of basic checks once (see Basic checks). Sample scripts from earlier versions are removed on start unless edited; the database is backed up first if they have results. Add/edit/delete. Run checks in an assessment runs them.
 - **Report** — type picker: **Overall compliance** (current state or a full assessment: scores, controls, devices, reasons), **One device** (current state or any assessment that included it), **Asset List** (name or hostname, all MACs, device, IP, location; column order; filter branch/location/type), **Findings** (a finished assessment, Failed or Passed, grouped by control, hostname/IP/location, with the compliance results from documents), **Compliance monitoring** (open / acknowledged / closed). Every PDF and preview shows **Prepared by** as the signed-in user’s full name (IT incharge) plus position and a signature/date line. Save PDF matches the preview. Missing hostname, IP, or location shows as —.
 
-Live later: scripts stored in main (`%APPDATA%\NetXScan\scripts\` + SQLite metadata); WinRM runs them. Do not add that until asked.

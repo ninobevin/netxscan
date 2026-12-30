@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { ArrowLeft } from 'lucide-react';
 import { toast } from 'sonner';
 import { Badge } from '@/components/ui/badge';
@@ -18,6 +18,8 @@ import {
   NOT_CHECKED_REASON_LABELS,
   reviewedCount,
 } from '../../shared/assessment-types';
+import type { WindowsLogin } from '../../shared/run-types';
+import type { RunningTask } from '../../shared/task-types';
 import { NotApplicableDialog, type NotApplicableTarget } from '../adhics/NotApplicableDialog';
 import { SaveReportButton } from '../reports/SaveReportButton';
 import { ConfirmButton } from './ConfirmButton';
@@ -27,13 +29,18 @@ import { NotApplicableCard } from './NotApplicableCard';
 import { PoliciesAndEvidence } from './PoliciesAndEvidence';
 import { ReviewCountBadges } from './ReviewCountBadges';
 import { ResultCountBadges } from './ResultCountBadges';
+import { RunChecksDialog } from './RunChecksDialog';
+import { showRunResult } from '../tasks/show-run-result';
 
 type AssessmentDetailViewProps = {
   assessment: AssessmentDetail;
   canEdit: boolean;
+  task: RunningTask | null;
   onChange: (assessment: AssessmentDetail) => void;
   onBack: () => void;
 };
+
+const RELOAD_DELAY_MS = 500;
 
 function deviceProgress(device: AssessmentDevice): string {
   if (device.checks.length === 0) {
@@ -49,14 +56,17 @@ function deviceProgress(device: AssessmentDevice): string {
 export function AssessmentDetailView({
   assessment,
   canEdit,
+  task,
   onChange,
   onBack,
 }: AssessmentDetailViewProps) {
   const [query, setQuery] = useState('');
   const [deviceId, setDeviceId] = useState(assessment.devices[0]?.id);
 
+  const [runOpen, setRunOpen] = useState(false);
   const [marking, setMarking] = useState<NotApplicableTarget | null>(null);
 
+  const running = task?.kind === 'checks';
   const editable = canEdit && !assessment.finishedAt;
   const selected = assessment.devices.find((device) => device.id === deviceId);
   const search = query.trim().toLowerCase();
@@ -84,6 +94,27 @@ export function AssessmentDetailView({
     }
   };
 
+  const runChecks = async (login: WindowsLogin) => {
+    setRunOpen(false);
+    const result = await window.netxscan.runChecks(assessment.id, login);
+    showRunResult(result);
+    if (result.ok) {
+      onChange(result.assessment);
+    }
+  };
+
+  // Show new results while the checks run.
+  const reload = useRef(() => undefined as void);
+  reload.current = () => void apply(window.netxscan.getAssessment(assessment.id));
+  const checksDone = running ? task.done : null;
+  useEffect(() => {
+    if (checksDone === null) {
+      return undefined;
+    }
+    const timer = window.setTimeout(() => reload.current(), RELOAD_DELAY_MS);
+    return () => window.clearTimeout(timer);
+  }, [checksDone]);
+
   const setNotApplicable = async (controlId: number, reason: string | null, success: string) => {
     const result = await window.netxscan.setNotApplicable(controlId, reason);
     if (!result.ok) {
@@ -105,7 +136,9 @@ export function AssessmentDetailView({
 
   const missing = [
     ...(notAssessed > 0 ? [`${notAssessed} of ${total} checks have no result.`] : []),
-    ...(notReviewed > 0 ? [`${notReviewed} of ${reviewTotal} controls have no compliance result.`] : []),
+    ...(notReviewed > 0
+      ? [`${notReviewed} of ${reviewTotal} controls have no compliance result.`]
+      : []),
   ];
   const finishDescription = [
     ...missing,
@@ -136,8 +169,12 @@ export function AssessmentDetailView({
           </div>
           {editable ? (
             <div className="flex gap-2">
+              <Button variant="outline" disabled={task !== null} onClick={() => setRunOpen(true)}>
+                Run checks
+              </Button>
               <ConfirmButton
                 label="Discard"
+                disabled={running}
                 variant="outline"
                 destructive
                 title={`Discard ${assessment.seriesNumber}?`}
@@ -147,7 +184,7 @@ export function AssessmentDetailView({
               />
               <ConfirmButton
                 label="Finish"
-                disabled={done === 0}
+                disabled={done === 0 || running}
                 title={`Finish ${assessment.seriesNumber}?`}
                 description={finishDescription}
                 confirmLabel="Finish assessment"
@@ -183,7 +220,10 @@ export function AssessmentDetailView({
                 </span>
                 <ReviewCountBadges counts={assessment.reviewCounts} />
               </div>
-              <Progress value={(reviewed / reviewTotal) * 100} aria-label="Controls with a result" />
+              <Progress
+                value={(reviewed / reviewTotal) * 100}
+                aria-label="Controls with a result"
+              />
             </>
           ) : null}
         </CardContent>
@@ -264,6 +304,13 @@ export function AssessmentDetailView({
           onApplyAgain={(control) =>
             void setNotApplicable(control.controlId, null, `${control.code} applies again.`)
           }
+        />
+      ) : null}
+      {runOpen ? (
+        <RunChecksDialog
+          assessmentId={assessment.id}
+          onClose={() => setRunOpen(false)}
+          onRun={(login) => void runChecks(login)}
         />
       ) : null}
       <NotApplicableDialog

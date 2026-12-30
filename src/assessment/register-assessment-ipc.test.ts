@@ -4,6 +4,8 @@ import { clearSession, setSession } from '../auth/session';
 import { openTestDatabase } from '../db/test-database';
 import type { UserRole } from '../shared/auth-types';
 import { ipcChannels } from '../shared/ipc-channels';
+import { registerRunChecksIpc } from '../run-checks/register-run-checks-ipc';
+import { runTask } from '../tasks/task-runner';
 import { registerAssessmentIpc } from './register-assessment-ipc';
 
 type Handler = (event: unknown, payload?: unknown) => { ok: boolean; error?: string };
@@ -38,6 +40,7 @@ beforeEach(async () => {
   ({ cleanUp } = await openTestDatabase());
   registerAssessmentIpc();
   registerAdhicsIpc();
+  registerRunChecksIpc();
 });
 
 afterEach(() => {
@@ -52,23 +55,40 @@ const CHANGES = [
   ipcChannels.assessmentFinish,
   ipcChannels.assessmentDiscard,
   ipcChannels.findingUpdateStatus,
+  ipcChannels.runOverview,
+  ipcChannels.runStart,
 ];
 
 describe('assessment permissions', () => {
-  it.each(CHANGES)('%s is refused for the user role', (channel) => {
+  it.each(CHANGES)('%s is refused for the user role', async (channel) => {
     signIn('user');
-    expect(call(channel, {})).toEqual({ ok: false, error: 'Not allowed.' });
+    expect(await call(channel, {})).toEqual({ ok: false, error: 'Not allowed.' });
   });
 
-  it.each(CHANGES)('%s is open to administrators', (channel) => {
+  it.each(CHANGES)('%s is open to administrators', async (channel) => {
     signIn('administrator');
-    expect(call(channel, {}).error).not.toBe('Not allowed.');
+    expect((await call(channel, {})).error).not.toBe('Not allowed.');
   });
 
   it('lets the user role view assessments and current results', () => {
     signIn('user');
     expect(call(ipcChannels.assessmentList).ok).toBe(true);
     expect(call(ipcChannels.assessmentCurrentResults).ok).toBe(true);
+  });
+
+  it('does not finish or discard an assessment while checks are running', async () => {
+    signIn('administrator');
+    const options = {
+      kind: 'checks',
+      label: 'Checks of ASM-1',
+      total: 1,
+      onStatus: vi.fn(),
+    } as const;
+    await runTask(options, async () => {
+      for (const channel of [ipcChannels.assessmentFinish, ipcChannels.assessmentDiscard]) {
+        expect(call(channel, { id: 1 }).error).toContain('Checks of ASM-1 is running');
+      }
+    });
   });
 
   it('shows nothing when signed out', () => {

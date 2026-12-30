@@ -1,8 +1,8 @@
 import type { AppDatabase } from './client';
 import { addMissingColumns } from './add-missing-columns';
 
-/** SQLite can't drop a UNIQUE rule, so the table is copied without it. Ids stay the same. */
-function dropUniqueRule(db: AppDatabase, table: string, rule: RegExp): void {
+/** SQLite can't drop a rule such as UNIQUE or CHECK, so the table is copied without it. Ids stay the same. */
+export function dropTableRule(db: AppDatabase, table: string, rule: RegExp): void {
   const sql = String(
     db.prepare(`SELECT sql FROM sqlite_master WHERE type = 'table' AND name = ?`).get(table)?.sql,
   );
@@ -40,9 +40,9 @@ function hasColumn(db: AppDatabase, table: string, column: string): boolean {
  * - Saved scans remember which device each address was, by the rule the earlier version used.
  */
 export function migrateDeviceIdentity(db: AppDatabase): void {
-  dropUniqueRule(db, 'assets', /(?<=\bipv4 TEXT NOT NULL)\s+UNIQUE/i);
-  dropUniqueRule(db, 'assessment_devices', /,\s*UNIQUE\s*\(assessment_id, asset_id\)/i);
-  dropUniqueRule(db, 'scan_hosts', /,\s*UNIQUE\s*\(scan_id, ipv4\)/i);
+  dropTableRule(db, 'assets', /(?<=\bipv4 TEXT NOT NULL)\s+UNIQUE/i);
+  dropTableRule(db, 'assessment_devices', /,\s*UNIQUE\s*\(assessment_id, asset_id\)/i);
+  dropTableRule(db, 'scan_hosts', /,\s*UNIQUE\s*\(scan_id, ipv4\)/i);
   addMissingColumns(db, 'assets', { name: 'TEXT', hardware_id: 'TEXT' });
 
   const upgrade = db.transaction(() => {

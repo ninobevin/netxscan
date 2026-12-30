@@ -1,13 +1,13 @@
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 import { openTestDatabase } from '../db/test-database';
-import { lookupAdComputerNames } from '../scan/ad-computer';
+import { lookupAdComputers } from '../scan/ad-computer';
 import { lookupMacWithNmap } from '../scan/nmap-mac';
 import { invokeWinrmDetails, testWinrm, type WinrmDetails } from '../scan/winrm';
 import { cancelRunningTask, runTask } from '../tasks/task-runner';
 import { checkAccessibility } from './check-accessibility';
-import { addScanHosts, listAssets, updateWinrm } from './repository';
+import { addScanHosts, listAssets, updateAsset, updateWinrm } from './repository';
 
-vi.mock('../scan/ad-computer', () => ({ lookupAdComputerNames: vi.fn() }));
+vi.mock('../scan/ad-computer', () => ({ lookupAdComputers: vi.fn() }));
 vi.mock('../scan/nmap-mac', () => ({ lookupMacWithNmap: vi.fn(async () => null) }));
 vi.mock(import('../scan/winrm'), async (original) => ({
   ...(await original()),
@@ -58,7 +58,10 @@ beforeEach(async () => {
     '2026-12-29T08:00:00.000Z',
   );
   vi.mocked(testWinrm).mockImplementation(async (ipv4) => ipv4 !== CAMERA);
-  vi.mocked(lookupAdComputerNames).mockResolvedValue(new Map([[PC_2, 'PC-2']]));
+  vi.mocked(lookupAdComputers).mockResolvedValue({
+    hasName: (name) => name !== 'PC-1',
+    nameByAddress: new Map([[PC_2, 'PC-2']]),
+  });
   vi.mocked(invokeWinrmDetails).mockResolvedValue(windows11);
 });
 
@@ -137,4 +140,14 @@ it('takes a MAC address from nmap only when it can be the same device', async ()
   vi.mocked(lookupMacWithNmap).mockResolvedValueOnce('00:14:22:00:00:03');
   await runCheck();
   expect(saved(CAMERA)?.macs.map((mac) => mac.address)).toEqual([WIFI]);
+});
+
+it('saves whether named devices are in the domain, and keeps it when the lookup fails', async () => {
+  await runCheck();
+  expect([PC_1, PC_2, CAMERA].map((ip) => saved(ip)?.inDomain)).toEqual([false, true, null]);
+
+  updateAsset(saved(PC_1)?.id ?? 0, { inDomain: true });
+  vi.mocked(lookupAdComputers).mockResolvedValue(null);
+  await runCheck();
+  expect(saved(PC_1)?.inDomain).toBe(true);
 });

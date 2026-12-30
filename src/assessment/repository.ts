@@ -15,6 +15,7 @@ import type {
   NotCheckedReason,
   RecheckScope,
   ResultHistoryEntry,
+  ResultSource,
   StartAssessmentInput,
   StartOverview,
 } from '../shared/assessment-types';
@@ -94,6 +95,7 @@ function mapCheck(row: Row): AssessmentCheck {
     severity: textOrNull(row.severity) as FindingSeverity | null,
     result: textOrNull(row.result) as CheckResult | null,
     summary: str(row.summary),
+    source: str(row.source) as ResultSource,
     recordedAt: textOrNull(row.recorded_at),
   };
 }

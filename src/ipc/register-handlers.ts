@@ -8,6 +8,7 @@ import { registerAssetIpc } from '../assets/register-asset-ipc';
 import { registerLocationIpc } from '../locations/register-location-ipc';
 import { registerCompanyIpc } from '../company/register-company-ipc';
 import { registerAdhicsIpc } from '../adhics/register-adhics-ipc';
+import { registerRunChecksIpc } from '../run-checks/register-run-checks-ipc';
 import { registerAssessmentIpc } from '../assessment/register-assessment-ipc';
 import { registerEvidenceIpc } from '../evidence/register-evidence-ipc';
 import { registerComplianceIpc } from '../compliance/register-compliance-ipc';
@@ -26,6 +27,7 @@ export async function registerIpcHandlers(): Promise<void> {
   registerCompanyIpc();
   registerAdhicsIpc();
   registerAssessmentIpc();
+  registerRunChecksIpc();
   registerEvidenceIpc();
   registerComplianceIpc();
   registerReportIpc();

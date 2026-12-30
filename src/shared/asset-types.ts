@@ -46,6 +46,8 @@ export type Asset = {
   locationName: string | null;
   branchId: number | null;
   winrmOk: boolean;
+  /** Whether it is in the Windows domain. Null when not known. */
+  inDomain: boolean | null;
   osVersion: string | null;
   /** The MAC address it used last. */
   macAddress: string | null;

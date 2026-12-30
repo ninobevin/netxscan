@@ -21,6 +21,7 @@ type AssetRow = {
   location_name: string | null;
   branch_id: number | null;
   winrm_ok: number;
+  in_domain: number | null;
   os_version: string | null;
   mac_address: string | null;
   macs: string | null;
@@ -45,6 +46,7 @@ function mapAsset(row: AssetRow): Asset {
     locationName: row.location_name,
     branchId: row.branch_id,
     winrmOk: Boolean(row.winrm_ok),
+    inDomain: row.in_domain === null ? null : Boolean(row.in_domain),
     osVersion: row.os_version,
     macAddress: row.mac_address,
     macs: (row.macs?.split(',') ?? []).map((address) => ({ address, note: describeMac(address) })),
@@ -72,7 +74,7 @@ const ASSET_SELECT = `
   SELECT a.id, a.name, a.ipv4, a.hostname, a.category_id, c.name AS category_name,
          c.icon AS category_icon, a.category_from_mac,
          a.location_id, l.full_name AS location_name, l.branch_id,
-         a.winrm_ok, a.os_version, a.mac_address, m.macs, a.hardware_id, d.other_id AS duplicate_of_id,
+         a.winrm_ok, a.in_domain, a.os_version, a.mac_address, m.macs, a.hardware_id, d.other_id AS duplicate_of_id,
          a.last_seen_at, a.created_at, a.updated_at
   FROM assets a
   LEFT JOIN (SELECT asset_id, GROUP_CONCAT(mac_address ORDER BY mac_address) AS macs
@@ -184,7 +186,7 @@ export function recordSeen(assetId: number, hosts: ScanHost[], seenAt: string): 
 
 export function updateAsset(
   id: number,
-  input: { categoryId?: number | null; name?: string | null },
+  input: { categoryId?: number | null; name?: string | null; inDomain?: boolean | null },
 ): Asset | null {
   const now = new Date().toISOString();
   if (input.categoryId !== undefined) {
@@ -196,6 +198,11 @@ export function updateAsset(
     getDb()
       .prepare('UPDATE assets SET name = ?, updated_at = ? WHERE id = ?')
       .run(input.name?.trim() || null, now, id);
+  }
+  if (input.inDomain !== undefined) {
+    getDb()
+      .prepare('UPDATE assets SET in_domain = ?, updated_at = ? WHERE id = ?')
+      .run(input.inDomain === null ? null : Number(input.inDomain), now, id);
   }
   return getAssetById(id);
 }
