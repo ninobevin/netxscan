@@ -75,6 +75,11 @@ export function App() {
     await refreshBranding();
   };
 
+  const onSignedOut = () => {
+    scan.clear();
+    void refreshSession();
+  };
+
   useEffect(() => {
     void refreshSession();
     const timer = window.setInterval(() => {
@@ -180,10 +185,7 @@ export function App() {
           </div>
           <UserMenu
             session={session}
-            onLoggedOut={() => {
-              scan.clear();
-              void refreshSession();
-            }}
+            onLoggedOut={onSignedOut}
             onSessionRefresh={() => {
               void refreshSession();
             }}
@@ -261,6 +263,7 @@ export function App() {
             onCompanyChange={() => {
               void refreshBranding();
             }}
+            onRestored={onSignedOut}
           />
         ) : (
           <DashboardPanel

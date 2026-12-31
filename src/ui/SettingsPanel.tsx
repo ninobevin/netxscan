@@ -4,6 +4,7 @@ import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { showSaveSuccess } from './show-save-success';
 import { AiSettingsCard } from './AiSettingsCard';
+import { BackupCard } from './backup/BackupCard';
 import { CompanyLogo } from './CompanyLogo';
 import { FacilityLevelCard } from './FacilityLevelCard';
 import { UserManagementSection } from './UserManagementSection';
@@ -22,9 +23,15 @@ type SettingsPanelProps = {
   session: PublicSession;
   onSessionRefresh: () => void;
   onCompanyChange?: () => void;
+  onRestored: () => void;
 };
 
-export function SettingsPanel({ session, onSessionRefresh, onCompanyChange }: SettingsPanelProps) {
+export function SettingsPanel({
+  session,
+  onSessionRefresh,
+  onCompanyChange,
+  onRestored,
+}: SettingsPanelProps) {
   const isAdmin = session.role === 'administrator';
   const [profile, setProfile] = useState<CompanyProfile>(EMPTY);
   const [message, setMessage] = useState<string | null>(null);
@@ -90,7 +97,7 @@ export function SettingsPanel({ session, onSessionRefresh, onCompanyChange }: Se
     <div className="space-y-4">
       <div>
         <h2 className="text-lg font-semibold">Settings</h2>
-        <p className="text-sm text-muted-foreground">Company profile, ADHICS control categories, AI assistant and user accounts.</p>
+        <p className="text-sm text-muted-foreground">Company profile, ADHICS control categories, AI assistant, user accounts and backup.</p>
       </div>
       <div className="max-w-xl space-y-4 rounded-xl border bg-card p-6">
         <h3 className="text-base font-semibold">Company profile</h3>
@@ -173,6 +180,7 @@ export function SettingsPanel({ session, onSessionRefresh, onCompanyChange }: Se
           <UserManagementSection session={session} onSessionRefresh={onSessionRefresh} />
         </div>
       ) : null}
+      {isAdmin ? <BackupCard onRestored={onRestored} /> : null}
     </div>
   );
 }
