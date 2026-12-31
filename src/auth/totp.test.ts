@@ -22,6 +22,8 @@ const CODE = '287082';
 const CODE_TIME = 59_000;
 
 const NEW_PASSWORD = 'NewPassword1!';
+const RULES =
+  'Password must be at least 12 characters, with an uppercase letter, a lowercase letter, a number and a special character.';
 
 let db: AppDatabase;
 let cleanUp: () => void;
@@ -82,18 +84,23 @@ describe('changing your own password', () => {
 
   it.each([
     ['the wrong current password', 'wrong', NEW_PASSWORD, 'Current password is incorrect.'],
-    ['a short password', 'Admin123!', 'short', 'Password must be at least 8 characters.'],
-    [
-      'the same password',
-      'Admin123!',
-      'Admin123!',
-      'Choose a different password from the current one.',
-    ],
+    ['a short password', 'Admin123!', 'short', RULES],
   ])('refuses %s', async (_case, current, next, error) => {
     await login({ username: 'admin', password: 'Admin123!' });
     expect(await changeOwnPassword(current, next)).toEqual({ error });
     expect((await login({ username: 'admin', password: 'Admin123!' })).ok).toBe(true);
   });
+});
+
+it('refuses a password used recently, when changing or resetting it', async () => {
+  const error = 'Choose a password you have not used recently.';
+  db.prepare("UPDATE users SET totp_secret = ?, totp_enabled = 1 WHERE username = 'admin'").run(
+    SECRET,
+  );
+  await login({ username: 'admin', password: 'Admin123!' });
+  await changeOwnPassword('Admin123!', NEW_PASSWORD);
+  expect(await changeOwnPassword(NEW_PASSWORD, NEW_PASSWORD)).toEqual({ error });
+  expect(await resetPasswordWithTotp('admin', CODE, NEW_PASSWORD)).toEqual({ error });
 });
 
 describe('setting up the authenticator', () => {
@@ -151,7 +158,7 @@ describe('resetting a forgotten password', () => {
       NEW_PASSWORD,
       'Could not reset the password.',
     ],
-    ['a short password', 'admin', CODE, 'short', 'Password must be at least 8 characters.'],
+    ['a short password', 'admin', CODE, 'short', RULES],
   ])('refuses %s', async (_case, username, code, password, error) => {
     expect(await resetPasswordWithTotp(username, code, password)).toEqual({ error });
     expect((await login({ username: 'admin', password: 'Admin123!' })).ok).toBe(true);

@@ -3,7 +3,9 @@ import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 import type { AppDatabase } from '../db/client';
 import { openTestDatabase } from '../db/test-database';
 import { ipcChannels } from '../shared/ipc-channels';
+import { DEFAULT_SECURITY_SETTINGS } from '../shared/security-types';
 import { registerAuthIpc } from './register-auth-ipc';
+import { savePassword } from './password';
 import { clearSession } from './session';
 import { clearPendingTotp } from './totp';
 
@@ -16,11 +18,13 @@ vi.mock('electron', () => ({
 // Return the QR code's text instead of an image, so tests can read the secret in it.
 vi.mock('qrcode', () => ({ default: { toDataURL: async (text: string) => text } }));
 
-const userChannels = [
+const adminChannels = [
   ipcChannels.userList,
   ipcChannels.userAdd,
   ipcChannels.userUpdate,
   ipcChannels.userDelete,
+  ipcChannels.userResetAuthenticator,
+  ipcChannels.securitySaveSettings,
 ];
 
 let db: AppDatabase;
@@ -31,7 +35,9 @@ async function call(channel: string, payload?: unknown) {
 }
 
 function finishSetupForEveryone(): void {
-  db.exec('UPDATE users SET must_change_password = 0, totp_enabled = 1');
+  db.exec('UPDATE users SET totp_enabled = 1');
+  savePassword(1, 'Password-2468');
+  savePassword(2, 'Password-2468');
 }
 
 beforeEach(async () => {
@@ -73,20 +79,30 @@ it.each([
   ipcChannels.totpBegin,
   ipcChannels.totpConfirm,
   ipcChannels.profileUpdate,
-  ...userChannels,
+  ...adminChannels,
 ])('%s is refused before sign-in', async (channel) => {
   expect(await call(channel, {})).toEqual({ ok: false, error: 'Not signed in.' });
 });
 
-it.each(userChannels)('%s is refused for the user role', async (channel) => {
+it.each(adminChannels)('%s is refused for the user role', async (channel) => {
   finishSetupForEveryone();
-  await call(ipcChannels.login, { username: 'support', password: 'Support123!' });
+  await call(ipcChannels.login, { username: 'support', password: 'Password-2468' });
   expect(await call(channel, {})).toEqual({ ok: false, error: 'Not allowed.' });
+});
+
+it('saves the security settings, and shows them before sign-in', async () => {
+  finishSetupForEveryone();
+  await call(ipcChannels.login, { username: 'admin', password: 'Password-2468' });
+  const settings = { ...DEFAULT_SECURITY_SETTINGS, minLength: 14 };
+  expect(await call(ipcChannels.securitySaveSettings, settings)).toEqual({ ok: true, settings });
+
+  await call(ipcChannels.logout);
+  expect(await call(ipcChannels.securityGetSettings)).toEqual({ ok: true, settings });
 });
 
 it('signs out', async () => {
   finishSetupForEveryone();
-  await call(ipcChannels.login, { username: 'admin', password: 'Admin123!' });
+  await call(ipcChannels.login, { username: 'admin', password: 'Password-2468' });
   expect(await call(ipcChannels.getSession)).toMatchObject({ username: 'admin' });
 
   await call(ipcChannels.logout);

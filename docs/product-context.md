@@ -57,7 +57,8 @@ Locations saved before branches existed are placed in a branch named **Main bran
 | Add / edit / delete device types and locations | Yes | No |
 | View Settings (company profile) | Yes | Yes |
 | Edit company profile | Yes | No |
-| Manage users (add / edit / delete, set level) | Yes | No |
+| Manage users (add / edit / delete, set level, reset authenticator) | Yes | No |
+| Change security settings | Yes | No |
 | Name, link, merge and delete assets | Yes | No |
 | Check accessibility on selected assets (may start WinRM) | Yes | No |
 | Upload, replace, share and open documents of controls | Yes | Yes |
@@ -68,6 +69,8 @@ Bootstrap users (password hashes in SQLite, never plaintext in git):
 
 - `admin` / `Admin123!` — administrator
 - `support` / `Support123!` — user
+
+Both must change their password at the first sign-in.
 
 Session lives **in memory** in the main process. Renderer uses `getSession` (and a light poll). No session cookie in Chromium storage as the source of truth.
 
@@ -111,6 +114,28 @@ Payloads validated in main. Failures: `{ ok: false, error }`. Success login: `{ 
 First launch: only the default administrator (`admin` / `Admin123!`) can sign in until authenticator enrollment exists. The login screen shows that first-time hint only until an authenticator is enrolled. After that login the app requires a new password, then a Google Authenticator QR scan and code confirmation. Feature IPC requires a completed setup (`setupRequired` false).
 
 Forgot password on the login screen: username + authenticator code + new password. No session is created until the user signs in again.
+
+### Security settings
+
+An administrator sets these under **Settings → Security**. The defaults follow ADHICS AC 2.3 (passwords, lockout) and AC 6.1 (idle sign-out).
+
+| Setting | Default |
+|---|---|
+| Minimum password length | 12 |
+| Uppercase, lowercase, number and special character | On |
+| Previous passwords that can't be reused (the current one never can) | 3 |
+| Days until a password must be changed | 90 |
+| Ask for the authenticator code at every sign-in | Off |
+| Failed attempts (password or code) before an account is locked | 5 |
+| Minutes an account stays locked | 15 |
+| Minutes without activity until sign-out | 15 |
+
+- A password that breaks the rules is found at sign-in, and must be changed there. So must one set by an administrator for somebody else.
+- With the code on, `auth:login` answers `codeRequired` after the right password, and the window sends the password again with the code. No session exists before that.
+- An administrator can **reset the authenticator** of a user who lost their phone. The user sets up a new one at the next sign-in. A new password from an administrator also unlocks an account.
+- The idle sign-out runs in the window, and waits while a task runs because signing out cancels it.
+
+Code: `src/auth/` (`security-settings.ts`, `password.ts`, `lockout.ts`, `login.ts`), `src/ui/SecuritySettingsCard.tsx` and `src/ui/use-idle-sign-out.ts`. IPC: `security:get-settings` (no session, the sign-in screen shows the rules), `security:save-settings` (admin), `user:reset-authenticator` (admin).
 
 Other feature IPC requires an active session with setup complete. Mutating asset/category/WinRM handlers require `administrator`.
 
@@ -345,7 +370,9 @@ React  →  window.netxscan  →  preload invoke/on  →  ipcMain  →  SQLite /
 
 ## Data (SQLite)
 
-- `users` — username unique, password_hash, role (`administrator` | `user`), must_change_password, totp_secret, totp_enabled, full_name, address, contact, email, position
+- `users` — username unique, password_hash, role (`administrator` | `user`), must_change_password, password_changed_at, failed_attempts, locked_until, totp_secret, totp_enabled, full_name, address, contact, email, position
+- `password_history` — hashes of each user's earlier passwords
+- `app_meta` — key and value. `security_settings` holds the security settings as JSON.
 - `categories` — name unique, icon (lucide name); eleven seeds with the icons above (UI label: Device)
 - `branches` — name unique (user-defined)
 - `locations` — branch_id FK, name unique within its branch (user-defined)

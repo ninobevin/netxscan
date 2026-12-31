@@ -22,9 +22,10 @@ export type AppUser = {
   role: UserRole;
 };
 
+/** `codeRequired` means the password was right and the authenticator code is still needed. */
 export type LoginResult =
   | { ok: true; session: PublicSession }
-  | { ok: false; error: string };
+  | { ok: false; error: string; codeRequired?: boolean };
 
 export type TotpBeginResult =
   | { ok: true; qrDataUrl: string }

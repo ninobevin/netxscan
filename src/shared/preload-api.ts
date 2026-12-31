@@ -32,6 +32,7 @@ import type {
   ScanMode,
 } from './scan-types';
 import type { RunChecksResult, RunOverviewResult, WindowsLogin } from './run-types';
+import type { SecuritySettings, SecuritySettingsResult } from './security-types';
 import type { RunningTask } from './task-types';
 import type { LocationListResult } from './location-types';
 import type {
@@ -72,7 +73,7 @@ import type {
 export type NetXScanApi = {
   ping: () => Promise<string>;
   getAppVersion: () => Promise<string>;
-  login: (username: string, password: string) => Promise<LoginResult>;
+  login: (username: string, password: string, code?: string) => Promise<LoginResult>;
   logout: () => Promise<void>;
   getSession: () => Promise<PublicSession | null>;
   getSetupStatus: () => Promise<{ firstTimeSetup: boolean }>;
@@ -92,6 +93,10 @@ export type NetXScanApi = {
     input: { username: string; role: UserRole; password?: string },
   ) => Promise<UserListResult>;
   deleteUser: (id: number) => Promise<UserListResult>;
+  /** The user sets up an authenticator again at the next sign-in. */
+  resetAuthenticator: (id: number) => Promise<UserListResult>;
+  getSecuritySettings: () => Promise<SecuritySettingsResult>;
+  saveSecuritySettings: (settings: SecuritySettings) => Promise<SecuritySettingsResult>;
   getRunningTask: () => Promise<
     { ok: true; task: RunningTask | null } | { ok: false; error: string }
   >;

@@ -5,6 +5,7 @@ import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import type { PublicSession } from '../shared/auth-types';
 import type { CompanyBranding } from '../shared/company-types';
+import { PasswordRulesHint } from './PasswordRulesHint';
 import { CompanyLogo } from './CompanyLogo';
 
 type FirstLoginSetupProps = {
@@ -93,7 +94,10 @@ export function FirstLoginSetup({ session, branding, onDone }: FirstLoginSetupPr
             {step === 'password' ? 'Change password' : 'Set up authenticator'}
           </h1>
           <p className="mt-1 text-sm text-health-subtle">
-            Signed in as {session.username}. Complete setup before using the app.
+            Signed in as {session.username}.{' '}
+            {session.totpEnabled
+              ? 'Choose a new password to continue.'
+              : 'Complete setup before using the app.'}
           </p>
         </div>
         {step === 'password' ? (
@@ -122,6 +126,7 @@ export function FirstLoginSetup({ session, branding, onDone }: FirstLoginSetupPr
                 value={nextPassword}
                 onChange={(event) => setNextPassword(event.target.value)}
               />
+              <PasswordRulesHint />
             </div>
             <div className="space-y-2">
               <Label htmlFor="confirm-password">Confirm new password</Label>

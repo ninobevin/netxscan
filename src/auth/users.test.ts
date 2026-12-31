@@ -3,8 +3,18 @@ import type { AppDatabase } from '../db/client';
 import { openTestDatabase } from '../db/test-database';
 import type { AppUser } from '../shared/auth-types';
 import { login } from './login';
+import { savePassword } from './password';
 import { clearSession, getActiveSession } from './session';
-import { addUser, deleteUser, listUsers, updateOwnProfile, updateUser } from './users';
+import {
+  addUser,
+  deleteUser,
+  listUsers,
+  resetAuthenticator,
+  updateOwnProfile,
+  updateUser,
+} from './users';
+
+const ADMIN_PASSWORD = 'Admin-Password-1';
 
 let db: AppDatabase;
 let cleanUp: () => void;
@@ -23,7 +33,8 @@ async function canSignIn(username: string, password: string): Promise<boolean> {
 
 beforeEach(async () => {
   ({ db, cleanUp } = await openTestDatabase());
-  db.exec("UPDATE users SET must_change_password = 0, totp_enabled = 1 WHERE username = 'admin'");
+  db.exec("UPDATE users SET totp_enabled = 1 WHERE username = 'admin'");
+  savePassword(findUser('admin').id, ADMIN_PASSWORD);
 });
 
 afterEach(() => {
@@ -33,36 +44,36 @@ afterEach(() => {
 
 describe('adding a user', () => {
   it('creates an account that can sign in', async () => {
-    addUser('nurse.1', 'Password1', 'user');
+    addUser('nurse.1', 'Password-2468', 'user');
     expect(findUser('nurse.1').role).toBe('user');
-    expect(await canSignIn('nurse.1', 'Password1')).toBe(true);
+    expect(await canSignIn('nurse.1', 'Password-2468')).toBe(true);
   });
 
   it('stores a hash, not the password', () => {
-    addUser('nurse.1', 'Password1', 'user');
+    addUser('nurse.1', 'Password-2468', 'user');
     const row = db.prepare("SELECT password_hash FROM users WHERE username = 'nurse.1'").get();
     expect(row?.password_hash).toMatch(/^\$2/);
-    expect(row?.password_hash).not.toContain('Password1');
+    expect(row?.password_hash).not.toContain('Password-2468');
   });
 
   it.each([
-    ['a short username', 'a', 'Password1', 'user', 'Username must be 2 to 64 characters.'],
+    ['a short username', 'a', 'Password-2468', 'user', 'Username must be 2 to 64 characters.'],
     [
       'a space in the username',
       'front desk',
-      'Password1',
+      'Password-2468',
       'user',
       'Username may use letters, numbers, dot, underscore, and hyphen.',
     ],
     [
       'a username already in use',
       'admin',
-      'Password1',
+      'Password-2468',
       'user',
       'A user with that username already exists.',
     ],
     ['no password', 'nurse', '', 'user', 'Password is required.'],
-    ['an unknown role', 'nurse', 'Password1', 'owner', 'Role must be Administrator or User.'],
+    ['an unknown role', 'nurse', 'Password-2468', 'owner', 'Role must be Administrator or User.'],
   ])('refuses %s', (_case, username, password, role, error) => {
     const before = listUsers();
     expect(addUser(username, password, role)).toEqual({ error });
@@ -78,13 +89,13 @@ describe('editing a user', () => {
   });
 
   it('changes the password when one is given', async () => {
-    updateUser(findUser('support').id, 'support', 'Password1', 'user');
+    updateUser(findUser('support').id, 'support', 'Password-2468', 'user');
     expect(await canSignIn('support', 'Support123!')).toBe(false);
-    expect(await canSignIn('support', 'Password1')).toBe(true);
+    expect(await canSignIn('support', 'Password-2468')).toBe(true);
   });
 
   it('updates the session when you rename yourself', async () => {
-    await login({ username: 'admin', password: 'Admin123!' });
+    await login({ username: 'admin', password: ADMIN_PASSWORD });
     updateUser(findUser('admin').id, 'manager', '', 'administrator');
     expect(getActiveSession()?.username).toBe('manager');
   });
@@ -107,10 +118,41 @@ describe('keeping an administrator', () => {
   });
 
   it('allows it when there is another one', () => {
-    addUser('manager', 'Password1', 'administrator');
+    addUser('manager', 'Password-2468', 'administrator');
     deleteUser(findUser('admin').id, 'manager');
     expect(listUsers().map((user) => user.username)).toEqual(['manager', 'support']);
   });
+});
+
+describe('passwords set by an administrator', () => {
+  it('must be changed by the user at the next sign-in', async () => {
+    addUser('nurse.1', 'Password-2468', 'user');
+    await login({ username: 'nurse.1', password: 'Password-2468' });
+    expect(getActiveSession()?.mustChangePassword).toBe(true);
+  });
+
+  it('stay when administrators change their own', async () => {
+    await login({ username: 'admin', password: ADMIN_PASSWORD });
+    updateUser(findUser('admin').id, 'admin', 'Password-2468', 'administrator');
+    expect(getActiveSession()?.mustChangePassword).toBe(false);
+  });
+
+  it('can’t be one the user had recently', () => {
+    expect(updateUser(findUser('support').id, 'support', 'Password-2468', 'user')).not.toHaveProperty(
+      'error',
+    );
+    expect(updateUser(findUser('support').id, 'support', 'Password-2468', 'user')).toEqual({
+      error: 'Choose a password this user has not used recently.',
+    });
+  });
+});
+
+it('resets a lost authenticator, so the user sets up a new one', async () => {
+  db.exec("UPDATE users SET totp_secret = 'OLD', totp_enabled = 1 WHERE username = 'support'");
+  resetAuthenticator(findUser('support').id);
+  await login({ username: 'support', password: 'Support123!' });
+  expect(getActiveSession()?.totpEnabled).toBe(false);
+  expect(() => resetAuthenticator(999)).toThrow('User not found.');
 });
 
 describe('deleting a user', () => {
@@ -137,7 +179,7 @@ describe('editing your own profile', () => {
   };
 
   it('saves it to the signed-in user only', async () => {
-    await login({ username: 'admin', password: 'Admin123!' });
+    await login({ username: 'admin', password: ADMIN_PASSWORD });
     expect(updateOwnProfile({ ...profile, username: 'support' })).toMatchObject({
       ...profile,
       username: 'admin',
@@ -153,7 +195,7 @@ describe('editing your own profile', () => {
     [{ email: 'sam@example' }, 'Enter a valid email address.'],
     [{ contact: '5'.repeat(81) }, 'Contact must be 80 characters or fewer.'],
   ])('refuses %j', async (change, error) => {
-    await login({ username: 'admin', password: 'Admin123!' });
+    await login({ username: 'admin', password: ADMIN_PASSWORD });
     expect(updateOwnProfile({ ...profile, ...change })).toEqual({ error });
   });
 });

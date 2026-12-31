@@ -1,4 +1,5 @@
 import bcrypt from 'bcryptjs';
+import { migrateAccountSecurity, SUPPORT_DEFAULT_PASSWORD } from './account-security';
 import type { AppDatabase } from './client';
 import { addBasicChecks } from './add-basic-checks';
 import { clearOldResults } from './clear-old-results';
@@ -417,13 +418,14 @@ export function runMigrations(db: AppDatabase): void {
        VALUES (?, ?, ?, ?, 0)`,
     );
     insert.run('admin', bcrypt.hashSync('Admin123!', 10), 'administrator', 1);
-    insert.run('support', bcrypt.hashSync('Support123!', 10), 'user', 0);
+    insert.run('support', bcrypt.hashSync(SUPPORT_DEFAULT_PASSWORD, 10), 'user', 1);
   } else if (addedPasswordFlag) {
     db.prepare(
       `UPDATE users SET must_change_password = 1
        WHERE username = 'admin' AND IFNULL(totp_enabled, 0) = 0`,
     ).run();
   }
+  migrateAccountSecurity(db);
 
   const insertCategory = db.prepare(
     'INSERT OR IGNORE INTO categories (name, icon, builtin) VALUES (?, ?, 1)',

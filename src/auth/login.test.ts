@@ -2,6 +2,7 @@ import { afterEach, beforeEach, expect, it } from 'vitest';
 import type { AppDatabase } from '../db/client';
 import { openTestDatabase } from '../db/test-database';
 import { login } from './login';
+import { savePassword } from './password';
 import { clearSession, getActiveSession } from './session';
 
 let db: AppDatabase;
@@ -22,7 +23,8 @@ afterEach(() => {
 
 it('signs in with the right password', async () => {
   finishAdminSetup();
-  const result = await login({ username: ' admin ', password: 'Admin123!' });
+  savePassword(1, 'Password-2468');
+  const result = await login({ username: ' admin ', password: 'Password-2468' });
 
   expect(result).toMatchObject({
     ok: true,
