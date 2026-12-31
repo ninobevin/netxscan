@@ -74,8 +74,9 @@ export function AiSettingsCard() {
           </Badge>
         </CardTitle>
         <CardDescription>
-          Writes scripts for checks, which an administrator approves before they are saved. It gets
-          the control and the check's name and description, and nothing about your devices.
+          Writes scripts for checks, lists the documents a control needs, and assesses uploaded
+          documents. It never gets details of your devices, and gets only the files a person
+          chooses.
         </CardDescription>
       </CardHeader>
       <CardContent className="space-y-4">
@@ -146,7 +147,7 @@ export function AiSettingsCard() {
               variant="outline"
               destructive
               title="Remove the API key?"
-              description="Scripts already approved stay and keep working. New scripts are written by hand."
+              description="Scripts already approved stay and keep working. New scripts and results are done by hand."
               confirmLabel="Remove"
               onConfirm={() => void removeKey()}
             />

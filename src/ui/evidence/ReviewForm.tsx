@@ -11,7 +11,7 @@ type ReviewFormProps = {
 };
 
 export function ReviewForm({ review, onSave }: ReviewFormProps) {
-  const [note, setNote] = useState(review?.note ?? '');
+  const [note, setNote] = useState(review && !review.byAi ? review.note : '');
 
   return (
     <div className="space-y-3">

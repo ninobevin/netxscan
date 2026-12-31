@@ -39,7 +39,7 @@ export function listAllDocuments(): ControlDocument[] {
   const documents = new Map<number, ControlDocument>();
   const rows = getDb()
     .prepare(
-      `SELECT d.id, d.title, d.type, v.id AS version_id, v.file_name, v.size_bytes, v.added_by,
+      `SELECT d.id, d.title, d.type, d.keep_from_ai, v.id AS version_id, v.file_name, v.size_bytes, v.added_by,
               v.added_at
          FROM documents d
          JOIN document_versions v ON v.document_id = d.id
@@ -53,6 +53,7 @@ export function listAllDocuments(): ControlDocument[] {
       title: String(row.title),
       type: row.type as DocumentType,
       controls: controls.get(id) ?? [],
+      keepFromAi: Number(row.keep_from_ai) === 1,
       versions: [],
     };
     document.versions.push(mapVersion(row));
@@ -207,6 +208,41 @@ export function documentFilePath(versionId: number): string {
     throw new Error('Document not found.');
   }
   return storedFilePath(String(row.stored_name));
+}
+
+export type FileForAi = { versionId: number; title: string; fileName: string; filePath: string };
+
+/**
+ * Splits a control's documents into the files to send to the AI and those kept out, and remembers
+ * the choice. Only the newest version of a document can be sent.
+ */
+export function chooseFilesForAi(
+  controlId: number,
+  versionIds: number[],
+): { sent: FileForAi[]; keptOut: number[] } {
+  const documents = listDocuments(controlId);
+  const latest = documents.map((document) => document.versions[0].id);
+  if (versionIds.length === 0) {
+    throw new Error('Choose at least one file.');
+  }
+  if (!versionIds.every((id) => latest.includes(id))) {
+    throw new Error('The documents changed. Close this and choose the files again.');
+  }
+  const isSent = (document: ControlDocument) => versionIds.includes(document.versions[0].id);
+  const save = getDb().transaction(() => {
+    const update = getDb().prepare('UPDATE documents SET keep_from_ai = ? WHERE id = ?');
+    documents.forEach((document) => update.run(isSent(document) ? 0 : 1, document.id));
+  });
+  save(undefined);
+  return {
+    sent: documents.filter(isSent).map(({ title, versions: [version] }) => ({
+      versionId: version.id,
+      title,
+      fileName: version.fileName,
+      filePath: documentFilePath(version.id),
+    })),
+    keptOut: latest.filter((id) => !versionIds.includes(id)),
+  };
 }
 
 /** Call before deleting a control, so its documents and results are not lost. */

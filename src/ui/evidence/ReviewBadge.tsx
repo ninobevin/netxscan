@@ -11,9 +11,10 @@ const COLORS: Record<ReviewResult, string> = {
 type ReviewBadgeProps = {
   result: ReviewResult | null;
   count?: number;
+  byAi?: boolean;
 };
 
-export function ReviewBadge({ result, count }: ReviewBadgeProps) {
+export function ReviewBadge({ result, count, byAi = false }: ReviewBadgeProps) {
   const prefix = count === undefined ? '' : `${count} `;
   if (result === null) {
     return <Badge variant="outline">{prefix}Not reviewed</Badge>;
@@ -22,6 +23,7 @@ export function ReviewBadge({ result, count }: ReviewBadgeProps) {
     <Badge variant="outline" className={`border-transparent ${COLORS[result]}`}>
       {prefix}
       {REVIEW_RESULT_LABELS[result]}
+      {byAi ? ', as per AI' : ''}
     </Badge>
   );
 }

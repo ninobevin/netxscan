@@ -76,19 +76,35 @@ function ask(signal = new AbortController().signal) {
     instructions: 'Rules',
     prompt: 'Question',
     schema: { type: 'object' },
+    files: [
+      { kind: 'pdf', name: 'a', data: 'YQ==' },
+      { kind: 'text', name: 'b', data: 'Text' },
+      { kind: 'image', name: 'c', data: 'Yw==' },
+    ],
     signal,
   });
 }
 
 describe('asking Claude', () => {
-  it('sends the question with the key and returns the JSON answer', async () => {
+  it('sends the files and the question with the key and returns the JSON answer', async () => {
     answerWith('{"possible":true}', 'end_turn');
     await expect(ask()).resolves.toEqual({ possible: true });
     expect(request.headers.authorization).toBe('Bearer sk-test');
     expect(JSON.parse(request.body)).toMatchObject({
       model: 'claude-opus-5-6',
       system: 'Rules',
-      messages: [{ role: 'user', content: 'Question' }],
+      messages: [
+        {
+          role: 'user',
+          content: [
+            { type: 'document', title: 'a', source: { type: 'base64', data: 'YQ==' } },
+            { type: 'document', title: 'b', source: { type: 'text', data: 'Text' } },
+            { type: 'text', text: 'Image: c' },
+            { type: 'image', source: { media_type: 'image/jpeg', data: 'Yw==' } },
+            { type: 'text', text: 'Question' },
+          ],
+        },
+      ],
     });
   });
 

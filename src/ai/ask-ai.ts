@@ -3,12 +3,17 @@ import { askClaude, checkClaudeKey } from './claude';
 
 export type AiAccount = { apiKey: string; model: string };
 
+/** A file the AI reads. `data` is base64, or plain text for the kind `text`. Images are JPEG. */
+export type AiFile = { kind: 'pdf' | 'image' | 'text'; name: string; data: string };
+
 export type AiQuestion = {
   /** How the AI should work. */
   instructions: string;
   prompt: string;
   /** JSON Schema the answer must match. */
   schema: Record<string, unknown>;
+  /** Files to read before the prompt. */
+  files?: AiFile[];
   signal: AbortSignal;
 };
 

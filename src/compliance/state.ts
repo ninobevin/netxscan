@@ -86,6 +86,7 @@ function rateControls(rows: Row[], devices: CheckedDevice[]): RatedControl[] {
       checks: results.get(code) ?? [],
       checksLeftOut: Number(row.checks_left_out) > 0,
       review: row.review_result as ReviewResult | null,
+      reviewByAi: Number(row.review_by_ai) === 1,
     });
     return { code, title: String(row.title), technical, ...outcome };
   });
@@ -96,7 +97,7 @@ export function getCurrentState(): ComplianceState {
   const controls = getDb()
     .prepare(
       `SELECT c.code, c.title, c.technical, c.needs_evidence, 0 AS checks_left_out,
-              r.result AS review_result
+              r.result AS review_result, r.by_ai AS review_by_ai
          FROM applicable_controls c
          LEFT JOIN current_reviews r ON r.control_id = c.id
         ORDER BY c.id`,
@@ -119,7 +120,7 @@ export function getAssessmentState(assessmentId: number): ComplianceState {
   }
   const controls = getDb()
     .prepare(
-      `SELECT c.code, c.title, c.technical, c.needs_evidence, r.result AS review_result,
+      `SELECT c.code, c.title, c.technical, c.needs_evidence, r.result AS review_result, r.by_ai AS review_by_ai,
               COALESCE(c.checks_left_out, ?) AS checks_left_out
          FROM assessment_controls c
          LEFT JOIN control_reviews r ON r.id = c.review_id

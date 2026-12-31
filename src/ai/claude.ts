@@ -1,5 +1,5 @@
 import Anthropic from '@anthropic-ai/sdk';
-import type { AiAccount, AiQuestion } from './ask-ai';
+import type { AiAccount, AiFile, AiQuestion } from './ask-ai';
 
 const MAX_TOKENS = 32000;
 
@@ -31,6 +31,32 @@ function readableError(error: unknown): unknown {
   return error;
 }
 
+function fileBlocks({ kind, name, data }: AiFile): Anthropic.Beta.BetaContentBlockParam[] {
+  switch (kind) {
+    case 'pdf':
+      return [
+        {
+          type: 'document',
+          title: name,
+          source: { type: 'base64', media_type: 'application/pdf', data },
+        },
+      ];
+    case 'text':
+      return [
+        {
+          type: 'document',
+          title: name,
+          source: { type: 'text', media_type: 'text/plain', data },
+        },
+      ];
+    case 'image':
+      return [
+        { type: 'text', text: `Image: ${name}` },
+        { type: 'image', source: { type: 'base64', media_type: 'image/jpeg', data } },
+      ];
+  }
+}
+
 /** Looks up the model, which costs nothing. */
 export async function checkClaudeKey({ apiKey, model }: AiAccount): Promise<void> {
   try {
@@ -42,7 +68,7 @@ export async function checkClaudeKey({ apiKey, model }: AiAccount): Promise<void
 
 export async function askClaude(
   { apiKey, model }: AiAccount,
-  { instructions, prompt, schema, signal }: AiQuestion,
+  { instructions, prompt, schema, files = [], signal }: AiQuestion,
 ): Promise<unknown> {
   let message;
   try {
@@ -52,7 +78,12 @@ export async function askClaude(
           model,
           max_tokens: MAX_TOKENS,
           system: instructions,
-          messages: [{ role: 'user', content: prompt }],
+          messages: [
+            {
+              role: 'user',
+              content: [...files.flatMap(fileBlocks), { type: 'text', text: prompt }],
+            },
+          ],
           output_config: { effort: 'high', format: { type: 'json_schema', schema } },
           // Security scripts can be declined by mistake. Another Claude model then answers.
           betas: ['server-side-fallback-2026-07-01'],
@@ -66,7 +97,7 @@ export async function askClaude(
   }
 
   if (message.stop_reason === 'refusal') {
-    throw new Error('Claude declined this request. Change the description, or write it by hand.');
+    throw new Error('Claude declined this request. Change it and try again, or do it by hand.');
   }
   const answer = message.content.findLast((block) => block.type === 'text');
   if (message.stop_reason !== 'end_turn' || !answer) {

@@ -12,6 +12,7 @@ export type ControlEvidence = {
   checksLeftOut: boolean;
   /** The result based on its documents. */
   review: ReviewResult | null;
+  reviewByAi: boolean;
 };
 
 function count(amount: number, item: string): string {
@@ -35,14 +36,15 @@ function missingChecks({ checks, checksLeftOut }: ControlEvidence): string | nul
  * compliant. It is Compliant only when everything it needs was assessed.
  */
 export function rateControl(evidence: ControlEvidence): ControlOutcome {
-  const { technical, needsEvidence, checks, review } = evidence;
+  const { technical, needsEvidence, checks, review, reviewByAi } = evidence;
+  const asPerAi = reviewByAi ? ', as per AI' : '';
   const failed = technical ? checks.filter((result) => result === 'fail').length : 0;
   if (failed > 0) {
     return { status: 'not_compliant', reason: count(failed, 'failed check') };
   }
   const needsDocuments = !technical || needsEvidence;
   if (needsDocuments && review === 'not_compliant') {
-    return { status: 'not_compliant', reason: 'Documents are not compliant' };
+    return { status: 'not_compliant', reason: `Documents are not compliant${asPerAi}` };
   }
   const missing = [
     ...(technical ? [missingChecks(evidence)] : []),
@@ -52,7 +54,10 @@ export function rateControl(evidence: ControlEvidence): ControlOutcome {
     return { status: 'incomplete', reason: missing.join('. ') };
   }
   if (needsDocuments && review === 'partial') {
-    return { status: 'partial', reason: 'Documents are partially compliant' };
+    return { status: 'partial', reason: `Documents are partially compliant${asPerAi}` };
   }
-  return { status: 'compliant', reason: '' };
+  return {
+    status: 'compliant',
+    reason: needsDocuments && reviewByAi ? `Documents are compliant${asPerAi}` : '',
+  };
 }

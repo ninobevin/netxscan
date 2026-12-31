@@ -11,7 +11,7 @@ import {
 } from '@/components/ui/select';
 import type { AssessedControl } from '../../shared/assessment-types';
 import type { ControlReview } from '../../shared/evidence-types';
-import { REVIEW_RESULT_LABELS } from '../../shared/evidence-types';
+import { REVIEW_RESULT_LABELS, reviewerLabel } from '../../shared/evidence-types';
 import { DocumentsChangedNote } from '../evidence/DocumentsChangedNote';
 import { DocumentVersionLine } from '../evidence/DocumentVersionLine';
 import { ReviewBadge } from '../evidence/ReviewBadge';
@@ -82,7 +82,10 @@ export function PoliciesAndEvidence({ controls, finished }: PoliciesAndEvidenceP
                   <span>
                     {control.code} {control.title}
                   </span>
-                  <ReviewBadge result={control.review?.result ?? null} />
+                  <ReviewBadge
+                    result={control.review?.result ?? null}
+                    byAi={control.review?.byAi}
+                  />
                 </Button>
               ))}
               {shown.length === 0 ? (
@@ -96,7 +99,10 @@ export function PoliciesAndEvidence({ controls, finished }: PoliciesAndEvidenceP
             <CardHeader>
               <CardTitle className="flex flex-wrap items-center gap-2">
                 {selected.code} {selected.title}
-                <ReviewBadge result={selected.review?.result ?? null} />
+                <ReviewBadge
+                  result={selected.review?.result ?? null}
+                  byAi={selected.review?.byAi}
+                />
               </CardTitle>
               <CardDescription>
                 {selected.technical
@@ -125,13 +131,16 @@ function ReviewDetails({ review }: { review: ControlReview }) {
     <section className="space-y-3">
       <h3 className="text-sm font-semibold">What the result is based on</h3>
       <p className="text-sm text-muted-foreground">
-        Set by {review.reviewedBy}, {formatDateTime(review.reviewedAt)}
+        Set by {reviewerLabel(review)}, {formatDateTime(review.reviewedAt)}
       </p>
       {review.documentsChanged ? <DocumentsChangedNote /> : null}
       {review.documents.length === 0 ? <p className="text-sm">No documents.</p> : null}
       {review.documents.map((document) => (
         <div key={document.id} className="rounded-md border p-3">
-          <p className="text-sm font-medium">{document.title}</p>
+          <p className="text-sm font-medium">
+            {document.title}
+            {document.keptOut ? ' (not read by AI)' : ''}
+          </p>
           <DocumentVersionLine version={document} />
         </div>
       ))}
