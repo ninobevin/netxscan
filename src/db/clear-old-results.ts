@@ -14,10 +14,14 @@ function hasLastResult(db: AppDatabase): boolean {
     .some((column) => column.name === 'last_result');
 }
 
+/** A date and time for in a file name, as YYYYMMDD-HHMMSS in UTC. */
+export function fileTimestamp(at: Date): string {
+  return at.toISOString().slice(0, 19).replace(/[-:]/g, '').replace('T', '-');
+}
+
 /** Path for a copy of the database, beside the original. */
 export function backupPath(dbPath: string, at: Date): string {
-  const stamp = at.toISOString().slice(0, 19).replace(/[-:]/g, '').replace('T', '-');
-  return path.join(path.dirname(dbPath), `netxscan-backup-${stamp}.sqlite`);
+  return path.join(path.dirname(dbPath), `netxscan-backup-${fileTimestamp(at)}.sqlite`);
 }
 
 /**

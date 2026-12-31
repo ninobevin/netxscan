@@ -40,6 +40,11 @@ import type {
   CompanyProfile,
   CompanyResult,
 } from './company-types';
+import type {
+  BackupStatusResult,
+  CreateBackupResult,
+  RestoreBackupResult,
+} from './backup-types';
 import type { ReportPreviewResult, ReportQuery, ReportSaveResult } from './report-types';
 import type {
   AdhicsFindingListResult,
@@ -136,6 +141,11 @@ export type NetXScanApi = {
   updateCompany: (profile: CompanyProfile) => Promise<CompanyResult>;
   chooseCompanyLogo: () => Promise<CompanyLogoResult>;
   clearCompanyLogo: () => Promise<CompanyResult>;
+  getBackupStatus: () => Promise<BackupStatusResult>;
+  /** Asks where to save, then writes all data to one file encrypted with this password. */
+  createBackup: (password: string) => Promise<CreateBackupResult>;
+  /** Asks for a backup file, then replaces all data with it and signs everyone out. */
+  restoreBackup: (password: string) => Promise<RestoreBackupResult>;
   getAdhicsTree: () => Promise<AdhicsTreeResult>;
   listLeafControls: () => Promise<{ ok: true; controls: LeafControlOption[] } | { ok: false; error: string }>;
   saveAdhicsDomain: (input: { id?: number; code: string; name: string }) => Promise<AdhicsTreeResult>;

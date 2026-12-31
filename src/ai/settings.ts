@@ -66,3 +66,17 @@ export function saveAiSettings(provider: AiProvider, { apiKey, model }: AiAccoun
 export function removeAiKey(): void {
   getDb().prepare('DELETE FROM app_meta WHERE key = ?').run(KEY);
 }
+
+/** After a restore on another PC, removes the key that cannot be read there. Returns if it did. */
+export function removeUnreadableAiKey(): boolean {
+  if (read(KEY) === null) {
+    return false;
+  }
+  try {
+    readApiKey();
+    return false;
+  } catch {
+    removeAiKey();
+    return true;
+  }
+}

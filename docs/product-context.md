@@ -58,6 +58,7 @@ Locations saved before branches existed are placed in a branch named **Main bran
 | View Settings (company profile) | Yes | Yes |
 | Edit company profile | Yes | No |
 | Manage users (add / edit / delete, set level) | Yes | No |
+| Back up and restore all data | Yes | No |
 | Name, link, merge and delete assets | Yes | No |
 | Check accessibility on selected assets (may start WinRM) | Yes | No |
 | Upload, replace, share and open documents of controls | Yes | Yes |
@@ -178,7 +179,7 @@ IPC: `asset:list`, `asset:update` (admin, device and name), `asset:merge` (admin
 
 ## Tasks
 
-Long work runs as a **task**, and only **one task runs at a time**. Starting another is refused with a message that names the running one. The tasks are Quick scan, Deep scan, Check accessibility, Run checks and every request to the AI. Marking an assessment by hand is not a task, so an open assessment does not block a scan.
+Long work runs as a **task**, and only **one task runs at a time**. Starting another is refused with a message that names the running one. The tasks are Quick scan, Deep scan, Check accessibility, Run checks, every request to the AI, and backup and restore. Marking an assessment by hand is not a task, so an open assessment does not block a scan.
 
 - A bar on every screen shows the running task, its progress and **Cancel**. nmap does not report progress, so Deep scan shows none.
 - Cancelling stops the running ping, nmap or PowerShell programs and keeps what was already found or saved.
@@ -226,7 +227,7 @@ Code: `src/adhics/` (main), `src/ui/adhics/` and `src/ui/checks/` (renderer). Th
 - A **full assessment does not ask for these results again**. It shows the current ones for each non-technical control, and for technical controls that also need evidence. When it finishes, it keeps the results and files it had. A one-device recheck has none. The check types chosen at the start limit only the device checks.
 - For a technical control, the result covers only the documents. Its checks keep their own results, and the overall result combines both.
 - Removing a document from its last control deletes its files, unless a result was based on one of them.
-- Files are copied to `documents` beside the database, read-only and under random names. **Backups must include this folder.** NetXScan does not encrypt files, so patient records should not be uploaded.
+- Files are copied to `documents` beside the database, read-only and under random names. A backup includes this folder (see Module 9). NetXScan does not encrypt files, so patient records should not be uploaded.
 
 Code: `src/evidence/` (main), `src/ui/evidence/` and `src/ui/assessments/PoliciesAndEvidence.tsx` (renderer).
 
@@ -241,6 +242,20 @@ Code: `src/evidence/` (main), `src/ui/evidence/` and `src/ui/assessments/Policie
 - The PDF font has only Western characters. Others, such as Arabic, are printed as `?`.
 
 Code: `src/compliance/` (rules and state), `src/report/` (reports and PDF) and `src/ui/reports/` (renderer).
+
+## Module 9 — Backup and restore
+
+- An administrator backs up and restores in Settings. One `.nxbackup` file holds the database, the uploaded documents and the company logo. ADHICS CO 5.1 asks for backups that are protected, tested and kept away from the live system.
+- The file is encrypted with a password of at least 12 characters, because it holds password hashes, authenticator secrets and policies. NetXScan does not save the password, so a backup without its password cannot be opened.
+- Restoring replaces **everything**, including user accounts, and signs the administrator out. The replaced data moves to a `before-restore-YYYYMMDD-HHMMSS` folder beside the database. NetXScan never deletes that folder.
+- A wrong password or a damaged file is found before anything changes. If a later step fails, the current data is put back.
+- A backup from an earlier version is upgraded when it is restored.
+- The AI key is encrypted for one PC and Windows account. When it cannot be read after a restore, it is removed and the app asks to enter it again.
+- To move to another PC: install NetXScan, finish the first sign-in there, then restore. Sign in with an account from the backup.
+- Both run as a cancellable task (see **Tasks**), so not during a scan or while checks run.
+- Backups are not made automatically. Settings shows when the last one was made (`app_meta.last_backup_at`).
+
+Code: `src/backup/` (`backup-file.ts` has the file format) and `src/ui/backup/` (renderer). IPC: `backup:status`, `backup:create`, `backup:restore` (all admin).
 
 ## Basic checks
 
