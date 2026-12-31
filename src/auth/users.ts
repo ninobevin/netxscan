@@ -3,7 +3,7 @@ import { getDb } from '../db/client';
 import type { AppUser, PublicSession, UserRole } from '../shared/auth-types';
 import { parsePassword } from './password';
 import { getActiveSession, requireAppSession, setSession } from './session';
-import { refreshSessionFor } from './totp';
+import { loadAuthRow, publicSessionFromRow, refreshSessionFor } from './totp';
 
 function mapRole(value: unknown): UserRole {
   if (value === 'administrator') {
@@ -64,20 +64,9 @@ function syncSession(previousUsername: string, next: AppUser): void {
   if (!active || active.username !== previousUsername) {
     return;
   }
-  const session = refreshSessionFor(next.username);
-  if (!session) {
-    setSession({
-      username: next.username,
-      role: next.role,
-      setupRequired: true,
-      mustChangePassword: false,
-      totpEnabled: false,
-      fullName: active.fullName,
-      address: active.address,
-      contact: active.contact,
-      email: active.email,
-      position: active.position,
-    });
+  const row = loadAuthRow(next.username);
+  if (row) {
+    setSession(publicSessionFromRow(row));
   }
 }
 
