@@ -22,6 +22,8 @@ Bootstrap accounts:
 - `admin` / `Admin123!` (administrator)
 - `support` / `Support123!` (user)
 
+Both must change their password at the first sign-in.
+
 After main-process IPC changes, type `rs` in the `npm start` terminal.
 
 Product scope: [docs/product-context.md](docs/product-context.md).

@@ -18,6 +18,8 @@ import {
   TableHeader,
   TableRow,
 } from '@/components/ui/table';
+import { ConfirmButton } from './assessments/ConfirmButton';
+import { PasswordRulesHint } from './PasswordRulesHint';
 import { showSaveSuccess } from './show-save-success';
 import type { AppUser, PublicSession, UserRole } from '../shared/auth-types';
 
@@ -43,6 +45,10 @@ export function UserManagementSection({
   const [confirmId, setConfirmId] = useState<number | null>(null);
   const [message, setMessage] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
+
+  const editingSelf = users.some(
+    (user) => user.id === editId && user.username === session.username,
+  );
 
   const load = async () => {
     const result = await window.netxscan.listUsers();
@@ -116,6 +122,20 @@ export function UserManagementSection({
     setUsers(result.users);
     setConfirmId(null);
     showSaveSuccess('User deleted.');
+  };
+
+  const resetAuthenticator = async (id: number) => {
+    setBusy(true);
+    const result = await window.netxscan.resetAuthenticator(id);
+    setBusy(false);
+    if (!result.ok) {
+      setMessage(result.error);
+      return;
+    }
+    setOpen(false);
+    resetForm();
+    onSessionRefresh();
+    showSaveSuccess('Authenticator reset.');
   };
 
   return (
@@ -208,6 +228,12 @@ export function UserManagementSection({
                 value={password}
                 onChange={(event) => setPassword(event.target.value)}
               />
+              <PasswordRulesHint />
+              {editingSelf ? null : (
+                <p className="text-xs text-muted-foreground">
+                  The user must replace a password you set here at the next sign-in.
+                </p>
+              )}
             </div>
             <div className="space-y-2">
               <Label>Level</Label>
@@ -222,9 +248,22 @@ export function UserManagementSection({
               </Select>
             </div>
             {open && message ? <p className="text-sm text-destructive">{message}</p> : null}
-            <Button disabled={busy} onClick={() => void save()}>
-              {editId === null ? 'Add user' : 'Save user'}
-            </Button>
+            <div className="flex gap-2">
+              <Button disabled={busy} onClick={() => void save()}>
+                {editId === null ? 'Add user' : 'Save user'}
+              </Button>
+              {editId === null ? null : (
+                <ConfirmButton
+                  label="Reset authenticator"
+                  variant="outline"
+                  disabled={busy}
+                  title="Reset this authenticator?"
+                  description="Use this when a phone is lost or replaced. The old codes stop working, and the user scans a new QR code after signing in with their password."
+                  confirmLabel="Reset"
+                  onConfirm={() => void resetAuthenticator(editId)}
+                />
+              )}
+            </div>
           </div>
         </DialogContent>
       </Dialog>

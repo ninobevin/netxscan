@@ -1,8 +1,11 @@
 import { ipcMain } from 'electron';
 import { errorMessage } from '../ipc/error-message';
+import { handle } from '../ipc/handle';
+import { asNumber } from '../ipc/payload';
 import { ipcChannels } from '../shared/ipc-channels';
 import { cancelRunningTask } from '../tasks/task-runner';
 import { login } from './login';
+import { getSecuritySettings, saveSecuritySettings } from './security-settings';
 import { clearSession, getActiveSession, requireRole, requireSession } from './session';
 import {
   beginTotpSetup,
@@ -12,7 +15,14 @@ import {
   resetPasswordWithTotp,
   anyAuthenticatorEnrolled,
 } from './totp';
-import { addUser, deleteUser, listUsers, updateOwnProfile, updateUser } from './users';
+import {
+  addUser,
+  deleteUser,
+  listUsers,
+  resetAuthenticator,
+  updateOwnProfile,
+  updateUser,
+} from './users';
 
 function asObject(payload: unknown): Record<string, unknown> | null {
   if (!payload || typeof payload !== 'object') {
@@ -181,5 +191,20 @@ export function registerAuthIpc(): void {
     } catch (error) {
       return { ok: false, error: errorMessage(error) };
     }
+  });
+
+  handle(ipcChannels.userResetAuthenticator, (input) => {
+    requireRole('administrator');
+    resetAuthenticator(asNumber(input.id) ?? 0);
+    return { users: listUsers() };
+  });
+
+  // No session needed: the sign-in screen shows the password rules too.
+  handle(ipcChannels.securityGetSettings, () => ({ settings: getSecuritySettings() }));
+
+  handle(ipcChannels.securitySaveSettings, (input) => {
+    requireRole('administrator');
+    saveSecuritySettings(input);
+    return { settings: getSecuritySettings() };
   });
 }

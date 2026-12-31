@@ -1,7 +1,7 @@
 import bcrypt from 'bcryptjs';
 import { getDb } from '../db/client';
 import type { AppUser, PublicSession, UserRole } from '../shared/auth-types';
-import { parsePassword } from './password';
+import { isRecentPassword, parsePassword, savePassword } from './password';
 import { getActiveSession, requireAppSession, setSession } from './session';
 import { loadAuthRow, publicSessionFromRow, refreshSessionFor } from './totp';
 
@@ -90,10 +90,10 @@ export function addUser(
   try {
     getDb()
       .prepare(
-        `INSERT INTO users (username, password_hash, role, must_change_password, totp_enabled)
-         VALUES (?, ?, ?, 0, 0)`,
+        `INSERT INTO users (username, password_hash, role, must_change_password, password_changed_at)
+         VALUES (?, ?, ?, 1, ?)`,
       )
-      .run(username, bcrypt.hashSync(password, 10), role);
+      .run(username, bcrypt.hashSync(password, 10), role, new Date().toISOString());
   } catch {
     return { error: 'A user with that username already exists.' };
   }
@@ -129,24 +129,35 @@ export function updateUser(
   ) {
     return { error: 'Keep at least one administrator.' };
   }
+  if (password && isRecentPassword(id, password)) {
+    return { error: 'Choose a password this user has not used recently.' };
+  }
   try {
-    if (password) {
-      getDb()
-        .prepare('UPDATE users SET username = ?, password_hash = ?, role = ? WHERE id = ?')
-        .run(username, bcrypt.hashSync(password, 10), role, id);
-    } else {
-      getDb()
-        .prepare('UPDATE users SET username = ?, role = ? WHERE id = ?')
-        .run(username, role, id);
-    }
+    getDb()
+      .prepare('UPDATE users SET username = ?, role = ? WHERE id = ?')
+      .run(username, role, id);
   } catch {
     return { error: 'A user with that username already exists.' };
+  }
+  if (password) {
+    // Only the user should know their password, so one set by somebody else is temporary.
+    savePassword(id, password, existing.username !== getActiveSession()?.username);
   }
   const updated = getUserById(id);
   if (updated) {
     syncSession(existing.username, updated);
   }
   return listUsers();
+}
+
+/** For a lost or new phone: the user sets up an authenticator again at the next sign-in. */
+export function resetAuthenticator(id: number): void {
+  const user = getUserById(id);
+  if (!user) {
+    throw new Error('User not found.');
+  }
+  getDb().prepare('UPDATE users SET totp_secret = NULL, totp_enabled = 0 WHERE id = ?').run(id);
+  syncSession(user.username, user);
 }
 
 export function deleteUser(id: number, actorUsername: string): AppUser[] | { error: string } {

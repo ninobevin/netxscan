@@ -4,13 +4,17 @@ import QRCode from 'qrcode';
 import { getDb } from '../db/client';
 import type { PublicSession, UserRole } from '../shared/auth-types';
 import { getActiveSession, setSession } from './session';
-import { parsePassword } from './password';
+import { lockedMessage, recordFailedAttempt } from './lockout';
+import { isRecentPassword, parsePassword, savePassword } from './password';
+import { getSecuritySettings } from './security-settings';
 
 type AuthRow = {
+  id: number;
   username: string;
   password_hash: string;
   role: string;
   must_change_password: number;
+  password_changed_at: string;
   totp_secret: string | null;
   totp_enabled: number;
   full_name: string | null;
@@ -29,7 +33,8 @@ function mapRole(value: string): UserRole {
 export function loadAuthRow(username: string): AuthRow | undefined {
   return getDb()
     .prepare(
-      `SELECT username, password_hash, role, must_change_password, totp_secret, totp_enabled,
+      `SELECT id, username, password_hash, role, must_change_password, password_changed_at,
+              totp_secret, totp_enabled,
               COALESCE(full_name, '') AS full_name,
               COALESCE(address, '') AS address,
               COALESCE(contact, '') AS contact,
@@ -40,15 +45,22 @@ export function loadAuthRow(username: string): AuthRow | undefined {
     .get(username) as AuthRow | undefined;
 }
 
+/** True for a default or temporary password, and for one that is too old. */
+function mustChangePassword(row: AuthRow): boolean {
+  const { maxAgeDays } = getSecuritySettings();
+  const ageDays = (Date.now() - Date.parse(row.password_changed_at)) / 86_400_000;
+  return Boolean(row.must_change_password) || (maxAgeDays > 0 && ageDays >= maxAgeDays);
+}
+
 export function publicSessionFromRow(row: AuthRow): PublicSession {
-  const mustChangePassword = Boolean(row.must_change_password);
+  const passwordChangeDue = mustChangePassword(row);
   const totpEnabled = Boolean(row.totp_enabled);
   return {
     username: row.username,
     role: mapRole(row.role),
-    mustChangePassword,
+    mustChangePassword: passwordChangeDue,
     totpEnabled,
-    setupRequired: mustChangePassword || !totpEnabled,
+    setupRequired: passwordChangeDue || !totpEnabled,
     fullName: String(row.full_name ?? ''),
     address: String(row.address ?? ''),
     contact: String(row.contact ?? ''),
@@ -117,12 +129,10 @@ export async function changeOwnPassword(
   if (nextPassword === null || typeof nextPassword !== 'string') {
     return nextPassword ?? { error: 'Password is required.' };
   }
-  if (await bcrypt.compare(nextPassword, row.password_hash)) {
-    return { error: 'Choose a different password from the current one.' };
+  if (isRecentPassword(row.id, nextPassword)) {
+    return { error: 'Choose a password you have not used recently.' };
   }
-  getDb()
-    .prepare('UPDATE users SET password_hash = ?, must_change_password = 0 WHERE username = ?')
-    .run(bcrypt.hashSync(nextPassword, 10), row.username);
+  savePassword(row.id, nextPassword);
   const updated = loadAuthRow(row.username);
   if (!updated) {
     return { error: 'Could not update password.' };
@@ -141,7 +151,7 @@ export async function beginTotpSetup(): Promise<{ qrDataUrl: string } | { error:
   if (!row) {
     return { error: 'User not found.' };
   }
-  if (row.must_change_password) {
+  if (mustChangePassword(row)) {
     return { error: 'Change your password first.' };
   }
   const secret = new OTPAuth.Secret({ size: 20 });
@@ -165,7 +175,7 @@ export function confirmTotpSetup(code: string): PublicSession | { error: string 
   if (!row) {
     return { error: 'User not found.' };
   }
-  if (row.must_change_password) {
+  if (mustChangePassword(row)) {
     return { error: 'Change your password first.' };
   }
   const pending = pendingTotp.get(row.username);
@@ -210,15 +220,21 @@ export async function resetPasswordWithTotp(
   if (!row || !row.totp_enabled || !row.totp_secret) {
     return { error: 'Could not reset the password.' };
   }
+  const locked = lockedMessage(row.id);
+  if (locked) {
+    return { error: locked };
+  }
   if (!verifyTotp(row.totp_secret, row.username, code)) {
-    return { error: 'Invalid authenticator code.' };
+    recordFailedAttempt(row.id);
+    return { error: lockedMessage(row.id) ?? 'Invalid authenticator code.' };
   }
   const nextPassword = parsePassword(nextPasswordRaw, true);
   if (nextPassword === null || typeof nextPassword !== 'string') {
     return nextPassword ?? { error: 'Password is required.' };
   }
-  getDb()
-    .prepare('UPDATE users SET password_hash = ?, must_change_password = 0 WHERE username = ?')
-    .run(bcrypt.hashSync(nextPassword, 10), row.username);
+  if (isRecentPassword(row.id, nextPassword)) {
+    return { error: 'Choose a password you have not used recently.' };
+  }
+  savePassword(row.id, nextPassword);
   return { ok: true };
 }

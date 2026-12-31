@@ -13,6 +13,7 @@ import { ScanningPanel } from './ScanningPanel';
 import { TaskBar } from './tasks/TaskBar';
 import { useRunningTask } from './tasks/use-running-task';
 import { useScan } from './tasks/use-scan';
+import { useIdleSignOut } from './use-idle-sign-out';
 import { ChecksPanel } from './checks/ChecksPanel';
 import { SettingsPanel } from './SettingsPanel';
 import { UserMenu } from './UserMenu';
@@ -91,6 +92,14 @@ export function App() {
       }
     };
   }, []);
+
+  const onSignedOut = () => {
+    scan.clear();
+    void refreshSession();
+  };
+
+  // A running task keeps the user signed in, because signing out would cancel it.
+  useIdleSignOut(session !== null && task === null, onSignedOut);
 
   const go = (next: AppView, nav: NavId) => {
     if (menuLoading) {
@@ -180,10 +189,7 @@ export function App() {
           </div>
           <UserMenu
             session={session}
-            onLoggedOut={() => {
-              scan.clear();
-              void refreshSession();
-            }}
+            onLoggedOut={onSignedOut}
             onSessionRefresh={() => {
               void refreshSession();
             }}

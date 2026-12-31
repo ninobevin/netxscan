@@ -8,8 +8,8 @@ import type { RunningTask } from './shared/task-types';
 const api: NetXScanApi = Object.freeze({
   ping: () => ipcRenderer.invoke(ipcChannels.ping),
   getAppVersion: () => ipcRenderer.invoke(ipcChannels.getAppVersion),
-  login: (username, password) =>
-    ipcRenderer.invoke(ipcChannels.login, { username, password }),
+  login: (username, password, code) =>
+    ipcRenderer.invoke(ipcChannels.login, { username, password, code }),
   logout: () => ipcRenderer.invoke(ipcChannels.logout),
   getSession: () => ipcRenderer.invoke(ipcChannels.getSession),
   getSetupStatus: () => ipcRenderer.invoke(ipcChannels.setupStatus),
@@ -29,6 +29,10 @@ const api: NetXScanApi = Object.freeze({
     ipcRenderer.invoke(ipcChannels.userAdd, { username, password, role }),
   updateUser: (id, input) => ipcRenderer.invoke(ipcChannels.userUpdate, { id, ...input }),
   deleteUser: (id) => ipcRenderer.invoke(ipcChannels.userDelete, { id }),
+  resetAuthenticator: (id) => ipcRenderer.invoke(ipcChannels.userResetAuthenticator, { id }),
+  getSecuritySettings: () => ipcRenderer.invoke(ipcChannels.securityGetSettings),
+  saveSecuritySettings: (settings) =>
+    ipcRenderer.invoke(ipcChannels.securitySaveSettings, settings),
   getRunningTask: () => ipcRenderer.invoke(ipcChannels.taskCurrent),
   cancelRunningTask: () => ipcRenderer.invoke(ipcChannels.taskCancel),
   onTaskStatus: (listener) => {
