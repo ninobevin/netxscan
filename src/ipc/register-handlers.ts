@@ -11,6 +11,7 @@ import { registerAiIpc } from '../ai/register-ai-ipc';
 import { registerAdhicsIpc } from '../adhics/register-adhics-ipc';
 import { registerRunChecksIpc } from '../run-checks/register-run-checks-ipc';
 import { registerAssessmentIpc } from '../assessment/register-assessment-ipc';
+import { registerAiEvidenceIpc } from '../evidence/register-ai-evidence-ipc';
 import { registerEvidenceIpc } from '../evidence/register-evidence-ipc';
 import { registerComplianceIpc } from '../compliance/register-compliance-ipc';
 import { registerReportIpc } from '../report/register-report-ipc';
@@ -31,6 +32,7 @@ export async function registerIpcHandlers(): Promise<void> {
   registerAssessmentIpc();
   registerRunChecksIpc();
   registerEvidenceIpc();
+  registerAiEvidenceIpc();
   registerComplianceIpc();
   registerReportIpc();
 

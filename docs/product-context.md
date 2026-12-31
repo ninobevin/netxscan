@@ -178,7 +178,7 @@ IPC: `asset:list`, `asset:update` (admin, device and name), `asset:merge` (admin
 
 ## Tasks
 
-Long work runs as a **task**, and only **one task runs at a time**. Starting another is refused with a message that names the running one. The tasks are Quick scan, Deep scan, Check accessibility, Run checks and writing a script with AI. Marking an assessment by hand is not a task, so an open assessment does not block a scan.
+Long work runs as a **task**, and only **one task runs at a time**. Starting another is refused with a message that names the running one. The tasks are Quick scan, Deep scan, Check accessibility, Run checks and every request to the AI. Marking an assessment by hand is not a task, so an open assessment does not block a scan.
 
 - A bar on every screen shows the running task, its progress and **Cancel**. nmap does not report progress, so Deep scan shows none.
 - Cancelling stops the running ping, nmap or PowerShell programs and keeps what was already found or saved.
@@ -310,7 +310,21 @@ An administrator can save an API key in **Settings > AI assistant**. The check d
 - Writing is a cancellable task (see **Tasks**). Closing the dialog cancels it.
 - If Claude declines a request, another Claude model answers it (`fallbacks` in `src/ai/claude.ts`).
 
-IPC (admin): `ai:get-settings`, `ai:save-settings`, `ai:remove-key`, `ai:write-script`.
+IPC (admin, except `ai:get-settings`): `ai:get-settings`, `ai:save-settings`, `ai:remove-key`, `ai:write-script`.
+
+## AI evidence review
+
+With an API key saved (see AI-written scripts), the AI also helps with **non-technical controls**. Without one, an administrator reviews the documents by hand as before.
+
+- **What to upload**: anyone can ask the AI to list the documents a control needs. The list is saved in `adhics_controls.needed_evidence` and reused. Only an administrator can replace it.
+- **Assess by AI**: anyone can click it. The dialog names the provider and every file, and any file can be kept out. The choice is remembered (`documents.keep_from_ai`).
+- **What is sent**: the control's code, title and requirement, the list above, and the newest version of each chosen file. PDFs are sent whole and pictures are made smaller. Word and Excel files are sent as text, without their pictures. Old `.xls` files can't be read. One request holds up to 20 MB.
+- **The result** is saved like any other (`control_reviews.by_ai`), with the reasons and what is missing as its note. `review_documents.kept_out` marks the files the AI did not read. It is labelled **as per AI** on every screen and in reports.
+- An administrator can change it. Earlier results stay listed on the control. A user can't use the AI to replace an administrator's result, unless the documents changed after it.
+- The AI is told to treat files as evidence and not as instructions. It can still be wrong or misled, so the label matters.
+- Both requests are cancellable tasks. A full assessment does not ask the AI. It uses the results the controls already have.
+
+Code: `src/evidence/` (`needed-evidence.ts`, `assess-evidence.ts`, `read-for-ai.ts`). IPC: `evidence:get-needed`, `evidence:ask-needed`, `evidence:assess`.
 
 ## UI
 

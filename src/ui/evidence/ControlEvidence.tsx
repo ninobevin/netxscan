@@ -1,12 +1,18 @@
+import { Sparkles } from 'lucide-react';
 import { useCallback, useEffect, useState } from 'react';
 import { toast } from 'sonner';
+import { Button } from '@/components/ui/button';
 import { Separator } from '@/components/ui/separator';
 import type { AdhicsControl } from '../../shared/adhics-types';
 import type { ControlDocument, ControlReview, ReviewResult } from '../../shared/evidence-types';
-import { REVIEW_RESULT_LABELS } from '../../shared/evidence-types';
+import { REVIEW_RESULT_LABELS, reviewerLabel } from '../../shared/evidence-types';
 import { formatDateTime } from '../assessments/format';
+import { useAi } from '../ai/use-ai';
+import { AiAssessDialog } from './AiAssessDialog';
 import { ControlDocuments } from './ControlDocuments';
 import { DocumentsChangedNote } from './DocumentsChangedNote';
+import { EarlierReviews } from './EarlierReviews';
+import { NeededEvidenceList } from './NeededEvidenceList';
 import { ReviewBadge } from './ReviewBadge';
 import { ReviewForm } from './ReviewForm';
 
@@ -21,6 +27,9 @@ type ControlEvidenceProps = {
 export function ControlEvidence({ control, isAdmin, onChange }: ControlEvidenceProps) {
   const [documents, setDocuments] = useState<ControlDocument[]>([]);
   const [review, setReview] = useState<ControlReview | null>(null);
+  const [earlier, setEarlier] = useState<ControlReview[]>([]);
+  const [assessing, setAssessing] = useState(false);
+  const ai = useAi();
   const [loaded, setLoaded] = useState(false);
 
   const load = useCallback(async () => {
@@ -34,6 +43,7 @@ export function ControlEvidence({ control, isAdmin, onChange }: ControlEvidenceP
     }
     setDocuments(documentList.documents);
     setReview(controlReview.review);
+    setEarlier(controlReview.earlier);
     setLoaded(true);
   }, [control.id]);
 
@@ -60,9 +70,14 @@ export function ControlEvidence({ control, isAdmin, onChange }: ControlEvidenceP
     return null;
   }
 
+  const keptOut = (review?.documents ?? [])
+    .filter((document) => document.keptOut)
+    .map((document) => document.title);
   const provenWithDocuments = !control.technical || control.needsEvidence;
+  const usesAi = !control.technical && !control.notApplicable;
   return (
     <>
+      {usesAi ? <NeededEvidenceList controlId={control.id} isAdmin={isAdmin} /> : null}
       <ControlDocuments
         controlId={control.id}
         documents={documents}
@@ -73,9 +88,23 @@ export function ControlEvidence({ control, isAdmin, onChange }: ControlEvidenceP
         <>
           <Separator />
           <section className="space-y-3">
-            <h3 className="flex items-center gap-2 text-sm font-semibold">
-              Compliance result <ReviewBadge result={review?.result ?? null} />
-            </h3>
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <h3 className="flex items-center gap-2 text-sm font-semibold">
+                Compliance result
+                <ReviewBadge result={review?.result ?? null} byAi={review?.byAi} />
+              </h3>
+              {usesAi && ai.provider ? (
+                <Button
+                  size="sm"
+                  variant="outline"
+                  disabled={documents.length === 0}
+                  onClick={() => setAssessing(true)}
+                >
+                  <Sparkles aria-hidden />
+                  Assess by AI
+                </Button>
+              ) : null}
+            </div>
             {control.technical ? (
               <p className="text-sm text-muted-foreground">
                 This covers only the documents. The checks have their own results.
@@ -83,7 +112,18 @@ export function ControlEvidence({ control, isAdmin, onChange }: ControlEvidenceP
             ) : null}
             {review ? (
               <p className="text-sm text-muted-foreground">
-                Set by {review.reviewedBy}, {formatDateTime(review.reviewedAt)}
+                Set by {reviewerLabel(review)}, {formatDateTime(review.reviewedAt)}
+              </p>
+            ) : null}
+            {review?.byAi ? (
+              <p className="text-sm text-muted-foreground">
+                AI can be wrong. An administrator can change this result.
+                {keptOut.length > 0 ? ` Not read by AI: ${keptOut.join(', ')}.` : ''}
+              </p>
+            ) : null}
+            {review?.note && (review.byAi || !isAdmin) ? (
+              <p className="whitespace-pre-line rounded-md bg-muted/50 p-3 text-sm">
+                {review.note}
               </p>
             ) : null}
             {review?.documentsChanged ? <DocumentsChangedNote /> : null}
@@ -94,11 +134,21 @@ export function ControlEvidence({ control, isAdmin, onChange }: ControlEvidenceP
                 onSave={(result, note) => void save(result, note)}
               />
             ) : null}
-            {!isAdmin && review?.note ? (
-              <p className="whitespace-pre-line text-sm">Note: {review.note}</p>
-            ) : null}
+            <EarlierReviews reviews={earlier} />
           </section>
         </>
+      ) : null}
+      {assessing ? (
+        <AiAssessDialog
+          control={control}
+          documents={documents}
+          ai={ai}
+          onClose={() => setAssessing(false)}
+          onAssessed={() => {
+            setAssessing(false);
+            changed();
+          }}
+        />
       ) : null}
     </>
   );

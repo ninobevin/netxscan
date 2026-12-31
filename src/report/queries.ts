@@ -15,8 +15,8 @@ import type {
 } from '../shared/report-types';
 import { LEVEL_LABELS } from '../shared/adhics-types';
 import type { AssessedControl } from '../shared/assessment-types';
-import type { ReviewResult } from '../shared/evidence-types';
-import { REVIEW_RESULT_LABELS } from '../shared/evidence-types';
+import type { ControlReview, ReviewResult } from '../shared/evidence-types';
+import { REVIEW_RESULT_LABELS, reviewerLabel } from '../shared/evidence-types';
 import { ASSET_LIST_COLUMNS } from '../shared/report-types';
 import { buildDeviceReport } from './device-report';
 import { buildOverallReport } from './overall-report';
@@ -26,6 +26,14 @@ function str(value: unknown): string {
   return typeof value === 'string' ? value : String(value ?? '');
 }
 
+function documentTitles({ documents }: ControlReview): string {
+  return (
+    documents
+      .map(({ title, keptOut }) => (keptOut ? `${title} (not read by AI)` : title))
+      .join(', ') || '—'
+  );
+}
+
 /** Lists the controls with this compliance result from their documents. */
 function reviewSections(controls: AssessedControl[], result: ReviewResult): ReportPreviewSection[] {
   const rows = controls.flatMap(({ code, title, review }) =>
@@ -33,9 +41,9 @@ function reviewSections(controls: AssessedControl[], result: ReviewResult): Repo
       ? [
           {
             control: `${code} ${title}`,
-            documents: review.documents.map((document) => document.title).join(', ') || '—',
+            documents: documentTitles(review),
             note: review.note || '—',
-            reviewed: `${review.reviewedBy}, ${formatUtc(review.reviewedAt)}`,
+            reviewed: `${reviewerLabel(review)}, ${formatUtc(review.reviewedAt)}`,
           },
         ]
       : [],

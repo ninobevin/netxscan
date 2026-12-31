@@ -41,6 +41,10 @@ export function migrateEvidence(db: AppDatabase): void {
       PRIMARY KEY (review_id, version_id)
     );
   `);
+  addMissingColumns(db, 'control_reviews', { by_ai: 'INTEGER NOT NULL DEFAULT 0' });
+  addMissingColumns(db, 'review_documents', { kept_out: 'INTEGER NOT NULL DEFAULT 0' });
+  addMissingColumns(db, 'documents', { keep_from_ai: 'INTEGER NOT NULL DEFAULT 0' });
+  addMissingColumns(db, 'adhics_controls', { needed_evidence: 'TEXT' });
   addMissingColumns(db, 'assessment_controls', {
     review_id: 'INTEGER REFERENCES control_reviews(id)',
   });

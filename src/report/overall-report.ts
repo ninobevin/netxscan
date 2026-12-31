@@ -33,9 +33,7 @@ function findPrevious(assessment: AssessmentSummary | null): AssessmentSummary |
 
 /** Scores can be compared only when both cover the same control categories and check types. */
 function isComparable(state: ComplianceState, previous: ComplianceState): boolean {
-  return (
-    state.level === previous.level && state.methods.join(',') === previous.methods.join(',')
-  );
+  return state.level === previous.level && state.methods.join(',') === previous.methods.join(',');
 }
 
 function change(now: Score, before: Score): string {
@@ -175,21 +173,24 @@ function failedCheckSection({ devices }: ComplianceState): ReportPreviewSection 
 }
 
 function controlSections({ controls }: ComplianceState): ReportPreviewSection[] {
-  return STATUSES.map((status) => ({
-    heading: `${CONTROL_STATUS_LABELS[status]} controls`,
-    columns: [
-      { key: 'control', label: 'Control', width: 2.5 },
-      { key: 'kind', label: 'Kind' },
-      ...(status === 'compliant' ? [] : [{ key: 'reason', label: 'Why', width: 2 }]),
-    ],
-    rows: controls
-      .filter((control) => control.status === status)
-      .map((control) => ({
+  return STATUSES.map((status) => {
+    const rated = controls.filter((control) => control.status === status);
+    return {
+      heading: `${CONTROL_STATUS_LABELS[status]} controls`,
+      columns: [
+        { key: 'control', label: 'Control', width: 2.5 },
+        { key: 'kind', label: 'Kind' },
+        ...(rated.some((control) => control.reason)
+          ? [{ key: 'reason', label: 'Why', width: 2 }]
+          : []),
+      ],
+      rows: rated.map((control) => ({
         control: `${control.code} ${control.title}`,
         kind: control.technical ? 'Technical' : 'Non-technical',
         reason: control.reason,
       })),
-  })).filter((section) => section.rows.length > 0);
+    };
+  }).filter((section) => section.rows.length > 0);
 }
 
 /** The whole facility, now or as a finished full assessment recorded it. */

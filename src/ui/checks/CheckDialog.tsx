@@ -1,4 +1,4 @@
-import { LoaderCircle, Sparkles } from 'lucide-react';
+import { Sparkles } from 'lucide-react';
 import { useState } from 'react';
 import { toast } from 'sonner';
 import { Button } from '@/components/ui/button';
@@ -31,10 +31,11 @@ import type {
 } from '../../shared/adhics-types';
 import { METHOD_LABELS } from '../../shared/adhics-types';
 import type { Category } from '../../shared/asset-types';
+import { CancelAiButton } from '../ai/CancelAiButton';
+import { useAi } from '../ai/use-ai';
 import { CategoryIcon } from '../CategoryIcon';
 import { defaultNmapBody, defaultWinrmBody } from '../script-templates';
 import { AiScriptReview } from './AiScriptReview';
-import { useAiScript } from './use-ai-script';
 
 const METHOD_HELP: Record<ScriptRunner, string> = {
   winrm: 'For Windows computers joined to the domain.',
@@ -78,7 +79,7 @@ export function CheckDialog({
     previousBody: string;
     approved: boolean;
   } | null>(null);
-  const ai = useAiScript();
+  const ai = useAi();
   const codeOf = (controlId: number) =>
     controls.find((control) => control.id === controlId)?.code ?? '';
 
@@ -107,7 +108,10 @@ export function CheckDialog({
     if (runner === 'manual') {
       return;
     }
-    const script = await ai.write({ controlId, name, description, runner });
+    const answer = await ai.ask(() =>
+      window.netxscan.writeScriptWithAi({ controlId, name, description, runner }),
+    );
+    const script = answer?.script;
     if (script) {
       setAiScript({
         explanation: script.explanation,
@@ -142,7 +146,7 @@ export function CheckDialog({
   };
 
   const canAskAi =
-    ai.hasKey &&
+    ai.provider !== null &&
     codeOf(draft.controlId) !== '' &&
     draft.name.trim() !== '' &&
     draft.description.trim() !== '';
@@ -161,7 +165,7 @@ export function CheckDialog({
             <Label htmlFor="check-control">Technical control</Label>
             <Select
               value={codeOf(draft.controlId) ? String(draft.controlId) : ''}
-              disabled={ai.writing}
+              disabled={ai.asking}
               onValueChange={(value) => change({ ...draft, controlId: Number(value) })}
             >
               <SelectTrigger id="check-control">
@@ -190,7 +194,7 @@ export function CheckDialog({
               <Label htmlFor="check-method">How it is checked</Label>
               <Select
                 value={draft.runner}
-                disabled={ai.writing}
+                disabled={ai.asking}
                 onValueChange={(value) => change({ ...draft, runner: value as ScriptRunner })}
               >
                 <SelectTrigger id="check-method">
@@ -264,11 +268,8 @@ export function CheckDialog({
               <div className="space-y-2">
                 <div className="flex items-end justify-between gap-4">
                   <Label htmlFor="check-body">Script</Label>
-                  {ai.writing ? (
-                    <Button size="sm" variant="outline" onClick={ai.cancel}>
-                      <LoaderCircle className="animate-spin" aria-hidden />
-                      Writing… Cancel
-                    </Button>
+                  {ai.asking ? (
+                    <CancelAiButton label="Writing" onCancel={ai.cancel} />
                   ) : (
                     <Button
                       size="sm"
@@ -283,7 +284,7 @@ export function CheckDialog({
                 </div>
                 {canAskAi ? null : (
                   <p className="text-xs text-muted-foreground">
-                    {ai.hasKey
+                    {ai.provider !== null
                       ? 'To use AI, choose a control and enter a name and description first.'
                       : 'To use AI, save an API key in Settings first.'}
                   </p>
@@ -301,7 +302,7 @@ export function CheckDialog({
                   id="check-body"
                   className="min-h-56 font-mono text-xs md:text-xs"
                   value={draft.body}
-                  disabled={ai.writing}
+                  disabled={ai.asking}
                   onChange={(event) => editBody(event.target.value)}
                 />
                 <p className="text-xs text-muted-foreground">
@@ -339,7 +340,7 @@ export function CheckDialog({
             Cancel
           </Button>
           <Button
-            disabled={ai.writing || (aiScript !== null && !aiScript.approved)}
+            disabled={ai.asking || (aiScript !== null && !aiScript.approved)}
             onClick={() => void save()}
           >
             {aiScript ? 'Approve and save' : 'Save'}

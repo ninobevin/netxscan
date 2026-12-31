@@ -7,6 +7,7 @@ const SCRIPT_ONLY: ControlEvidence = {
   checks: ['pass', 'pass'],
   checksLeftOut: false,
   review: null,
+  reviewByAi: false,
 };
 const WITH_EVIDENCE: ControlEvidence = { ...SCRIPT_ONLY, needsEvidence: true, review: 'compliant' };
 const NON_TECHNICAL: ControlEvidence = { ...SCRIPT_ONLY, technical: false, checks: [] };

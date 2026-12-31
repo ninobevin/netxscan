@@ -2,7 +2,9 @@ import type { ComplianceSummaryResult, DeviceComplianceResult } from './complian
 import type {
   ControlReviewResult,
   DocumentChangeResult,
+  AiAssessmentResult,
   DocumentListResult,
+  NeededEvidenceResult,
   DocumentType,
   ReviewResult,
 } from './evidence-types';
@@ -214,6 +216,12 @@ export type NetXScanApi = {
     controlId: number,
     input: { result: ReviewResult; note: string },
   ) => Promise<ControlReviewResult>;
+  /** What to upload for a control, as written by the AI earlier. */
+  getNeededEvidence: (controlId: number) => Promise<NeededEvidenceResult>;
+  /** Asks the AI for that list and saves it. */
+  askNeededEvidence: (controlId: number) => Promise<NeededEvidenceResult>;
+  /** Sends only these files to the AI, and saves its result. */
+  assessEvidence: (controlId: number, versionIds: number[]) => Promise<AiAssessmentResult>;
   /** The current scores, and how many controls have each result. */
   getComplianceSummary: () => Promise<ComplianceSummaryResult>;
   /** The current results of one device, and the assessments it was in. */

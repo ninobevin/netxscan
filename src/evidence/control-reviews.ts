@@ -7,7 +7,9 @@ import type {
   ReviewResult,
 } from '../shared/evidence-types';
 import { REVIEW_RESULT_LABELS } from '../shared/evidence-types';
+import type { UserRole } from '../shared/auth-types';
 import { mapVersion } from './documents';
+import type { EvidenceControl } from './needed-evidence';
 
 type Row = Record<string, unknown>;
 
@@ -15,7 +17,7 @@ type Row = Record<string, unknown>;
 function listReviewDocuments(reviewId: number): RecordedDocument[] {
   return getDb()
     .prepare(
-      `SELECT d.title, d.type, v.id AS version_id, v.file_name, v.size_bytes, v.added_by,
+      `SELECT d.title, d.type, rd.kept_out, v.id AS version_id, v.file_name, v.size_bytes, v.added_by,
               v.added_at
          FROM review_documents rd
          JOIN document_versions v ON v.id = rd.version_id
@@ -28,6 +30,7 @@ function listReviewDocuments(reviewId: number): RecordedDocument[] {
       ...mapVersion(row),
       title: String(row.title),
       type: row.type as DocumentType,
+      keptOut: Number(row.kept_out) === 1,
     }));
 }
 
@@ -36,6 +39,7 @@ function mapReview(row: Row): ControlReview {
     result: row.result as ReviewResult,
     note: String(row.note),
     reviewedBy: String(row.reviewed_by),
+    byAi: Number(row.by_ai) === 1,
     reviewedAt: String(row.reviewed_at),
     documents: listReviewDocuments(Number(row.review_id)),
     documentsChanged: Number(row.documents_changed) === 1,
@@ -50,15 +54,88 @@ export function getControlReview(controlId: number): ControlReview | null {
   return row ? mapReview(row) : null;
 }
 
+/** Every result a control had, newest first. Only the first one counts. */
+export function listControlReviews(controlId: number): ControlReview[] {
+  return getDb()
+    .prepare(
+      `SELECT r.*, r.id AS review_id, cur.documents_changed
+         FROM control_reviews r
+         LEFT JOIN current_reviews cur ON cur.id = r.id
+        WHERE r.control_id = ?
+        ORDER BY r.id DESC`,
+    )
+    .all(controlId)
+    .map(mapReview);
+}
+
+type NewReview = { result: ReviewResult; note: string };
+
+/** Call inside a transaction, then record the documents. */
+function insertReview(
+  controlId: number,
+  { result, note }: NewReview,
+  username: string,
+  byAi: boolean,
+): number {
+  return getDb()
+    .prepare(
+      `INSERT INTO control_reviews (control_id, result, note, reviewed_by, reviewed_at, by_ai)
+       VALUES (?, ?, ?, ?, ?, ?)`,
+    )
+    .run(controlId, result, note, username, new Date().toISOString(), byAi ? 1 : 0).lastInsertRowid;
+}
+
+/** What the AI gets to know about a control. Throws if the AI does not review this kind. */
+export function requireControlForAi(controlId: number): EvidenceControl {
+  const row = getDb().prepare('SELECT * FROM adhics_controls WHERE id = ?').get(controlId);
+  if (!row) {
+    throw new Error('Control not found.');
+  }
+  if (Number(row.technical) === 1) {
+    throw new Error('Technical controls are assessed with checks, not by AI.');
+  }
+  if (row.not_applicable_reason !== null) {
+    throw new Error('This control is Not applicable.');
+  }
+  return {
+    code: String(row.code),
+    title: String(row.title),
+    requirement: String(row.requirement || row.description),
+  };
+}
+
+/** A user can't replace what an administrator decided, unless the documents changed since. */
+export function requireAiMayReplaceResult(controlId: number, role: UserRole): void {
+  const review = getControlReview(controlId);
+  if (role !== 'administrator' && review && !review.byAi && !review.documentsChanged) {
+    throw new Error('An administrator set this result, so only an administrator can change it.');
+  }
+}
+
+/** Saves the AI's result with the files it read, and those that were kept from it. */
+export function saveAiReview(
+  controlId: number,
+  review: NewReview,
+  username: string,
+  files: { sent: number[]; keptOut: number[] },
+): void {
+  const db = getDb();
+  const save = db.transaction(() => {
+    const reviewId = insertReview(controlId, review, username, true);
+    const insert = db.prepare(
+      'INSERT INTO review_documents (review_id, version_id, kept_out) VALUES (?, ?, ?)',
+    );
+    files.sent.forEach((id) => insert.run(reviewId, id, 0));
+    files.keptOut.forEach((id) => insert.run(reviewId, id, 1));
+  });
+  save(undefined);
+}
+
 /**
  * Saves a result for a control with the documents it is based on. Earlier results are kept,
  * because finished assessments refer to them.
  */
-export function saveControlReview(
-  controlId: number,
-  input: { result: ReviewResult; note: string },
-  username: string,
-): void {
+export function saveControlReview(controlId: number, input: NewReview, username: string): void {
   if (!(input.result in REVIEW_RESULT_LABELS)) {
     throw new Error('Choose Compliant, Partially compliant or Not compliant.');
   }
@@ -74,12 +151,7 @@ export function saveControlReview(
     throw new Error('Upload a document first, or write a note that says how this is addressed.');
   }
   const save = db.transaction(() => {
-    const reviewId = db
-      .prepare(
-        `INSERT INTO control_reviews (control_id, result, note, reviewed_by, reviewed_at)
-         VALUES (?, ?, ?, ?, ?)`,
-      )
-      .run(controlId, input.result, note, username, new Date().toISOString()).lastInsertRowid;
+    const reviewId = insertReview(controlId, { result: input.result, note }, username, false);
     db.prepare(
       `INSERT INTO review_documents (review_id, version_id)
        SELECT ?, version_id FROM current_documents WHERE control_id = ?`,
@@ -109,7 +181,7 @@ export function listAssessedControls(assessmentId: number): AssessedControl[] {
     .prepare(
       `SELECT ac.control_id, ac.code, ac.title, ac.technical,
               (SELECT requirement FROM adhics_controls WHERE id = ac.control_id) AS requirement,
-              r.id AS review_id, r.result, r.note, r.reviewed_by, r.reviewed_at,
+              r.id AS review_id, r.result, r.note, r.by_ai, r.reviewed_by, r.reviewed_at,
               cur.documents_changed
          ${ASSESSED_CONTROLS}
         ORDER BY ac.id`,
